@@ -3,9 +3,26 @@
 // reader status, and app error reports: from the Supabase version.
 declare(strict_types=1);
 
+// Races close by themselves after their end date (Philippine time), even with
+// pigeons not clocked. Checked on every API request (cheap), at most once a minute.
+function close_ended_races(bool $now = false): int
+{
+    static $done = null;
+    if ($done !== null && !$now) return $done;
+    $flag = rtrim((string)config('storage_dir'), '/') . '/.races-closed-at';
+    if (!$now && is_file($flag) && time() - (int)@filemtime($flag) < 60) return $done = 0;
+    @touch($flag);
+    try {
+        return $done = q("UPDATE races SET status = 'closed' WHERE status <> 'closed' AND end_date IS NOT NULL AND end_date < DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 8 HOUR))")->rowCount();
+    } catch (Throwable $e) {
+        return $done = 0;
+    }
+}
+
 function extra_functions(): array
 {
     return [
+        'close_ended_races' => fn($a) => close_ended_races(true),
         // ---- Deleting a race: with pigeons only 6 months after its race day ----------------
         'admin_delete_race' => function ($a) {
             if (!can_manage_club_data()) deny('Club administrator or staff account required.');

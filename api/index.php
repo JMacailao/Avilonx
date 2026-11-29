@@ -34,6 +34,7 @@ try {
     if ($origin !== '' && parse_url($origin, PHP_URL_HOST) !== parse_url('http://' . ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST)) deny('Request from another site.');
 
     $body = input();
+    close_ended_races();   // races past their end date close by themselves
     switch (true) {
         case $route === 'query':
             send_json(run_query($body));
