@@ -13,7 +13,9 @@ function close_ended_races(bool $now = false): int
     if (!$now && is_file($flag) && time() - (int)@filemtime($flag) < 60) return $done = 0;
     @touch($flag);
     try {
-        return $done = q("UPDATE races SET status = 'closed' WHERE status <> 'closed' AND end_date IS NOT NULL AND end_date < DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 8 HOUR))")->rowCount();
+        table_columns('races');   // adds end_time to older databases
+        return $done = q("UPDATE races SET status = 'closed' WHERE status <> 'closed' AND end_date IS NOT NULL
+                          AND TIMESTAMP(end_date, COALESCE(end_time, '23:59:59.999999')) < DATE_ADD(UTC_TIMESTAMP(), INTERVAL 8 HOUR)")->rowCount();
     } catch (Throwable $e) {
         return $done = 0;
     }

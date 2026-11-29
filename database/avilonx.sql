@@ -155,6 +155,7 @@ CREATE TABLE IF NOT EXISTS races (
   requires_show_up TINYINT(1) NOT NULL DEFAULT 1,
   nfc_expiry_days INT NULL,
   lap SMALLINT NULL,
+  end_time TIME NULL,
   CONSTRAINT races_lap_range CHECK (lap IS NULL OR lap BETWEEN 1 AND 99),
   CONSTRAINT races_status CHECK (status IN ('draft', 'open', 'closed')),
   CONSTRAINT races_open_requires_release_time CHECK (status <> 'open' OR release_at_utc IS NOT NULL),

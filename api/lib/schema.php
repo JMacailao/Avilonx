@@ -18,10 +18,11 @@ function table_columns(string $table): array
                         FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION', [$table]);
         if (!$list) fail("Unknown table $table", 'PGRST205', 404);
         // Databases imported before laps were added get the column here.
-        if ($table === 'races' && !in_array('lap', array_column($list, 'name'), true)) {
-            q('ALTER TABLE races ADD COLUMN lap SMALLINT NULL, ADD CONSTRAINT races_lap_range CHECK (lap IS NULL OR lap BETWEEN 1 AND 99)');
-            $cache = [];
-            return table_columns($table);
+        if ($table === 'races') {
+            $names = array_column($list, 'name');
+            if (!in_array('lap', $names, true)) q('ALTER TABLE races ADD COLUMN lap SMALLINT NULL, ADD CONSTRAINT races_lap_range CHECK (lap IS NULL OR lap BETWEEN 1 AND 99)');
+            if (!in_array('end_time', $names, true)) q('ALTER TABLE races ADD COLUMN end_time TIME NULL');
+            if (!in_array('lap', $names, true) || !in_array('end_time', $names, true)) { $cache = []; return table_columns($table); }
         }
         $cols = [];
         foreach ($list as $c) {

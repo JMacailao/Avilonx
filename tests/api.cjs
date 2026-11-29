@@ -207,6 +207,10 @@ function client() {
   const ended = (await admin.q('races', 'insert', { values: { name: 'Ended race', race_point_id: 1, release_location: 'Batangas', release_latitude: 13.9, release_longitude: 121.05, status: 'draft', open_date: '2025-01-10', end_date: '2025-01-11' }, returning: 'id', single: 'single' })).data;
   await admin.rpc('close_ended_races');
   check((await admin.q('races', 'select', { filters: [['id', 'eq', ended?.id]], single: 'single' })).data?.status === 'closed', 'a race past its end date is closed');
+  const phNow = new Date(Date.now() + 8 * 3600e3), phToday = phNow.toISOString().slice(0, 10), past = new Date(phNow.getTime() - 60e3).toISOString().slice(11, 16);
+  const timed = (await admin.q('races', 'insert', { values: { name: 'Timed race', race_point_id: 1, release_location: 'Batangas', release_latitude: 13.9, release_longitude: 121.05, status: 'draft', open_date: phToday, end_date: phToday, end_time: past }, returning: 'id,end_time', single: 'single' })).data;
+  await admin.rpc('close_ended_races');
+  if (past < '23:58' && past > '00:01') check((await admin.q('races', 'select', { filters: [['id', 'eq', timed?.id]], single: 'single' })).data?.status === 'closed', `a race past its end time is closed (${JSON.stringify(timed)})`);
 
   // Deleting races: refused while it has entries; an empty race is deleted.
   check((await admin.q('races', 'delete', { filters: [['id', 'eq', 1]] })).error, 'a race with entries cannot be deleted');
