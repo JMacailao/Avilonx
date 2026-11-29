@@ -54,10 +54,9 @@ function reader_functions(): array
             return array_map(fn($d) => device_row($d), rows(DEVICE_LIST_SQL . ' WHERE d.club_id = ? ORDER BY d.created_at DESC', [current_club_id()]));
         },
         'member_list_rfid_devices' => function ($a) {
-            $member = current_member_id();
-            if ($member === null) return [];
+            if (!current_member_ids()) return [];
             return array_map(fn($d) => ['name' => $d['name'], 'serial' => $d['serial'], 'last_seen_at' => format_value($d['last_seen_at'], 'timestamptz')],
-                rows('SELECT name, serial, last_seen_at FROM rfid_devices WHERE member_id = ? ORDER BY name', [$member]));
+                rows('SELECT name, serial, last_seen_at FROM rfid_devices WHERE ' . member_ids_sql('member_id') . ' ORDER BY name'));
         },
         'superadmin_list_rfid_devices' => function ($a) {
             require_superadmin();

@@ -20,20 +20,21 @@ function read_rule(string $table): ?array
         case 'barcode_stickers':
         case 'nfc_tags':
             return ['1', []];
+        // Members: their records in every club switched On (member_clubs.php).
         case 'clubs':
-            return ['(? OR t.id = ?)', [is_superadmin() ? 1 : 0, $club]];
+            return ['(? OR t.id = ? OR ' . member_club_ids_sql('t.id') . ')', [is_superadmin() ? 1 : 0, $club]];
         case 'clock_events':
-            return ['EXISTS (SELECT 1 FROM race_entries e JOIN races r ON r.id = e.race_id WHERE e.id = t.race_entry_id AND (e.member_id = ? OR (? AND r.club_id = ?)))', [$member, $m, $club]];
+            return ['EXISTS (SELECT 1 FROM race_entries e JOIN races r ON r.id = e.race_id WHERE e.id = t.race_entry_id AND (' . member_ids_sql('e.member_id') . ' OR (? AND r.club_id = ?)))', [$m, $club]];
         case 'members':
-            return ['((? AND t.club_id = ?) OR t.id = ?)', [$m, $club, $member]];
+            return ['((? AND t.club_id = ?) OR ' . member_ids_sql('t.id') . ')', [$m, $club]];
         case 'clock_videos':
         case 'pigeons':
-            return ['((? AND t.club_id = ?) OR t.member_id = ?)', [$m, $club, $member]];
+            return ['((? AND t.club_id = ?) OR ' . member_ids_sql('t.member_id') . ')', [$m, $club]];
         case 'race_entries':
-            return ['(t.member_id = ? OR (? AND EXISTS (SELECT 1 FROM races r WHERE r.id = t.race_id AND r.club_id = ?)))', [$member, $m, $club]];
+            return ['(' . member_ids_sql('t.member_id') . ' OR (? AND EXISTS (SELECT 1 FROM races r WHERE r.id = t.race_id AND r.club_id = ?)))', [$m, $club]];
         case 'race_points':
         case 'races':
-            return ['t.club_id = ?', [$club]];
+            return ['((? AND t.club_id = ?) OR ' . member_club_ids_sql('t.club_id') . ')', [$m, $club]];
     }
     return null;
 }

@@ -187,11 +187,12 @@ function rpc_functions(): array
             return ['logo_path' => $path, 'replaced_path' => $old !== $path ? $old : null];
         },
         'member_save_clock_video' => function ($a) {
-            $member = current_member_id();
-            if ($member === null) deny('Member account required.');
+            if (current_member_id() === null) deny('Member account required.');
             $clockId = (int)($a['p_clock_id'] ?? 0);
-            $club = val('SELECT r.club_id FROM clock_events c JOIN race_entries e ON e.id = c.race_entry_id JOIN races r ON r.id = e.race_id WHERE c.id = ? AND e.member_id = ?', [$clockId, $member]);
-            if ($club === null) deny('This clocking is not one of your pigeons.');
+            // The clocking's own club and member record (members may race in several clubs).
+            $found = row('SELECT r.club_id, e.member_id FROM clock_events c JOIN race_entries e ON e.id = c.race_entry_id JOIN races r ON r.id = e.race_id WHERE c.id = ? AND ' . member_ids_sql('e.member_id'), [$clockId]);
+            if (!$found) deny('This clocking is not one of your pigeons.');
+            $club = $found['club_id']; $member = (int)$found['member_id'];
             $path = (string)($a['p_path'] ?? '');
             if (!str_starts_with($path, "$club/$member/$clockId/") || str_contains($path, '..')) fail('The video was not saved in your folder. Try again.');
             $duration = (float)($a['p_duration'] ?? 0); $size = (int)($a['p_size'] ?? 0);
@@ -245,10 +246,10 @@ function rpc_functions(): array
         'setup_status' => function ($a) {
             $parts = ['multi-club', 'account-credentials', 'public-results', 'sticker-barcodes', 'race-release-time', 'race-schedule-dates', 'nfc-tags', 'rfid-devices',
                 'entry-remarks', 'bird-bonding', 'show-up', 'rfid-tag-in-use', 'bird-ring-only', 'race-tag-expiry', 'club-settings', 'account-devices', 'password-reset',
-                'telegram', 'race-point-recalc', 'clock-videos', 'club-logo', 'race-day', 'realtime', 'race-auto-close', 'billing'];
+                'telegram', 'race-point-recalc', 'clock-videos', 'club-logo', 'race-day', 'realtime', 'race-auto-close', 'member-clubs', 'billing'];
             return array_fill_keys($parts, true);
         },
-    ] + password_reset_functions() + clocking_functions() + reader_functions() + push_functions() + extra_functions() + billing_functions();
+    ] + password_reset_functions() + clocking_functions() + reader_functions() + push_functions() + extra_functions() + billing_functions() + member_club_functions();
 }
 
 function single_device_applies(): bool

@@ -98,13 +98,12 @@ function extra_functions(): array
 
         // ---- Members: their loft readers; clubs: season standings ------------------------------
         'member_reader_status' => function ($a) {
-            $member = current_member_id();
-            if ($member === null) return [];
+            if (!current_member_ids()) return [];
             return array_map(fn($d) => ['name' => $d['name'], 'is_online' => (bool)$d['is_online'],
                 'last_heartbeat_at' => format_value($d['last_heartbeat_at'], 'timestamptz'), 'last_seen_at' => format_value($d['last_seen_at'], 'timestamptz'),
                 'pending_taps' => (int)$d['pending_taps']],
                 rows('SELECT name, last_heartbeat_at, last_seen_at, pending_taps, COALESCE(last_heartbeat_at > UTC_TIMESTAMP(6) - INTERVAL 3 MINUTE, 0) AS is_online
-                        FROM rfid_devices WHERE member_id = ? ORDER BY name', [$member]));
+                        FROM rfid_devices WHERE ' . member_ids_sql('member_id') . ' ORDER BY name'));
         },
         'season_standings' => fn($a) => season_standings(isset($a['p_year']) && $a['p_year'] !== null ? (int)$a['p_year'] : null),
 

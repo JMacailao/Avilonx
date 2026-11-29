@@ -25,7 +25,7 @@ function may_write_file(string $bucket, string $path): bool
     if (!profile() || $club === '') return false;
     switch ($bucket) {
         case 'pigeon-photos': return can_manage_club_data() && $f[0] === $club;
-        case 'clock-videos': return current_member_id() !== null && $f[0] === $club && ($f[1] ?? '') === (string)current_member_id();
+        case 'clock-videos': return member_video_folder_ok($f[0], $f[1] ?? '');
         case 'club-logos': return is_app_admin() && $f[0] === $club;
     }
     return false;
@@ -36,8 +36,8 @@ function may_read_file(string $bucket, string $path): bool
     if (!profile()) return false;
     $f = path_folders($path); $club = (string)current_club_id();
     if (can_manage_club_data() && $club !== '' && $f[0] === $club) return true;
-    if ($bucket === 'pigeon-photos') return (bool)val('SELECT 1 FROM pigeons WHERE photo_path = ? AND member_id = ?', [$path, current_member_id()]);
-    if ($bucket === 'clock-videos') return $club !== '' && $f[0] === $club && ($f[1] ?? '') === (string)current_member_id();
+    if ($bucket === 'pigeon-photos') return (bool)val('SELECT 1 FROM pigeons WHERE photo_path = ? AND ' . member_ids_sql('member_id'), [$path]);
+    if ($bucket === 'clock-videos') return member_video_folder_ok($f[0], $f[1] ?? '');
     return false;
 }
 

@@ -95,9 +95,11 @@ function clocking_functions(): array
 
         // ---- Clocking --------------------------------------------------------------------------
         'submit_member_clock' => function ($a) {
-            $member = current_member_id();
-            if ($member === null) deny('Member account required.');
+            if (current_member_id() === null) deny('Member account required.');
             $raceId = (int)($a['p_race_id'] ?? 0);
+            // The member's record in this race's club (only when that club is On in Settings).
+            $member = member_id_in_race($raceId);
+            if ($member === null) deny("You are not a member of this race's club, or it is switched off in Settings.");
             $code = normalize_sticker_code($a['p_barcode'] ?? null);
             if ($raceId < 1 || $code === null || strlen($code) > 120) fail('Enter a valid race and code.');
             return transaction(function () use ($member, $raceId, $code) {
@@ -141,8 +143,8 @@ function clocking_functions(): array
             if ($uid === null) fail('Tap an NFC tag first.');
             $raceId = isset($a['p_race_id']) && $a['p_race_id'] !== null ? (int)$a['p_race_id'] : null;
             return transaction(function () use ($member, $uid, $raceId) {
-                $match = "e.member_id = ? AND e.nfc_tag = ? AND ((? IS NULL AND r.status = 'open') OR e.race_id = ?)";
-                $params = [$member, $uid, $raceId, $raceId];
+                $match = member_ids_sql('e.member_id') . " AND e.nfc_tag = ? AND ((? IS NULL AND r.status = 'open') OR e.race_id = ?)";
+                $params = [$uid, $raceId, $raceId];
                 $n = (int)val("SELECT COUNT(*) FROM race_entries e JOIN races r ON r.id = e.race_id WHERE $match", $params);
                 if ($n === 0) fail('This NFC tag is not on any of your pigeons in an open race.');
                 if ($n > 1) fail('This tag is entered in more than one open race. Choose the race, then tap again.');

@@ -452,6 +452,36 @@ CREATE TABLE IF NOT EXISTS push_outbox (
   CONSTRAINT push_outbox_user FOREIGN KEY (user_id) REFERENCES auth_users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+-- ---- Members in several clubs (links and join requests) ------------------------------------------
+CREATE TABLE IF NOT EXISTS member_links (
+  user_id CHAR(36) NOT NULL,
+  club_id BIGINT NOT NULL,
+  member_id BIGINT NOT NULL,
+  is_on TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (user_id, club_id),
+  UNIQUE KEY member_links_member (member_id),
+  CONSTRAINT member_links_club FOREIGN KEY (club_id) REFERENCES clubs(id) ON DELETE CASCADE,
+  CONSTRAINT member_links_member_fk FOREIGN KEY (member_id) REFERENCES members(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS club_join_requests (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  user_id CHAR(36) NOT NULL,
+  club_id BIGINT NOT NULL,
+  loft_name VARCHAR(120) NOT NULL,
+  message VARCHAR(500) NULL,
+  status VARCHAR(10) NOT NULL DEFAULT 'pending',
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  decided_at DATETIME(6) NULL,
+  decided_by CHAR(36) NULL,
+  member_id BIGINT NULL,
+  KEY club_join_requests_club (club_id, status),
+  KEY club_join_requests_user (user_id),
+  CONSTRAINT club_join_requests_status CHECK (status IN ('pending', 'approved', 'declined')),
+  CONSTRAINT club_join_requests_club_fk FOREIGN KEY (club_id) REFERENCES clubs(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 -- ---- Billing (per bird encoded in a race entry; bills, invoices, warnings) ------------------------
 CREATE TABLE IF NOT EXISTS club_bills (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,

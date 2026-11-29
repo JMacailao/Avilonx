@@ -203,6 +203,24 @@ function client() {
   await new Promise(r => setTimeout(r, 1500));
   console.log('    push outbox checked by tests/run.sh');
 
+  // Members in several clubs: join, approve with a Member ID, On / Off.
+  const otherRace = (await other.q('races', 'insert', { values: { name: 'Other race', release_location: 'Lipa', release_latitude: 13.9, release_longitude: 121.1, status: 'draft' }, returning: 'id', single: 'single' })).data;
+  check(!(await member.q('races', 'select')).data?.some(r => r.id === otherRace?.id), 'multi-club: other club races hidden before joining');
+  check(!(await member.rpc('member_join_club', { p_club_id: 2, p_loft_name: 'Ana Lipa Loft', p_message: 'Hi' })).error, 'multi-club: join request sent');
+  check(/waiting/.test((await member.rpc('member_join_club', { p_club_id: 2, p_loft_name: 'Ana Lipa Loft' })).error?.message || ''), 'multi-club: one request per club');
+  check((await member.rpc('admin_join_requests')).error?.code === '42501', 'multi-club: members cannot see join requests');
+  const reqs = (await other.rpc('admin_join_requests')).data;
+  check(reqs?.requests?.length === 1 && reqs.requests[0].full_name === 'Ana Cruz', `multi-club: the club sees the request (${JSON.stringify(reqs)})`);
+  check((await other.rpc('admin_decide_join_requests', { p_ids: [reqs?.requests?.[0]?.id], p_approve: true, p_member_nos: [String(reqs?.next_member_no)] })).data?.done === 1, 'multi-club: approved');
+  const mine = (await member.rpc('member_my_clubs')).data;
+  check(mine?.clubs?.length === 2 && mine.clubs.every(c => c.is_on), `multi-club: two clubs, both On (${JSON.stringify(mine?.clubs)})`);
+  check((await member.q('races', 'select')).data?.some(r => r.id === otherRace?.id), 'multi-club: the other club races are visible when On');
+  check((await other.q('members', 'select')).data?.some(m => m.loft_name === 'Ana Lipa Loft'), 'multi-club: member record made in the other club');
+  await member.rpc('member_set_club_on', { p_club_id: 2, p_on: false });
+  check(!(await member.q('races', 'select')).data?.some(r => r.id === otherRace?.id), 'multi-club: Off hides the club races');
+  check(/switched off/.test((await member.rpc('submit_member_clock', { p_race_id: otherRace?.id, p_barcode: '123456' })).error?.message || ''), 'multi-club: Off blocks clocking there');
+  await member.rpc('member_set_club_on', { p_club_id: 2, p_on: true });
+
   // Races close by themselves after their end date.
   const ended = (await admin.q('races', 'insert', { values: { name: 'Ended race', race_point_id: 1, release_location: 'Batangas', release_latitude: 13.9, release_longitude: 121.05, status: 'draft', open_date: '2025-01-10', end_date: '2025-01-11' }, returning: 'id', single: 'single' })).data;
   await admin.rpc('close_ended_races');

@@ -15,6 +15,7 @@ require __DIR__ . '/lib/storage.php';
 require __DIR__ . '/lib/push.php';
 require __DIR__ . '/lib/rpc_extra.php';
 require __DIR__ . '/lib/billing.php';
+require __DIR__ . '/lib/member_clubs.php';
 
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: same-origin');
