@@ -171,7 +171,7 @@ class _BirdFormPageState extends State<BirdFormPage> {
         'bond_type': _bond,
         'nfc_tag': tag,
         'nfc_read_with': tag == null ? null : 'phone',
-        if (photoPath != null) 'photo_path': photoPath,
+        'photo_path': ?photoPath,
       });
       if (!mounted) return;
       showMessage(context, b == null ? 'Bird bonded.' : 'Bird saved.');

@@ -19,6 +19,7 @@ Future<String?> readOneTag(BuildContext context) async {
   }
   if (!context.mounted) return null;
   final navigator = Navigator.of(context);
+  final dialogContext = navigator.context;
   var done = false;
   await NfcManager.instance.startSession(
     pollingOptions: {NfcPollingOption.iso14443, NfcPollingOption.iso15693},
@@ -30,7 +31,7 @@ Future<String?> readOneTag(BuildContext context) async {
     },
   );
   final uid = await showDialog<String>(
-    context: navigator.context,
+    context: dialogContext,
     builder: (context) => AlertDialog(
       icon: const Icon(Icons.contactless, size: 48),
       title: const Text('Ready to read'),
