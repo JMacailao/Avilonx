@@ -1,5 +1,5 @@
-// Club → More: results, fingerprint sign-in, the website (for the desk work:
-// imports, printing, billing, settings) and sign out.
+// Club → More: Overview, Race entries, Show up, results, fingerprint sign-in,
+// the website (for desk work: imports, printing) and sign out.
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -9,12 +9,25 @@ import '../../theme.dart';
 import '../../widgets/biometric_switch.dart';
 import '../../widgets/common.dart';
 import '../results.dart';
+import 'entries.dart';
+import 'overview.dart';
+import 'showup.dart';
 
 class ClubMoreScreen extends StatelessWidget {
   const ClubMoreScreen({super.key, required this.profile, this.club, required this.onSignedOut});
   final Profile profile;
   final String? club;
   final VoidCallback onSignedOut;
+
+  Widget _link(BuildContext context, String key, IconData icon, String title, String subtitle, Widget Function() page) => ListTile(
+        key: Key(key),
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(icon, color: AvColors.blue),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page())),
+      );
 
   void _open(String path) => launchUrl(Uri.parse('$websiteUrl/$path'), mode: LaunchMode.externalApplication);
 
@@ -32,6 +45,18 @@ class ClubMoreScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             SectionCard(
+              title: 'Club',
+              icon: Icons.apps,
+              child: Column(children: [
+                _link(context, 'club-overview', Icons.dashboard_outlined, 'Overview', 'Members, races and credits at a glance', () => Scaffold(body: OverviewScreen(club: club))),
+                const Divider(),
+                _link(context, 'club-entries', Icons.playlist_add_check, 'Race entries', 'Enter birds in a race, remove entries', () => EntriesScreen(club: club)),
+                const Divider(),
+                _link(context, 'club-showup', Icons.verified_outlined, 'Show up', 'Verify clocked birds at the club with their tag', () => Scaffold(body: ShowUpScreen(club: club))),
+              ]),
+            ),
+            const SizedBox(height: 12),
+            SectionCard(
               child: Column(children: [
                 ListTile(
                   key: const Key('club-results'),
@@ -46,9 +71,7 @@ class ClubMoreScreen extends StatelessWidget {
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.open_in_new, color: AvColors.blue),
                   title: const Text('Open the website', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text(profile.isAdmin
-                      ? 'Race schedules, entries, Excel imports, printing, billing and club settings'
-                      : 'Race entries, printing and the full club tools'),
+                  subtitle: const Text('Excel imports, printing and the other club tools'),
                   onTap: () => _open('pages/login/index.html'),
                 ),
               ]),

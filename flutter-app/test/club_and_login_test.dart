@@ -1,4 +1,5 @@
 import 'package:avilonx/biometric.dart';
+import 'package:avilonx/club_admin_logic.dart';
 import 'package:avilonx/club_logic.dart';
 import 'package:avilonx/main.dart';
 import 'package:avilonx/screens/login.dart';
@@ -131,5 +132,40 @@ void main() {
     await t.pumpWidget(MaterialApp(home: ClubClosedScreen(club: 'JMB', reason: 'No credits', onSignedOut: () {})));
     expect(find.textContaining('No credits'), findsOneWidget);
     expect(find.text('Sign out'), findsOneWidget);
+  });
+
+  group('Club administration rules', () {
+    test('release time: Philippine date and time to UTC and back', () {
+      expect(phLocalToUtc('2026-12-05', '06:30'), '2026-12-04T22:30:00');
+      expect(phLocalToUtc('2026-12-05', '25:00'), isNull);
+      expect(phLocalToUtc('', '06:30'), isNull);
+      expect(utcToPhParts('2026-12-04T22:30:00'), ('2026-12-05', '06:30'));
+      expect(utcToPhParts('2026-12-04 22:30:00+00:00'), ('2026-12-05', '06:30'));
+      expect(utcToPhParts(null), isNull);
+    });
+
+    test('race checks before saving', () {
+      List<String> check({String name = 'Derby', int? point = 1, String open = '2026-12-01', String end = '2026-12-02', String status = 'draft', String? release, String lap = ''}) =>
+          raceProblems(name: name, pointId: point, openDate: open, endDate: end, status: status, releaseAt: release, lap: lap);
+      expect(check(), isEmpty);
+      expect(check(name: ''), contains('Enter the race name.'));
+      expect(check(point: null).single, contains('race point'));
+      expect(check(end: '2026-11-30').single, contains('end date'));
+      expect(check(status: 'open').single, contains('release date and time'));
+      expect(check(status: 'open', release: '2026-12-01T00:00:00'), isEmpty);
+      expect(check(lap: '100').single, contains('Lap'));
+    });
+
+    test('member checks and search', () {
+      expect(memberProblems(fullName: 'Ana Cruz', loftName: 'Sky', latitude: '13.94', longitude: '121.16'), isEmpty);
+      expect(memberProblems(fullName: 'Ana', loftName: 'Sky', latitude: '95', longitude: 'x').length, 2);
+      final members = [
+        {'full_name': 'Ana Cruz', 'loft_name': 'Sky Loft', 'member_no': '001', 'phone': '0917'},
+        {'full_name': 'Ben Reyes', 'loft_name': 'Blue', 'member_no': '002', 'phone': null},
+      ];
+      expect(searchMembers(members, 'sky').single['full_name'], 'Ana Cruz');
+      expect(searchMembers(members, '002').single['full_name'], 'Ben Reyes');
+      expect(searchMembers(members, '').length, 2);
+    });
   });
 }

@@ -106,6 +106,19 @@ class Backend {
     return list.isEmpty ? null : list.first;
   }
 
+  /// Saves a new row (the server's rules apply); returns it.
+  static Future<Map<String, dynamic>> insert(String table, Map<String, dynamic> values) async {
+    final data = await call('query', {'table': table, 'op': 'insert', 'values': values, 'returning': '*', 'single': 'single'});
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  /// Changes the row with this id.
+  static Future<void> update(String table, Object id, Map<String, dynamic> values) =>
+      call('query', {'table': table, 'op': 'update', 'values': values, 'filters': [['id', 'eq', id]]});
+
+  /// Deletes the row with this id.
+  static Future<void> delete(String table, Object id) => call('query', {'table': table, 'op': 'delete', 'filters': [['id', 'eq', id]]});
+
   static Future<void> forget() => _saveCookie(null);
 }
 
@@ -256,6 +269,52 @@ class Api {
   /// Clock a pigeon for a member (admin_record_clock): server time, provisional.
   static Future<Map<String, dynamic>> adminRecordClock(int entryId) async =>
       Map<String, dynamic>.from(await Backend.rpc('admin_record_clock', {'p_entry_id': entryId}) as Map);
+
+  // ---- Club administration (the same tables and functions as the website) ----------
+  static Future<List<Map<String, dynamic>>> clubRaces() => Backend.select('races', '*', order: [['id', false]]);
+  static Future<List<Map<String, dynamic>>> racePoints() => Backend.select('race_points', '*', order: [['location', true]]);
+  static Future<List<Map<String, dynamic>>> membersFull() => Backend.select('members', '*', order: [['full_name', true]]);
+  static Future<List<Map<String, dynamic>>> memberLogins() =>
+      Backend.select('app_profiles', 'id,username,member_id,role,is_active', filters: [['role', 'eq', 'member']]);
+  static Future<List<Map<String, dynamic>>> bondedBirds() =>
+      Backend.select('pigeons', 'id,member_id,ring_number,bird_name,color,bond_type,nfc_tag,status', filters: [['status', 'eq', 'active']], order: [['ring_number', true]]);
+  static Future<List<Map<String, dynamic>>> entriesOfRace(int raceId) =>
+      Backend.select('race_entries', '*', filters: [['race_id', 'eq', raceId]], order: [['id', false]]);
+  static Future<List<Map<String, dynamic>>> clocksOfEntries(List<int> entryIds) async => entryIds.isEmpty
+      ? []
+      : Backend.select('clock_events', '*', filters: [['race_entry_id', 'in', entryIds]]);
+
+  static Future<Map<String, dynamic>> saveMember(int? id, Map<String, dynamic> values) async {
+    if (id == null) return Backend.insert('members', values);
+    await Backend.update('members', id, values);
+    return {'id': id, ...values};
+  }
+
+  static Future<void> createMemberLogin(int memberId, String username, String password) =>
+      Backend.rpc('admin_create_member_account', {'p_member_id': memberId, 'p_username': username.trim().toLowerCase(), 'p_password': password});
+  static Future<void> setMemberPassword(int memberId, String password) =>
+      Backend.rpc('admin_set_member_password', {'p_member_id': memberId, 'p_password': password});
+
+  static Future<void> saveRace(int? id, Map<String, dynamic> values) async =>
+      id == null ? await Backend.insert('races', values) : await Backend.update('races', id, values);
+  /// A race with pigeons can be deleted only 6 months after its race day (the server checks).
+  static Future<dynamic> deleteRace(int id) => Backend.rpc('admin_delete_race', {'p_race_id': id});
+
+  static Future<Map<String, dynamic>> addEntry(Map<String, dynamic> values) => Backend.insert('race_entries', values);
+  static Future<void> deleteEntry(int id) => Backend.delete('race_entries', id);
+
+  /// Show up: the pigeon's tag tapped at the club verifies its clocking.
+  static Future<Map<String, dynamic>> showUpTap(String uid, int? raceId) async =>
+      Map<String, dynamic>.from(await Backend.rpc('admin_show_up_tap', {'p_tag': uid, 'p_race_id': raceId}) as Map);
+
+  static Future<Map<String, dynamic>?> creditStatus() async {
+    try {
+      final data = await Backend.rpc('club_credit_status');
+      return data is Map ? Map<String, dynamic>.from(data) : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   // ---- Public results ----------------------------------------------------------------
   static Future<List<Map<String, dynamic>>> resultClubs() async =>

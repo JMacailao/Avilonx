@@ -236,17 +236,19 @@ Future<void> showReceipt(BuildContext context, Map<String, dynamic> d) => showDi
     );
 
 /// "Ready to Scan": the phone's NFC reads each tag and clocks the bird.
-Future<void> showScanSheet(BuildContext context, {int? raceId, Future<Map<String, dynamic>> Function(String uid, int? raceId)? clock}) => showModalBottomSheet(
+Future<void> showScanSheet(BuildContext context, {int? raceId, Future<Map<String, dynamic>> Function(String uid, int? raceId)? clock, bool showUp = false}) => showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => ScanSheet(raceId: raceId, clock: clock),
+      builder: (_) => ScanSheet(raceId: raceId, clock: clock, showUp: showUp),
     );
 
 enum ScanState { ready, done, error }
 
 class ScanSheet extends StatefulWidget {
-  const ScanSheet({super.key, this.raceId, this.clock, this.useNfc = true});
+  const ScanSheet({super.key, this.raceId, this.clock, this.useNfc = true, this.showUp = false});
+  /// Show up at the club: "Verified" instead of "Clocked".
+  final bool showUp;
   final int? raceId;
 
   /// false in tests: no NFC session, tags come through [ScanSheetState.onTag].
@@ -309,8 +311,8 @@ class ScanSheetState extends State<ScanSheet> {
       final d = await (widget.clock ?? (u, r) => Api.clockTag(u, raceId: r))(uid, widget.raceId);
       final status = d['status'];
       if (status == 'accepted' || status == 'duplicate') {
-        _show(ScanState.done, status == 'accepted' ? 'Scan Complete' : 'Already clocked',
-            '${d['pigeon_ring'] ?? formatNfcUid(uid)} ${status == 'accepted' ? 'clocked' : 'already has a receipt'}',
+        _show(ScanState.done, widget.showUp ? (status == 'accepted' ? 'Verified' : 'Already verified') : status == 'accepted' ? 'Scan Complete' : 'Already clocked',
+            '${d['pigeon_ring'] ?? formatNfcUid(uid)} ${widget.showUp ? (status == 'accepted' ? 'showed up' : 'was already verified') : status == 'accepted' ? 'clocked' : 'already has a receipt'}',
             '${phDateTime(d['received_at_utc'])} · ${d['race'] ?? ''}');
       } else {
         _show(ScanState.error, 'Not clocked', (d['message'] ?? 'This tag could not be clocked.').toString(), 'Tag ${formatNfcUid(uid)}');
