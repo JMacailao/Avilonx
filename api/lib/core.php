@@ -80,6 +80,9 @@ function db(): PDO
             fail('Cannot connect to the database. Check api/config.php (database name, user, password) and that MySQL is running.', 'XX000', 500);
         }
         $pdo->exec("SET time_zone = '+00:00'");
+        // The same collation as the tables (database/avilonx.sql): some hosts (e.g.
+        // Hostinger) default to another one, and comparing text then fails (MySQL 1267).
+        $pdo->exec('SET NAMES utf8mb4 COLLATE utf8mb4_general_ci');
     }
     return $pdo;
 }
