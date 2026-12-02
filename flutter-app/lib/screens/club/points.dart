@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../api.dart';
 import '../../theme.dart';
+import '../../coordinates.dart';
 import '../../widgets/common.dart';
+import '../../widgets/dms_input.dart';
 
 class PointsScreen extends StatefulWidget {
   const PointsScreen({super.key, this.club});
@@ -40,7 +42,7 @@ class _PointsScreenState extends State<PointsScreen> {
 
   Future<void> _open([Map<String, dynamic>? point]) async {
     final location = TextEditingController(text: '${point?['location'] ?? ''}'), description = TextEditingController(text: '${point?['description'] ?? ''}');
-    final lat = TextEditingController(text: '${point?['latitude'] ?? ''}'), lng = TextEditingController(text: '${point?['longitude'] ?? ''}');
+    double? la = (point?['latitude'] as num?)?.toDouble(), lo = (point?['longitude'] as num?)?.toDouble();
     var sector = '${point?['sector'] ?? 'North'}';
     final saved = await showModalBottomSheet<bool>(
       context: context,
@@ -61,11 +63,9 @@ class _PointsScreenState extends State<PointsScreen> {
               onSelectionChanged: (s) => setSheet(() => sector = s.first),
             ),
             const SizedBox(height: 10),
-            Row(children: [
-              Expanded(child: TextField(controller: lat, keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true), decoration: const InputDecoration(labelText: 'Latitude *'))),
-              const SizedBox(width: 10),
-              Expanded(child: TextField(controller: lng, keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true), decoration: const InputDecoration(labelText: 'Longitude *'))),
-            ]),
+            DmsInput(key: const Key('point-lat'), latitude: true, initial: la, onChanged: (v) => la = v),
+            const SizedBox(height: 12),
+            DmsInput(key: const Key('point-lng'), latitude: false, initial: lo, onChanged: (v) => lo = v),
             const SizedBox(height: 14),
             Row(children: [
               if (point != null)
@@ -83,9 +83,8 @@ class _PointsScreenState extends State<PointsScreen> {
               const Spacer(),
               FilledButton(
                 onPressed: () async {
-                  final la = double.tryParse(lat.text.trim()), lo = double.tryParse(lng.text.trim());
-                  if (location.text.trim().length < 2 || la == null || lo == null || la.abs() > 90 || lo.abs() > 180) {
-                    return showMessage(context, 'Enter the location and decimal coordinates.', error: true);
+                  if (location.text.trim().length < 2 || la == null || lo == null) {
+                    return showMessage(context, 'Enter the location, latitude and longitude (degrees, minutes, seconds).', error: true);
                   }
                   try {
                     await Api.saveRacePoint((point?['id'] as num?)?.toInt(),
@@ -117,7 +116,7 @@ class _PointsScreenState extends State<PointsScreen> {
               ListTile(
                 leading: const Icon(Icons.place, color: AvColors.blueDeep),
                 title: Text('${p['location']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text('${p['sector']} · ${p['latitude']}, ${p['longitude']}'),
+                subtitle: Text('${p['sector']} · ${dmsText((p['latitude'] as num?)?.toDouble(), latitude: true)}  ${dmsText((p['longitude'] as num?)?.toDouble(), latitude: false)}'),
                 trailing: const Icon(Icons.edit_outlined),
                 onTap: () => _open(p),
               ),

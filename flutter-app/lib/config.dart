@@ -1,6 +1,5 @@
-// AvilonX PHP + MySQL: the app talks to the AvilonX server (the same server as
-// the website, api/index.php): www.avilonx.site, unless another address was set
-// with "Change server" on the sign-in screen.
+// AvilonX PHP + MySQL: the app always talks to the AvilonX server at
+// www.avilonx.site (the same server as the website, api/index.php).
 import 'package:shared_preferences/shared_preferences.dart';
 
 class Server {
@@ -14,8 +13,9 @@ class Server {
   static bool get isSet => _base.isNotEmpty;
 
   static Future<void> load() async {
-    final saved = (await SharedPreferences.getInstance()).getString(_key) ?? '';
-    _base = saved.isEmpty ? defaultBase : saved;
+    // Always the AvilonX website (an address saved by an older app is forgotten).
+    _base = defaultBase;
+    await (await SharedPreferences.getInstance()).remove(_key);
   }
 
   /// Cleans and keeps the address ("192.168.1.10/avilonx" → "http://192.168.1.10/avilonx").

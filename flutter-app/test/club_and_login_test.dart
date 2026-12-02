@@ -170,6 +170,16 @@ void main() {
     });
   });
 
+  test('Race points: degrees, minutes, seconds to decimal and back', () {
+    expect(dmsToDecimal(positive: true, degrees: '12', minutes: '52', seconds: '46.27', latitude: true), closeTo(12.8795194, 1e-7));
+    expect(dmsToDecimal(positive: false, degrees: '121', minutes: '26', seconds: '54', latitude: false), closeTo(-121.4483333, 1e-7));
+    expect(dmsToDecimal(positive: true, degrees: '12', minutes: '60', seconds: '0', latitude: true), isNull);
+    expect(dmsToDecimal(positive: true, degrees: '91', minutes: '0', seconds: '0', latitude: true), isNull);
+    expect(dmsToDecimal(positive: true, degrees: '', minutes: '1', seconds: '0', latitude: true), isNull);
+    final p = dmsParts(12.8795194);
+    expect([p.positive, p.degrees, p.minutes, p.seconds], [true, 12, 52, '46.27']);
+  });
+
   test('My coordinates: seconds to 2 decimals, best of many GPS readings', () {
     expect(dmsText(12.879519, latitude: true), 'N 12°52\'46.27"');
     expect(dmsText(121.448333, latitude: false), 'E 121°26\'54.00"');
