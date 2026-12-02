@@ -1,0 +1,271 @@
+// Every call the app makes to the AvilonX server (api/index.php), the same
+// functions and tables the website uses (so the server's rules apply exactly as
+// on the website). The sign-in is kept as the server's session cookie.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'config.dart';
+
+/// An answer from the server that is an error ({error: {message, code}}).
+class ApiException implements Exception {
+  ApiException(this.message, [this.code = '']);
+  final String message;
+  final String code;
+  @override
+  String toString() => message;
+}
+
+/// A message people can read, from any server or network error.
+String errorText(Object error) {
+  if (error is ApiException) {
+    return RegExp(r'invalid login|invalid_credentials', caseSensitive: false).hasMatch('${error.message} ${error.code}')
+        ? 'Wrong username or password.'
+        : error.message;
+  }
+  final text = error.toString();
+  if (RegExp(r'SocketException|Failed host lookup|ClientException|TimeoutException|HandshakeException', caseSensitive: false).hasMatch(text)) {
+    return 'Cannot reach the AvilonX server. Check the connection and the server address, then try again.';
+  }
+  return text.replaceFirst(RegExp(r'^Exception: '), '');
+}
+
+/// The connection to the AvilonX server: JSON posts with the session cookie.
+class Backend {
+  static const _cookieKey = 'avilonx.session';
+  static const _store = FlutterSecureStorage();
+  static String? _cookie;
+  static bool _loaded = false;
+  static final _signedOut = StreamController<void>.broadcast();
+
+  /// Fires when the server no longer knows the session (signed out elsewhere, password changed).
+  static Stream<void> get signedOut => _signedOut.stream;
+
+  static Future<void> _loadCookie() async {
+    if (_loaded) return;
+    _loaded = true;
+    try {
+      _cookie = await _store.read(key: _cookieKey);
+    } catch (_) {/* no secure storage (tests) */}
+  }
+
+  static Future<void> _saveCookie(String? value) async {
+    _cookie = value;
+    try {
+      value == null ? await _store.delete(key: _cookieKey) : await _store.write(key: _cookieKey, value: value);
+    } catch (_) {/* no secure storage (tests) */}
+  }
+
+  /// POST api/index.php?r=<route>; the answer's data, or an ApiException.
+  static Future<dynamic> call(String route, [Map<String, dynamic>? body]) async {
+    if (!Server.isSet) throw ApiException('Enter the AvilonX server address first.');
+    await _loadCookie();
+    final uri = Uri.parse('${Server.base}/api/index.php?r=${Uri.encodeComponent(route)}');
+    final response = await http
+        .post(uri, headers: {'Content-Type': 'application/json', 'Accept': 'application/json', if (_cookie != null) 'Cookie': _cookie!}, body: jsonEncode(body ?? {}))
+        .timeout(const Duration(seconds: 30));
+    final setCookie = response.headers['set-cookie'];
+    final session = setCookie == null ? null : RegExp(r'avilonx_session=([^;,]*)').firstMatch(setCookie);
+    if (session != null) await _saveCookie(session[1]!.isEmpty || session[1] == 'deleted' ? null : 'avilonx_session=${session[1]}');
+    dynamic payload;
+    try {
+      payload = jsonDecode(utf8.decode(response.bodyBytes));
+    } catch (_) {
+      throw ApiException(response.statusCode == 404
+          ? 'No AvilonX server at ${Server.base}. Check the server address.'
+          : 'Server error (${response.statusCode}).');
+    }
+    if (payload is Map && payload['error'] != null) {
+      final e = payload['error'];
+      final error = ApiException('${e is Map ? e['message'] : e}', '${e is Map ? e['code'] ?? '' : ''}');
+      if (response.statusCode == 401 && _cookie != null) {
+        await _saveCookie(null);
+        _signedOut.add(null);
+      }
+      throw error;
+    }
+    if (response.statusCode >= 400) throw ApiException('Server error (${response.statusCode}).');
+    return payload is Map ? payload['data'] : payload;
+  }
+
+  static Future<dynamic> rpc(String name, [Map<String, dynamic>? params]) => call('rpc/$name', params);
+
+  /// A table read, with the same filters as the website (eq, in), order and limit.
+  static Future<List<Map<String, dynamic>>> select(String table, String columns,
+      {List<List<dynamic>> filters = const [], List<List<dynamic>> order = const [], int? limit}) async {
+    final data = await call('query', {'table': table, 'op': 'select', 'columns': columns, 'filters': filters, 'order': order, 'limit': limit});
+    return data is List ? data.map((r) => Map<String, dynamic>.from(r as Map)).toList() : [];
+  }
+
+  static Future<Map<String, dynamic>?> one(String table, String columns, List<List<dynamic>> filters) async {
+    final list = await select(table, columns, filters: filters, limit: 1);
+    return list.isEmpty ? null : list.first;
+  }
+
+  static Future<void> forget() => _saveCookie(null);
+}
+
+class Profile {
+  Profile({required this.id, required this.role, this.memberId, this.clubId, this.username = ''});
+  final String id;
+  final String role;
+  final int? memberId;
+  final int? clubId;
+  final String username;
+  bool get isMember => role == 'member';
+  bool get isAdmin => role == 'admin';
+  bool get isStaff => role == 'staff';
+  /// Club administrator or staff: the club screens.
+  bool get isClubTeam => isAdmin || isStaff;
+  /// The Super Admin works only on the website.
+  bool get isSuperAdmin => role == 'superadmin';
+
+  static Profile fromRow(Map<String, dynamic> row) => Profile(
+        id: row['id'] as String,
+        role: (row['role'] ?? '') as String,
+        memberId: (row['member_id'] as num?)?.toInt(),
+        clubId: (row['club_id'] as num?)?.toInt(),
+        username: (row['username'] ?? '') as String,
+      );
+}
+
+class Api {
+  // ---- Account --------------------------------------------------------------------
+  static Future<void> signIn(String username, String password) async {
+    await Backend.call('auth/login', {'username': username.trim().toLowerCase(), 'password': password});
+  }
+
+  static Future<void> signOut() async {
+    try {
+      await Backend.rpc('release_account_device', {'p_device_id': await deviceId()});
+    } catch (_) {/* not set up, or offline */}
+    try {
+      await Backend.call('auth/logout');
+    } catch (_) {/* offline: forgotten on this phone anyway */}
+    await Backend.forget();
+  }
+
+  static Future<Profile?> profile() async {
+    if (!Server.isSet) return null;
+    final session = await Backend.call('auth/session');
+    final id = session is Map ? (session['session'] as Map?)?['user']?['id'] : null;
+    if (id == null) return null;
+    final row = await Backend.one('app_profiles', 'id,role,member_id,club_id,username,is_active', [['id', 'eq', id]]);
+    if (row == null || row['is_active'] == false) return null;
+    return Profile.fromRow(row);
+  }
+
+  static Future<String?> clubName(int? clubId) async {
+    if (clubId == null) return null;
+    final row = await Backend.one('clubs', 'name', [['id', 'eq', clubId]]);
+    return row?['name'] as String?;
+  }
+
+  static Future<void> changePassword(String password) async {
+    await Backend.call('auth/password', {'password': password});
+  }
+
+  // ---- One device per account (Club settings → One device per account) -----------
+  static Future<String> deviceId() async {
+    final prefs = await SharedPreferences.getInstance();
+    var id = prefs.getString('avilonx.deviceId');
+    if (id == null) {
+      final r = Random.secure();
+      id = 'app-${List.generate(16, (_) => r.nextInt(16).toRadixString(16)).join()}';
+      await prefs.setString('avilonx.deviceId', id);
+    }
+    return id;
+  }
+
+  /// 'ok', or {'status':'other_device','device_label':...} when another device holds the account.
+  static Future<Map<String, dynamic>> claimDevice({bool force = false}) async {
+    try {
+      final data = await Backend.rpc('claim_account_device', {'p_device_id': await deviceId(), 'p_device_label': 'AvilonX app on Android', 'p_force': force});
+      return data is Map ? Map<String, dynamic>.from(data) : {'status': 'ok'};
+    } catch (_) {
+      return {'status': 'ok'}; // the setting is not set up: never block
+    }
+  }
+
+  // ---- Member data ------------------------------------------------------------------
+  /// The member's records in every club switched On (falls back to the first club).
+  static Future<List<int>> myMemberIds(Profile p) async {
+    try {
+      final data = await Backend.rpc('current_member_ids');
+      if (data is List) return data.map((e) => (e as num).toInt()).toList();
+    } catch (_) {/* older server */}
+    return p.memberId == null ? [] : [p.memberId!];
+  }
+
+  static Future<Map<String, dynamic>?> member(int id) =>
+      Backend.one('members', 'id,member_no,full_name,loft_name,phone,address,club_id', [['id', 'eq', id]]);
+
+  static const _raceColumns = 'id,name,club_id,release_location,status,release_at_utc,end_date,requires_show_up';
+
+  static Future<List<Map<String, dynamic>>> openRaces() =>
+      Backend.select('races', _raceColumns, filters: [['status', 'eq', 'open']], order: [['id', false]]);
+
+  static Future<List<Map<String, dynamic>>> racesByIds(List<int> ids) async =>
+      ids.isEmpty ? [] : Backend.select('races', _raceColumns, filters: [['id', 'in', ids]]);
+
+  static Future<List<Map<String, dynamic>>> entries(List<int> memberIds) async => memberIds.isEmpty
+      ? []
+      : Backend.select('race_entries', 'id,race_id,member_id,pigeon_ring,distance_m,remarks', filters: [['member_id', 'in', memberIds]]);
+
+  static Future<List<Map<String, dynamic>>> clocks(List<int> entryIds) async => entryIds.isEmpty
+      ? []
+      : Backend.select('clock_events', 'id,race_entry_id,pigeon_ring,received_at_utc,source,verification',
+          filters: [['race_entry_id', 'in', entryIds]], order: [['received_at_utc', false]]);
+
+  // ---- Clocking -----------------------------------------------------------------------
+  /// Sticker: the server finds the race from the sticker.
+  static Future<Map<String, dynamic>> clockSticker(String code) async =>
+      Map<String, dynamic>.from(await Backend.rpc('submit_member_sticker_clock', {'p_code': code.trim()}) as Map);
+
+  /// NFC tag (from the phone's NFC or a reader).
+  static Future<Map<String, dynamic>> clockTag(String uid, {int? raceId}) async =>
+      Map<String, dynamic>.from(await Backend.rpc('submit_member_nfc_clock', {'p_tag': uid, 'p_race_id': raceId}) as Map);
+
+  /// Every sticker code this member sent and NFC tag they tapped, clocked or not.
+  static Future<List<Map<String, dynamic>>> stickerLog() =>
+      Backend.select('member_sticker_log', '*', order: [['created_at', false]], limit: 500);
+
+  // ---- Club (administrator and staff) ---------------------------------------------
+  /// Closed by the Super Admin: {is_closed, closed_reason, club_name}.
+  static Future<Map<String, dynamic>> clubAccountStatus() async {
+    try {
+      final data = await Backend.rpc('club_account_status');
+      return data is Map ? Map<String, dynamic>.from(data) : {'is_closed': false};
+    } catch (_) {
+      return {'is_closed': false};
+    }
+  }
+
+  /// The club's entries in the given races (the server shows only this club's).
+  static Future<List<Map<String, dynamic>>> raceEntries(List<int> raceIds) async => raceIds.isEmpty
+      ? []
+      : Backend.select('race_entries', 'id,race_id,member_id,pigeon_ring,barcode,nfc_tag,distance_m,remarks', filters: [['race_id', 'in', raceIds]]);
+
+  static Future<List<Map<String, dynamic>>> clubMembers() =>
+      Backend.select('members', 'id,member_no,full_name,loft_name,phone', order: [['full_name', true]]);
+
+  /// Clock a pigeon for a member (admin_record_clock): server time, provisional.
+  static Future<Map<String, dynamic>> adminRecordClock(int entryId) async =>
+      Map<String, dynamic>.from(await Backend.rpc('admin_record_clock', {'p_entry_id': entryId}) as Map);
+
+  // ---- Public results ----------------------------------------------------------------
+  static Future<List<Map<String, dynamic>>> resultClubs() async =>
+      List<Map<String, dynamic>>.from(await Backend.rpc('public_result_clubs') as List);
+
+  static Future<List<Map<String, dynamic>>> results(int clubId, String date) async =>
+      List<Map<String, dynamic>>.from(await Backend.rpc('public_race_results', {'p_club_id': clubId, 'p_race_date': date}) as List);
+
+  // ---- My clubs ----------------------------------------------------------------------
+  static Future<Map<String, dynamic>> myClubs() async => Map<String, dynamic>.from(await Backend.rpc('member_my_clubs') as Map);
+
+  static Future<void> setClubOn(int clubId, bool on) => Backend.rpc('member_set_club_on', {'p_club_id': clubId, 'p_on': on});
+}
