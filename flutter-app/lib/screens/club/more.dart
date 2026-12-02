@@ -9,8 +9,17 @@ import '../../theme.dart';
 import '../../widgets/biometric_switch.dart';
 import '../../widgets/common.dart';
 import '../results.dart';
+import 'billing.dart';
+import 'birds.dart';
+import 'club_settings.dart';
 import 'entries.dart';
+import 'history.dart';
 import 'overview.dart';
+import 'points.dart';
+import 'readers.dart';
+import 'remarks.dart';
+import 'results_admin.dart';
+import 'team.dart';
 import 'showup.dart';
 
 class ClubMoreScreen extends StatelessWidget {
@@ -53,8 +62,34 @@ class ClubMoreScreen extends StatelessWidget {
                 _link(context, 'club-entries', Icons.playlist_add_check, 'Race entries', 'Enter birds in a race, remove entries', () => EntriesScreen(club: club)),
                 const Divider(),
                 _link(context, 'club-showup', Icons.verified_outlined, 'Show up', 'Verify clocked birds at the club with their tag', () => Scaffold(body: ShowUpScreen(club: club))),
+                const Divider(),
+                _link(context, 'club-birds', Icons.flutter_dash, 'Bird bonding', 'Ring, photo and RFID tag of each bird', () => BirdsScreen(club: club, clubId: profile.clubId)),
+                const Divider(),
+                _link(context, 'club-points', Icons.place_outlined, 'Race points', 'Release points and their coordinates', () => PointsScreen(club: club)),
+                const Divider(),
+                _link(context, 'club-race-results', Icons.leaderboard_outlined, 'Results', 'Ranking of each race of the club', () => Scaffold(body: ClubResultsScreen(club: club))),
+                const Divider(),
+                _link(context, 'club-readers', Icons.router_outlined, 'Loft readers', 'Online or not, last seen, taps waiting', () => Scaffold(body: ReadersScreen(club: club))),
+                const Divider(),
+                _link(context, 'club-history', Icons.history, 'Change history', 'Who changed races, entries, clockings and birds', () => Scaffold(body: HistoryScreen(club: club))),
               ]),
             ),
+            if (profile.isAdmin) ...[
+              const SizedBox(height: 12),
+              SectionCard(
+                title: 'Administrator',
+                icon: Icons.admin_panel_settings_outlined,
+                child: Column(children: [
+                  _link(context, 'club-billing', Icons.account_balance_wallet_outlined, 'Billing', 'Credits, buy credits, credit history', () => BillingScreen(club: club)),
+                  const Divider(),
+                  _link(context, 'club-team', Icons.badge_outlined, 'Team accounts', 'Administrator and staff logins', () => TeamScreen(profile: profile, club: club)),
+                  const Divider(),
+                  _link(context, 'club-settings', Icons.settings_outlined, 'Club settings', 'Sticker rule, devices, clocking by chat', () => Scaffold(body: ClubSettingsScreen(profile: profile, club: club))),
+                  const Divider(),
+                  _link(context, 'club-remarks', Icons.label_outline, 'Entry remarks', 'Remarks ticked on race entries', () => Scaffold(body: RemarksScreen(club: club))),
+                ]),
+              ),
+            ],
             const SizedBox(height: 12),
             SectionCard(
               child: Column(children: [

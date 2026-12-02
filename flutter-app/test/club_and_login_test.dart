@@ -2,6 +2,7 @@ import 'package:avilonx/biometric.dart';
 import 'package:avilonx/club_admin_logic.dart';
 import 'package:avilonx/club_logic.dart';
 import 'package:avilonx/main.dart';
+import 'package:avilonx/screens/club/history.dart';
 import 'package:avilonx/screens/login.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -167,5 +168,11 @@ void main() {
       expect(searchMembers(members, '002').single['full_name'], 'Ben Reyes');
       expect(searchMembers(members, '').length, 2);
     });
+  });
+
+  test('Change history: a short line for each change', () {
+    expect(historyLabel({'table_name': 'races', 'action': 'insert', 'new_data': {'name': 'Derby'}}), 'Race Derby added');
+    expect(historyLabel({'table_name': 'race_entries', 'action': 'delete', 'old_data': {'pigeon_ring': 'PH-1'}}), 'Race entry PH-1 deleted');
+    expect(historyLabel({'table_name': 'pigeons', 'action': 'update', 'row_id': 7, 'new_data': null}), 'Bird #7 changed');
   });
 }

@@ -119,6 +119,28 @@ class Backend {
   /// Deletes the row with this id.
   static Future<void> delete(String table, Object id) => call('query', {'table': table, 'op': 'delete', 'filters': [['id', 'eq', id]]});
 
+  /// Uploads a file (bird photo, receipt) to the server's file store.
+  static Future<void> upload(String bucket, String path, List<int> bytes, String contentType) async {
+    if (!Server.isSet) throw ApiException('Enter the AvilonX server address first.');
+    await _loadCookie();
+    final request = http.MultipartRequest('POST', Uri.parse('${Server.base}/api/index.php?r=${Uri.encodeComponent('storage/upload')}'))
+      ..fields.addAll({'bucket': bucket, 'path': path, 'content_type': contentType, 'upsert': '0'})
+      ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: path.split('/').last));
+    if (_cookie != null) request.headers['Cookie'] = _cookie!;
+    final response = await http.Response.fromStream(await request.send().timeout(const Duration(seconds: 90)));
+    dynamic payload;
+    try {
+      payload = jsonDecode(utf8.decode(response.bodyBytes));
+    } catch (_) {
+      throw ApiException('Upload failed (${response.statusCode}).');
+    }
+    if (payload is Map && payload['error'] != null) throw ApiException('${(payload['error'] as Map)['message']}');
+  }
+
+  /// A file's address (public files, e.g. payment QR codes).
+  static String fileUrl(String bucket, String path) =>
+      '${Server.base}/api/index.php?r=${Uri.encodeComponent('storage/file')}&bucket=${Uri.encodeComponent(bucket)}&path=${Uri.encodeComponent(path)}';
+
   static Future<void> forget() => _saveCookie(null);
 }
 
@@ -315,6 +337,52 @@ class Api {
       return null;
     }
   }
+
+  // ---- Club administration, round 2 -----------------------------------------------
+  static Future<List<Map<String, dynamic>>> allBirds() => Backend.select('pigeons', '*', order: [['ring_number', true]]);
+  static Future<void> saveBird(int? id, Map<String, dynamic> values) async =>
+      id == null ? await Backend.insert('pigeons', values) : await Backend.update('pigeons', id, values);
+  static Future<void> uploadBirdPhoto(String path, List<int> jpeg) => Backend.upload('pigeon-photos', path, jpeg, 'image/jpeg');
+
+  static Future<void> saveRacePoint(int? id, Map<String, dynamic> values) async =>
+      id == null ? await Backend.insert('race_points', values) : await Backend.update('race_points', id, values);
+  static Future<void> deleteRacePoint(int id) => Backend.delete('race_points', id);
+
+  static Future<List<Map<String, dynamic>>> clocksOfRaceEntries(List<int> ids) => clocksOfEntries(ids);
+
+  static Future<List<Map<String, dynamic>>> team(int? clubId) =>
+      Backend.select('app_profiles', 'id,username,role,is_active', filters: [['club_id', 'eq', clubId], ['role', 'in', ['admin', 'staff']]], order: [['username', true]]);
+  static Future<void> createTeam(String username, String password, String role) =>
+      Backend.rpc('admin_create_team_account', {'p_username': username.trim().toLowerCase(), 'p_password': password, 'p_role': role});
+  static Future<void> setTeamActive(String userId, bool active) => Backend.rpc('admin_set_team_active', {'p_user_id': userId, 'p_active': active});
+  static Future<void> updateCredentials(String userId, {String? username, String? password}) =>
+      Backend.rpc('admin_update_user_credentials', {'p_user_id': userId, 'p_username': username, 'p_password': password});
+
+  static Future<Map<String, dynamic>?> myClub(int? clubId) => Backend.one('clubs', '*', [['id', 'eq', clubId]]);
+  static Future<void> setStickerRule(String rule) => Backend.rpc('admin_update_club_settings', {'p_rfid_entry_sticker': rule});
+  static Future<void> setSingleDevice(bool on) => Backend.rpc('admin_set_single_device', {'p_on': on});
+  static Future<void> setChatClocking(bool on) => Backend.rpc('admin_set_chat_clocking', {'p_on': on});
+
+  static Future<List<Map<String, dynamic>>> remarks() => Backend.select('entry_remark_options', '*', order: [['sort_order', true], ['label', true]]);
+  static Future<void> addRemark(String label, int order) => Backend.insert('entry_remark_options', {'label': label.trim(), 'sort_order': order});
+  static Future<void> updateRemark(int id, Map<String, dynamic> values) => Backend.update('entry_remark_options', id, values);
+  static Future<void> deleteRemark(int id) => Backend.delete('entry_remark_options', id);
+
+  static Future<List<Map<String, dynamic>>> history() => Backend.select('audit_log', '*', order: [['changed_at', false]], limit: 200);
+
+  static Future<List<Map<String, dynamic>>> readers() async {
+    final data = await Backend.rpc('admin_list_rfid_devices');
+    return data is List ? data.map((e) => Map<String, dynamic>.from(e as Map)).toList() : [];
+  }
+
+  static Future<List<Map<String, dynamic>>> paymentMethods() =>
+      Backend.select('payment_methods', '*', filters: [['is_active', 'eq', true]], order: [['sort_order', true], ['id', true]]);
+  static Future<List<Map<String, dynamic>>> creditRequests() => Backend.select('credit_purchases', '*', order: [['requested_at', false]], limit: 50);
+  static Future<List<Map<String, dynamic>>> creditLedger() => Backend.select('credit_ledger', '*', order: [['created_at', false]], limit: 100);
+  static Future<void> requestCredits(int credits, String method, String reference, String note, String? receiptPath) => Backend.rpc('club_request_credits',
+      {'p_credits': credits, 'p_method': method, 'p_reference': reference, 'p_note': note, 'p_receipt_path': receiptPath});
+  static Future<void> cancelCreditRequest(int id) => Backend.rpc('club_cancel_credit_request', {'p_id': id});
+  static Future<void> uploadReceipt(String path, List<int> bytes, String type) => Backend.upload('credit-receipts', path, bytes, type);
 
   // ---- Public results ----------------------------------------------------------------
   static Future<List<Map<String, dynamic>>> resultClubs() async =>
