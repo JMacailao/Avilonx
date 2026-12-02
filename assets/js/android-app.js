@@ -9,7 +9,7 @@ import { t } from './i18n.js';
 import { message } from './shared.js';
 
 const KEY='avilonx.androidAppVersion',LATER='avilonx.androidUpdateLater';
-const RELEASES='https://api.github.com/repos/JMacailao/Mayma-Clocking/releases/latest';
+const RELEASES='https://api.github.com/repos/JMacailao/Avilonx/releases/latest';
 const store={get:key=>{try{return localStorage.getItem(key);}catch{return null;}},set:(key,value)=>{try{localStorage.setItem(key,value);}catch{/* storage unavailable */}}};
 
 // The installed app version, remembered from the launch address. 1.0.3, the first

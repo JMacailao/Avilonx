@@ -72,7 +72,11 @@ const TL = {
   'Many clubs': 'Maraming club', 'Each club has its own data, members and logo.': 'Bawat club ay may sariling datos, miyembro at logo.',
   'Clock from the loft with your phone': 'Mag-clock mula sa loft gamit ang telepono',
   'Install AvilonX on Android to clock with NFC, see your history and check results. On other phones, open the site and add it to your home screen.': 'I-install ang AvilonX sa Android para mag-clock gamit ang NFC, makita ang kasaysayan at resulta. Sa ibang telepono, buksan ang site at idagdag sa home screen.',
-  'Download for Android': 'I-download para sa Android', 'Open in the browser': 'Buksan sa browser',
+  'Download for Android': 'I-download para sa Android',
+  'Tap': 'I-tap ang', 'on your phone.': 'sa telepono mo.', 'Open': 'Buksan ang',
+  '. If asked, allow installing apps from your browser.': '. Kung tanungin, payagan ang pag-install ng app mula sa browser.',
+  'Open AvilonX, type the server address': 'Buksan ang AvilonX, i-type ang server address na',
+  ', then your username and password.': ', saka ang username at password mo.', 'Open in the browser': 'Buksan sa browser',
   'For clubs': 'Para sa mga club', 'Get AvilonX for your club': 'Kunin ang AvilonX para sa club mo',
   'Tell us about your club. We will contact you to set up your club account, members and race points.': 'Sabihin sa amin ang tungkol sa club mo. Kokontakin ka namin para i-set up ang account, mga miyembro at race point.',
   'Your own club account and logo': 'Sariling account at logo ng club', 'Help setting up members and lofts': 'Tulong sa pag-set up ng miyembro at loft', 'Works with stickers even without readers': 'Gumagana sa sticker kahit walang reader',
@@ -93,6 +97,8 @@ function translate(root) {
   }
   root.querySelectorAll('[placeholder]').forEach(el => { const v = el.getAttribute('placeholder'); if (Object.hasOwn(TL, v)) el.setAttribute('placeholder', TL[v]); });
 }
+// The server address to type in the app: this site's own address.
+document.querySelectorAll('[data-site-host]').forEach(el => { if (location.host) el.textContent = location.host + location.pathname.replace(/\/(index\.html)?$/, ''); });
 document.documentElement.lang = getLang() === 'tl' ? 'tl' : 'en';
 translate(document.body);
 document.querySelectorAll('.lp-lang [data-lang]').forEach(button => {

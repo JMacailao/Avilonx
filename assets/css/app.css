@@ -2289,3 +2289,7 @@ body:is([data-view="clocking"],[data-view="member-clocking"]) .topbar::after{bac
 .billing-tabs [role=tab][aria-selected=true],.page-view .billing-tabs [role=tab][aria-selected=true]{background:#0a5bd3;color:#fff}
 .billing-tabs [role=tab]{min-height:var(--target)}@media (max-width:720px){.billing-tabs [role=tab]{min-height:44px}}
 [data-tab-pane][hidden]{display:none}
+
+/* AvilonX app for Android box (Settings) */
+.app-install-steps{margin:12px 0 0;padding-left:20px;line-height:1.6}
+.app-install-steps li{margin:4px 0}

@@ -85,6 +85,9 @@
 .lp-light:hover{background:#e8eef6}
 .lp-ghost{background:transparent;color:#fff;border:1px solid #ffffff59}
 .lp-ghost:hover{background:#ffffff14}
+.lp-install{margin:22px 0 0;padding-left:20px;max-width:480px;color:#cbd8e6;font-size:15px;line-height:1.6;text-align:left}
+.lp-install li{margin:6px 0}
+.lp-install strong{color:#fff}
 .lp-app-phone{width:min(280px,80%);justify-self:center;align-self:end;margin-bottom:-90px;border-color:#000}
 
 /* Footer */
