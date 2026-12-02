@@ -140,7 +140,7 @@ function client() {
   // Emails: one per account; reset needs a confirmed email.
   check((await member.rpc('account_set_email', { p_email: 'Ana@Example.com' })).data?.email === 'ana@example.com', 'member email saved (lower case)');
   check((await admin.rpc('account_set_email', { p_email: 'ana@example.com' })).error?.message.includes('already used'), 'same email on another account refused');
-  check((await visitor.call('functions/avilonx-password-reset', { action: 'reset', username: 'ana' })).error?.code === 'NOT_SET_UP', 'reset email: not set up without a Resend key');
+  check((await visitor.call('functions/avilonx-password-reset', { action: 'reset', username: 'ana' })).error?.code === 'NOT_SET_UP', 'reset email: not set up without email settings');
 
   // Landing page (Supabase-style address, raw answers), club requests, errors.
   const raw = async (name, args = {}, c = visitor) => (await fetch(`${BASE}/api/index.php?r=/rest/v1/rpc/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(args) })).json();

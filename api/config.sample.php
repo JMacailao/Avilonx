@@ -28,7 +28,16 @@ return [
     // Push notifications (optional): contact sent to push services.
     'push_contact' => 'mailto:admin@avilonx.site',
 
-    // Forgot password emails (optional): Resend API key and sender.
+    // Forgot password emails: the hosting's mailbox by SMTP. Hostinger: make a
+    // mailbox in hPanel → Emails (e.g. noreply@avilonx.site), then
+    // smtp.hostinger.com, port 465 (ssl), the mailbox address and its password.
+    'smtp_host' => '',
+    'smtp_port' => 465,
+    'smtp_secure' => 'ssl',          // ssl (port 465), tls (port 587) or none
+    'smtp_user' => '',               // e.g. noreply@avilonx.site
+    'smtp_pass' => '',
+    'reset_from' => 'AvilonX <noreply@avilonx.site>',   // the same address as smtp_user
+
+    // Or, instead of SMTP: a Resend API key (resend.com).
     'resend_api_key' => '',
-    'reset_from' => 'AvilonX <noreply@avilonx.site>',
 ];

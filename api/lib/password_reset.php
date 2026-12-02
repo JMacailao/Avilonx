@@ -2,7 +2,8 @@
 // Forgot password by email, and each account's email (members, club
 // administrators, Super Admin). One email per account; used only after its
 // confirmation link is opened. Links work once and are stored as SHA-256 hashes.
-// Emails are sent with Resend (config: resend_api_key, reset_from, site_url).
+// Emails are sent with the hosting's mailbox by SMTP (config: smtp_host, smtp_user,
+// smtp_pass…, e.g. Hostinger email), or with Resend (resend_api_key); reset_from, site_url.
 declare(strict_types=1);
 
 function token_hash(string $token): string { return hash('sha256', $token); }
@@ -114,7 +115,7 @@ function account_set_email($value): array
 // ---- The "avilonx-password-reset" function (sends the emails) ----------------------------
 function function_password_reset(array $body): array
 {
-    if (!config('resend_api_key')) fail('Password reset email is not set up yet (resend_api_key in api/config.php).', 'NOT_SET_UP', 503);
+    if (!email_ready()) fail('Password reset email is not set up yet (smtp_host, smtp_user and smtp_pass in api/config.php).', 'NOT_SET_UP', 503);
     $site = rtrim((string)config('site_url'), '/');
     if (($body['action'] ?? '') === 'reset') {
         $username = strtolower(trim((string)($body['username'] ?? '')));
@@ -181,8 +182,10 @@ function email_html(string $title, array $lines, string $button, string $link, s
 <p style=\"margin:0;font-size:12px;color:#94a3b8;word-break:break-all\">$l</p>
 </td></tr></table></body></html>";
 }
+function email_ready(): bool { return (bool)config('smtp_host') || (bool)config('resend_api_key'); }
 function send_email(string $to, string $subject, string $html): void
 {
+    if (config('smtp_host')) { smtp_send($to, $subject, $html); return; }
     if (!function_exists('curl_init')) fail('PHP curl is not enabled (php.ini: extension=curl).', 'NOT_SET_UP', 503);
     $ch = curl_init('https://api.resend.com/emails');
     curl_setopt_array($ch, [
@@ -198,4 +201,57 @@ function send_email(string $to, string $subject, string $html): void
         error_log("AvilonX email: Resend $status $err $out");
         fail('Could not send the email (Resend). Check resend_api_key and the domain in Resend.', 'EMAIL', 502);
     }
+}
+
+// ---- SMTP (the hosting's mailbox, e.g. Hostinger: smtp.hostinger.com, port 465 SSL) ------
+function smtp_send(string $to, string $subject, string $html): void
+{
+    $host = (string)config('smtp_host'); $port = (int)(config('smtp_port') ?: 465);
+    $secure = strtolower((string)(config('smtp_secure') ?: ($port === 465 ? 'ssl' : 'tls')));   // ssl, tls (STARTTLS) or none
+    $user = (string)config('smtp_user'); $pass = (string)config('smtp_pass');
+    $from = (string)(config('reset_from') ?: "AvilonX <$user>");
+    $fromAddr = preg_match('/<([^>]+)>/', $from, $m) ? $m[1] : $from;
+    if (preg_match('/[\r\n]/', $to . $subject . $from) || !filter_var($to, FILTER_VALIDATE_EMAIL)) fail('Bad email address.');
+    $fp = @stream_socket_client(($secure === 'ssl' ? 'ssl://' : 'tcp://') . "$host:$port", $errno, $errstr, 20);
+    if (!$fp) { error_log("AvilonX email: SMTP connect $host:$port $errstr"); fail('Could not reach the email server. Check smtp_host and smtp_port in api/config.php.', 'EMAIL', 502); }
+    stream_set_timeout($fp, 20);
+    $read = function () use ($fp): string {
+        $all = '';
+        while (($line = fgets($fp, 1024)) !== false) { $all .= $line; if (strlen($line) < 4 || $line[3] === ' ') break; }
+        return $all;
+    };
+    $cmd = function (?string $line, array $ok) use ($fp, $read): string {
+        if ($line !== null) fwrite($fp, $line . "\r\n");
+        $reply = $read();
+        if (!in_array((int)substr($reply, 0, 3), $ok, true)) {
+            fclose($fp);
+            $shown = $line !== null && str_starts_with($line, 'AUTH') ? 'AUTH' : (string)$line;
+            error_log('AvilonX email: SMTP ' . $shown . ' -> ' . trim($reply));
+            fail((int)substr($reply, 0, 3) === 535 ? 'The email server refused the login. Check smtp_user and smtp_pass in api/config.php.' : 'Could not send the email (SMTP). See the PHP error log.', 'EMAIL', 502);
+        }
+        return $reply;
+    };
+    $name = parse_url((string)config('site_url'), PHP_URL_HOST) ?: 'localhost';
+    $cmd(null, [220]);
+    $cmd("EHLO $name", [250]);
+    if ($secure === 'tls') {
+        $cmd('STARTTLS', [220]);
+        if (!stream_socket_enable_crypto($fp, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) { fclose($fp); fail('Could not start a secure connection to the email server.', 'EMAIL', 502); }
+        $cmd("EHLO $name", [250]);
+    }
+    if ($user !== '') {
+        $cmd('AUTH LOGIN', [334]);
+        $cmd(base64_encode($user), [334]);
+        $cmd(base64_encode($pass), [235]);
+    }
+    $cmd("MAIL FROM:<$fromAddr>", [250]);
+    $cmd("RCPT TO:<$to>", [250, 251]);
+    $cmd('DATA', [354]);
+    $headers = ['From: ' . $from, 'To: <' . $to . '>', 'Subject: =?UTF-8?B?' . base64_encode($subject) . '?=', 'Date: ' . date('r'),
+        'Message-ID: <' . bin2hex(random_bytes(12)) . '@' . (explode('@', $fromAddr)[1] ?? $name) . '>', 'MIME-Version: 1.0',
+        'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64'];
+    $body = implode("\r\n", $headers) . "\r\n\r\n" . rtrim(chunk_split(base64_encode($html), 76, "\r\n"));
+    $cmd($body . "\r\n.", [250]);
+    $cmd('QUIT', [221, 250]);
+    fclose($fp);
 }

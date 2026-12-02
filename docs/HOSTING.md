@@ -22,10 +22,23 @@ Any PHP hosting with **PHP 8.1+**, **MySQL 8 or MariaDB 10.4+** and HTTPS works
 
 ## Forgot password emails
 
-In `api/config.php` set `resend_api_key` (from resend.com, Sending access) and
-`reset_from` (e.g. `AvilonX <noreply@avilonx.site>`, a domain verified in
-Resend). Members, club administrators and the Super Admin then get reset links
-by email, as in the Supabase version (one email per account, confirmed first).
+**Hostinger email:** in hPanel → **Emails**, create a mailbox (e.g.
+`noreply@avilonx.site`). Then in `api/config.php`:
+
+```php
+'smtp_host' => 'smtp.hostinger.com',
+'smtp_port' => 465,
+'smtp_secure' => 'ssl',
+'smtp_user' => 'noreply@avilonx.site',
+'smtp_pass' => 'the mailbox password',
+'reset_from' => 'AvilonX <noreply@avilonx.site>',
+```
+
+Other hosts: their SMTP server, port and mailbox the same way (port 587 →
+`'smtp_secure' => 'tls'`). Or use Resend instead: `resend_api_key`.
+
+Members, club administrators and the Super Admin then get reset links by email
+(one email per account, confirmed first in Settings).
 
 ## Security notes
 
