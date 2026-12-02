@@ -118,7 +118,7 @@ class _EntriesScreenState extends State<EntriesScreen> {
                 const SizedBox(height: 10),
               ],
               if (_races.isEmpty && !_loading)
-                const Note('No race to enter birds in. Create the race on the website first.')
+                const Note('No race to enter birds in. Create the race first (Races tab).')
               else
                 DropdownButtonFormField<int>(
                   key: const Key('entries-race'),
