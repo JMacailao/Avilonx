@@ -1,5 +1,6 @@
-// Club → More: Overview, Race entries, Show up, results, fingerprint sign-in,
-// the website (for desk work: imports, printing) and sign out.
+// Club → More: Race entries, Show up, Bird bonding, Race points, Results, My
+// coordinates; administrators also Billing, Club settings and Entry remarks;
+// fingerprint sign-in, the website and sign out.
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -8,18 +9,15 @@ import '../../config.dart';
 import '../../theme.dart';
 import '../../widgets/biometric_switch.dart';
 import '../../widgets/common.dart';
+import '../my_coordinates.dart';
 import '../results.dart';
 import 'billing.dart';
 import 'birds.dart';
 import 'club_settings.dart';
 import 'entries.dart';
-import 'history.dart';
-import 'overview.dart';
 import 'points.dart';
-import 'readers.dart';
 import 'remarks.dart';
 import 'results_admin.dart';
-import 'team.dart';
 import 'showup.dart';
 
 class ClubMoreScreen extends StatelessWidget {
@@ -57,8 +55,6 @@ class ClubMoreScreen extends StatelessWidget {
               title: 'Club',
               icon: Icons.apps,
               child: Column(children: [
-                _link(context, 'club-overview', Icons.dashboard_outlined, 'Overview', 'Members, races and credits at a glance', () => Scaffold(body: OverviewScreen(club: club))),
-                const Divider(),
                 _link(context, 'club-entries', Icons.playlist_add_check, 'Race entries', 'Enter birds in a race, remove entries', () => EntriesScreen(club: club)),
                 const Divider(),
                 _link(context, 'club-showup', Icons.verified_outlined, 'Show up', 'Verify clocked birds at the club with their tag', () => Scaffold(body: ShowUpScreen(club: club))),
@@ -69,9 +65,7 @@ class ClubMoreScreen extends StatelessWidget {
                 const Divider(),
                 _link(context, 'club-race-results', Icons.leaderboard_outlined, 'Results', 'Ranking of each race of the club', () => Scaffold(body: ClubResultsScreen(club: club))),
                 const Divider(),
-                _link(context, 'club-readers', Icons.router_outlined, 'Loft readers', 'Online or not, last seen, taps waiting', () => Scaffold(body: ReadersScreen(club: club))),
-                const Divider(),
-                _link(context, 'club-history', Icons.history, 'Change history', 'Who changed races, entries, clockings and birds', () => Scaffold(body: HistoryScreen(club: club))),
+                _link(context, 'club-coordinates', Icons.my_location, 'My coordinates', 'Your exact spot from the phone GPS', () => Scaffold(body: MyCoordinatesScreen(club: club))),
               ]),
             ),
             if (profile.isAdmin) ...[
@@ -81,8 +75,6 @@ class ClubMoreScreen extends StatelessWidget {
                 icon: Icons.admin_panel_settings_outlined,
                 child: Column(children: [
                   _link(context, 'club-billing', Icons.account_balance_wallet_outlined, 'Billing', 'Credits, buy credits, credit history', () => BillingScreen(club: club)),
-                  const Divider(),
-                  _link(context, 'club-team', Icons.badge_outlined, 'Team accounts', 'Administrator and staff logins', () => TeamScreen(profile: profile, club: club)),
                   const Divider(),
                   _link(context, 'club-settings', Icons.settings_outlined, 'Club settings', 'Sticker rule, devices, clocking by chat', () => Scaffold(body: ClubSettingsScreen(profile: profile, club: club))),
                   const Divider(),

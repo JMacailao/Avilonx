@@ -1,8 +1,8 @@
 import 'package:avilonx/biometric.dart';
 import 'package:avilonx/club_admin_logic.dart';
 import 'package:avilonx/club_logic.dart';
+import 'package:avilonx/coordinates.dart';
 import 'package:avilonx/main.dart';
-import 'package:avilonx/screens/club/history.dart';
 import 'package:avilonx/screens/login.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -170,9 +170,14 @@ void main() {
     });
   });
 
-  test('Change history: a short line for each change', () {
-    expect(historyLabel({'table_name': 'races', 'action': 'insert', 'new_data': {'name': 'Derby'}}), 'Race Derby added');
-    expect(historyLabel({'table_name': 'race_entries', 'action': 'delete', 'old_data': {'pigeon_ring': 'PH-1'}}), 'Race entry PH-1 deleted');
-    expect(historyLabel({'table_name': 'pigeons', 'action': 'update', 'row_id': 7, 'new_data': null}), 'Bird #7 changed');
+  test('My coordinates: seconds to 2 decimals, best of many GPS readings', () {
+    expect(dmsText(12.879519, latitude: true), 'N 12°52\'46.27"');
+    expect(dmsText(121.448333, latitude: false), 'E 121°26\'54.00"');
+    expect(dmsText(-0.5, latitude: true), 'S 0°30\'00.00"');
+    expect(dmsText(null, latitude: true), '—');
+    final fix = bestFix(const [Fix(13.0, 121.0, 5), Fix(13.0002, 121.0002, 5), Fix(14.0, 122.0, 80)])!;
+    expect(fix.readings, 2);
+    expect(fix.latitude, closeTo(13.0001, 1e-9));
+    expect(fix.accuracy, 5);
   });
 }
