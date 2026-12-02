@@ -57,7 +57,9 @@ function translate_db_error(PDOException $e): ApiError
     if ($driver === 1048) return new ApiError('A required value is missing: ' . $text, '23502', 400);
     if ($driver === 1406) return new ApiError('A value is too long: ' . $text, '22001', 400);
     error_log('AvilonX database error: ' . $e->getMessage());
-    return new ApiError('Database error. Check that database/avilonx.sql was imported.', 'XX000', 500);
+    // The MySQL reason (without the database name), so the problem can be found from the message.
+    $why = preg_replace("/'[A-Za-z0-9_]+\\.([A-Za-z0-9_]+)'/", "'$1'", mb_substr($text, 0, 200));
+    return new ApiError("Database error (MySQL $driver: $why). Check that database/avilonx.sql was imported.", 'XX000', 500);
 }
 
 // ---- Database ---------------------------------------------------------------------
