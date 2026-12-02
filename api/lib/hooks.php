@@ -209,6 +209,13 @@ function race_entry_rules(string $op, array $new, ?array $old, callable $touches
             if ($clash) fail("Sticker {$new['barcode']} clashes with another sticker this member already has in this race. Use a different sticker for this pigeon.", '23514');
         }
     }
+    // No distance sent (the app): from the race's release point to the bird's loft.
+    if ($op === 'insert' && (!isset($new['distance_m']) || $new['distance_m'] === '')) {
+        $race = row('SELECT release_latitude, release_longitude FROM races WHERE id = ?', [$new['race_id'] ?? 0]);
+        if ($race && ($new['loft_latitude'] ?? null) !== null && ($new['loft_longitude'] ?? null) !== null) {
+            $new['distance_m'] = loft_distance_m($race['release_latitude'], $race['release_longitude'], $new['loft_latitude'], $new['loft_longitude']);
+        }
+    }
     if (isset($new['distance_m']) && (float)$new['distance_m'] < 0) fail('new row violates check constraint "race_entries_distance"', '23514');
     return $new;
 }
