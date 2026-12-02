@@ -2,9 +2,8 @@
 
 The native Android app for members, club administrators and staff, for the PHP + MySQL
 version. It uses the same accounts, data and rules as the AvilonX website: everything goes
-through the club's own AvilonX server (`api/index.php`). On first sign-in, type the server
-address (the website address, e.g. `https://avilonx.yourclub.com` or `192.168.1.10/avilonx`);
-it is kept on the phone.
+through the AvilonX server (`api/index.php`) at `https://www.avilonx.site`. Another server
+can be set with the small "Change server" link on the sign-in screen (kept on the phone).
 
 - **My races**: welcome, Clock a pigeon, counters, Show up reminders, open races, and the
   "Update to 1.0.x" button when a newer APK is on Releases.

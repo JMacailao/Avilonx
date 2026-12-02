@@ -91,4 +91,4 @@ jobs:
         run: |
           name="${{ steps.version.outputs.name }}"
           gh release create "android-$name" dist/AvilonX.apk --latest --title "AvilonX for Android $name" \
-            --notes "Install on Android: download AvilonX.apk on the phone, open it and allow installing from this source. Type your AvilonX server address (your club's AvilonX website), then sign in with your username and password."
+            --notes "Install on Android: download AvilonX.apk on the phone, open it and allow installing from this source. Then sign in with your AvilonX username and password."
