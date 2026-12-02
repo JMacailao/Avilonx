@@ -60,13 +60,13 @@ class Backend {
     } catch (_) {/* no secure storage (tests) */}
   }
 
-  /// POST api/index.php?r=<route>; the answer's data, or an ApiException.
+  /// POST `api/index.php?r=ROUTE`; the answer's data, or an ApiException.
   static Future<dynamic> call(String route, [Map<String, dynamic>? body]) async {
     if (!Server.isSet) throw ApiException('Enter the AvilonX server address first.');
     await _loadCookie();
     final uri = Uri.parse('${Server.base}/api/index.php?r=${Uri.encodeComponent(route)}');
     final response = await http
-        .post(uri, headers: {'Content-Type': 'application/json', 'Accept': 'application/json', if (_cookie != null) 'Cookie': _cookie!}, body: jsonEncode(body ?? {}))
+        .post(uri, headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'Cookie': ?_cookie}, body: jsonEncode(body ?? {}))
         .timeout(const Duration(seconds: 30));
     final setCookie = response.headers['set-cookie'];
     final session = setCookie == null ? null : RegExp(r'avilonx_session=([^;,]*)').firstMatch(setCookie);
