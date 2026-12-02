@@ -47,6 +47,7 @@ function rpc_functions(): array
                 } else {
                     q('INSERT INTO clubs (name) VALUES (?)', [$name]);
                     $club = (int)db()->lastInsertId();
+                    credits_starter($club);   // 500 free starting credits
                 }
                 $username = normalize_username($a['p_username'] ?? '');
                 $id = create_auth_user($username, $a['p_password'] ?? null);
@@ -249,7 +250,7 @@ function rpc_functions(): array
                 'telegram', 'race-point-recalc', 'clock-videos', 'club-logo', 'race-day', 'realtime', 'race-auto-close', 'member-clubs', 'billing'];
             return array_fill_keys($parts, true);
         },
-    ] + password_reset_functions() + clocking_functions() + reader_functions() + push_functions() + extra_functions() + billing_functions() + member_club_functions();
+    ] + password_reset_functions() + clocking_functions() + reader_functions() + push_functions() + extra_functions() + billing_functions() + member_club_functions() + credit_functions();
 }
 
 function single_device_applies(): bool
@@ -312,8 +313,9 @@ function public_race_summaries(int $club, string $date): array
         'race_name' => $r['name'], 'lap' => $r['lap'] === null ? null : (int)$r['lap'], 'release_location' => $r['release_location'],
         'release_latitude' => (float)$r['release_latitude'], 'release_longitude' => (float)$r['release_longitude'],
         'release_at_utc' => format_value($r['release_at_utc'], 'timestamp'), 'race_status' => $r['status'],
-        'birds_entered' => (int)$r['entered'], 'birds_clocked' => (int)$r['clocked'],
-    ], rows("SELECT r.name, r.lap, r.release_location, r.release_latitude, r.release_longitude, r.release_at_utc, r.status,
+        'birds_entered' => (int)$r['entered'], 'birds_clocked' => (int)$r['clocked'], 'release_sector' => $r['sector'],
+    ], rows("SELECT r.name, r.lap, COALESCE((SELECT p.sector FROM race_points p WHERE p.id = r.race_point_id),
+                    (SELECT p.sector FROM race_points p WHERE p.club_id = r.club_id AND p.location = r.release_location ORDER BY p.id LIMIT 1)) AS sector, r.release_location, r.release_latitude, r.release_longitude, r.release_at_utc, r.status,
                     (SELECT COUNT(*) FROM race_entries e WHERE e.race_id = r.id) AS entered,
                     (SELECT COUNT(DISTINCT e.id) FROM race_entries e JOIN clock_events c ON c.race_entry_id = e.id WHERE e.race_id = r.id AND c.verification <> 'rejected') AS clocked
                FROM races r WHERE r.club_id = ? AND " . PH_DATE_SQL . " = ? AND r.is_practice = 0 ORDER BY r.lap IS NULL, r.lap, r.name", [$club, $date]));

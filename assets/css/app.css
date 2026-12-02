@@ -1949,3 +1949,343 @@ dialog{border-radius:16px}
 .tab-badge[hidden]{display:none}
 .join-empty{margin:4px 0 0;color:var(--muted)}
 @media (max-width:720px){.member-tabs [role=tab]{flex:1 1 0;justify-content:center;padding:0 10px}}
+
+/* My coordinates: map of the spot */
+.my-coords-map{position:relative;margin:12px 0 4px;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--soft)}
+.my-coords-map iframe{display:block;width:100%;height:clamp(260px,45vh,420px);border:0}
+.my-coords-map-type{position:absolute;top:10px;left:10px;display:inline-flex;padding:3px;border-radius:10px;background:#fff;box-shadow:0 2px 8px #0f172a33}
+.my-coords-map-type button{min-height:36px;padding:0 12px;border:0;border-radius:7px;background:none;color:var(--muted);font:600 13px var(--font);cursor:pointer}
+.my-coords-map-type button[aria-pressed=true]{background:var(--green);color:#fff}
+@media(pointer:coarse){.my-coords-map-type button{min-height:44px}}
+.my-coords-live{display:grid;gap:8px;margin:12px 0 0;padding:12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--soft)}
+.my-coords-live p{margin:0}
+.my-coords-meter{height:8px;border-radius:4px;background:#e2e8f0;overflow:hidden}
+.my-coords-meter span{display:block;height:100%;width:0;background:linear-gradient(90deg,#f59e0b,#16a34a);transition:width .4s}
+.my-coords-tips{margin:10px 0 0;padding-left:18px;color:var(--muted)}
+.my-coords-live[hidden]{display:none}
+.my-clubs-same{display:flex;align-items:center;gap:8px;min-height:var(--target);font-size:14px}
+.my-clubs-same input{width:20px;height:20px}
+.my-clubs-loft{display:grid;gap:10px;padding:12px;border:1px dashed var(--line);border-radius:var(--radius-sm);background:var(--soft)}
+.my-clubs-loft[hidden]{display:none}
+.my-clubs-loft p{margin:0}
+.join-loft a{color:var(--green);font-weight:600}
+.sticker-open-races{grid-column:1/-1;margin:0;color:var(--muted)}
+
+/* Public results: sortable headings, Clock history pop-up */
+.th-sort{display:inline-flex;align-items:center;gap:4px;padding:2px 0;border:0;background:none;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer;white-space:nowrap}
+.th-sort:hover,.th-sort.is-active{color:var(--green)}
+.th-sort-arrow{font-size:11px;opacity:.45}
+.th-sort.is-active .th-sort-arrow{opacity:1}
+.public-results-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.clock-history-open{gap:8px}
+.clock-history-open svg{width:18px;height:18px}
+.clock-history-dialog{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border:1px solid var(--line);border-radius:16px;box-shadow:0 30px 60px -20px #0f172a66;overflow:auto}
+.clock-history-dialog::backdrop{background:#0f172a80}
+.clock-history-dialog .clock-history{margin:0;border:0;box-shadow:none}
+.clock-history-close{position:absolute;top:10px;right:10px;z-index:1;width:40px;height:40px;border:0;border-radius:50%;background:var(--soft);font-size:22px;line-height:1;cursor:pointer}
+@media(pointer:coarse){.clock-history-close{width:44px;height:44px}}
+
+/* ============================================================================
+   Blue theme (club admin and member): bright blue page headers, blue tabs,
+   orange main buttons, light-blue info boxes, soft rounded cards.
+   ============================================================================ */
+:root{--green:#0a5bd3;--green-dark:#0846a6;--blue-deep:#063a8c;--blue-light:#eaf3ff;--blue-line:#cfe0f7;
+  --ground:#f3f8ff;--soft:#eef5ff;--line:#dfe8f5;--ink:#0f1f3d;--radius:20px;--radius-sm:14px;--shadow:0 10px 30px -20px #0a3a8a59}
+body{background:var(--ground)}
+.main,.page-content{background:var(--ground)}
+.panel,.stat-card{border-color:#e3ecf8}
+.panel-heading h2,.panel-heading h3{color:var(--ink)}
+th{color:#4d6a99}
+
+
+
+/* Tabs: a light track with the chosen tab in solid blue */
+.clock-tab-bar,.entry-tab-bar,.login-tabs,.member-tabs,.schedule-filter-modes{gap:6px;padding:6px;border:0;border-radius:999px;background:#e6eef9}
+.clock-tab-bar [role=tab],.entry-tab-bar button,.login-tab,.member-tabs [role=tab],.schedule-filter-modes button{min-height:46px;border:0;border-radius:999px;background:none;color:var(--ink);font-weight:700}
+.clock-tab-bar [aria-selected="true"],.entry-tab-bar button[aria-selected="true"],.login-tab.active,.login-tab[aria-selected="true"],.member-tabs [role=tab][aria-selected=true],.schedule-filter-modes button[aria-pressed=true]{
+  background:linear-gradient(90deg,var(--blue-deep),var(--green));color:#fff;box-shadow:0 8px 18px -10px #0a4fc4}
+.clock-tab-bar [aria-selected="true"]::after,.entry-tab-bar button[aria-selected="true"]::after,.entry-tab-bar button+button::before{display:none}
+
+/* Buttons: the main action is the orange pill; others white with blue text */
+.button.primary,.form-actions .button.primary{background:linear-gradient(90deg,#ff8a00,#ff5e1a);box-shadow:0 10px 22px -12px #ff5e1acc}
+.button.primary:hover,.form-actions .button.primary:hover{background:linear-gradient(90deg,#f47f00,#f2530f)}
+.button.secondary{background:#fff;color:var(--green);border-color:var(--blue-line);font-weight:600}
+.button.secondary:hover{background:var(--blue-light)}
+.text-button,.quiet-link{color:var(--green)}
+
+/* Info and success boxes */
+.notice,.callout{border:0;border-radius:16px;background:var(--blue-light);color:#123b7a}
+.notice.success{background:#e8f8ee;color:#166534}
+.notice.warning{background:#fff6e0;color:#8a5a00}
+.notice.error{background:#fdecec;color:#a61b1b}
+.callout-icon{color:var(--green)}
+
+/* Fields */
+.field input:not([type=checkbox]):not([type=radio]),.field select,.field textarea{border-color:#d3e0f2;border-radius:14px}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--green);box-shadow:0 0 0 3px #0a5bd326}
+
+/* Menu: chosen page in light blue */
+.nav-link.active{background:var(--blue-light);color:var(--green);box-shadow:inset 3px 0 0 var(--green)}
+.nav-link.active .nav-icon{color:var(--green)}
+.member-bottom-link[aria-current="page"],.member-bottom-link.is-active{color:var(--green)}
+@media (max-width:720px){
+  .member-bottom-link[aria-current="page"],.member-bottom-link.is-active{background:var(--blue-light);border-radius:16px}}
+/* The club toolbar's line matches */
+.admin-toolbar{border-bottom-color:var(--green)}
+.tb-primary{background:linear-gradient(90deg,#ff8a00,#ff5e1a)}
+/* The chosen tab stays white, also under the finger or mouse (hover). */
+.clock-tab-bar [role=tab][aria-selected="true"],.clock-tab-bar [role=tab][aria-selected="true"]:hover,.entry-tab-bar button[aria-selected="true"]:hover,.member-tabs [role=tab][aria-selected=true]:hover,.login-tab.active:hover,.schedule-filter-modes button[aria-pressed=true]:hover{color:#fff}
+
+/* Clock → Eclock tab (member) */
+.nfc-clock-panel{display:grid;gap:14px}
+.nfc-head{display:flex;align-items:flex-start;gap:14px}
+.nfc-head h3,.nfc-head h4{margin:0;font:700 19px/1.25 var(--font);color:var(--ink)}
+.nfc-head h4{font-size:16px}
+.nfc-head p{margin:4px 0 0;color:var(--muted);font-size:14px;line-height:1.45}
+.nfc-head-icon{display:grid;place-items:center;flex:none;width:52px;height:52px;border-radius:16px;background:var(--blue-light);color:var(--green)}
+.nfc-head-icon svg{width:28px;height:28px}
+.nfc-head-small .nfc-head-icon{width:44px;height:44px;border-radius:14px}
+.nfc-head-small .nfc-head-icon svg{width:22px;height:22px}
+.nfc-callout{display:flex;align-items:flex-start;gap:12px;margin:0;padding:14px 16px;font-size:14px;line-height:1.5}
+.nfc-callout-icon{flex:none;width:22px;height:22px;margin-top:1px;color:var(--green)}
+.select-with-icon{position:relative;display:block}
+.select-with-icon>svg{position:absolute;left:14px;top:50%;width:20px;height:20px;transform:translateY(-50%);color:#0f2a5c;pointer-events:none}
+.select-with-icon select{padding-left:44px!important}
+.nfc-start-row{display:grid;gap:10px}
+.nfc-start-big{min-height:56px;font-size:17px;gap:10px}
+.nfc-start-big svg{width:22px;height:22px}
+.or-divider{display:flex;align-items:center;gap:12px;color:var(--green);font-size:13px;font-weight:700}
+.or-divider::before,.or-divider::after{content:"";flex:1;height:1px;background:var(--line)}
+.or-divider span{padding:4px 14px;border:1px solid var(--line);border-radius:999px;background:#fff}
+.usb-card{display:grid;gap:12px;padding:16px;border-radius:18px;background:#f4f8fe}
+.usb-input{display:flex;align-items:center;gap:10px;min-height:50px;padding:0 16px;border:1.5px solid var(--blue-line);border-radius:999px;background:#fff;color:var(--green);cursor:text}
+.usb-input:focus-within{border-color:var(--green);box-shadow:0 0 0 3px #0a5bd326}
+.usb-input svg{flex:none;width:20px;height:20px}
+.usb-input input{flex:1;min-width:0;border:0;outline:0;background:none;font:600 15px var(--font);color:var(--ink)}
+.usb-input input::placeholder{color:var(--green);opacity:1}
+.usb-auto{display:flex;align-items:center;gap:8px;margin:0;padding:10px 14px;border-radius:14px;background:#e8f8ee;color:#166534;font-weight:600;font-size:14px}
+.usb-auto svg{flex:none;width:20px;height:20px;color:#16a34a}
+
+/* Phone NFC bottom sheet */
+.nfc-sheet{position:fixed;inset:auto 0 0 0;width:min(520px,100vw);max-width:100vw;margin:0 auto;padding:12px 24px max(24px,env(safe-area-inset-bottom));border:0;border-radius:28px 28px 0 0;background:#fff;text-align:center;box-shadow:0 -20px 40px -20px #0f172a59}
+.nfc-sheet::backdrop{background:#0f172a66}
+.nfc-sheet-grip{width:44px;height:5px;margin:0 auto 18px;border-radius:3px;background:#cfd8e6}
+.nfc-sheet h2{margin:0 0 6px;font:800 28px/1.2 var(--font);color:#0f2a5c;letter-spacing:-.02em}
+.nfc-sheet-art{display:block;width:min(220px,60vw);height:auto;margin:6px auto 10px}
+.nfc-sheet-text{margin:0;color:#475569;font-size:17px}
+.nfc-sheet-detail{margin:6px 0 0;color:var(--muted);font-size:14px}
+.nfc-sheet-actions{display:grid;gap:10px;margin-top:22px}
+.nfc-sheet-actions .button{min-height:54px;font-size:17px}
+.nfc-sheet-actions .button.secondary{border:2px solid var(--green);border-radius:999px}
+.nfc-sheet[data-state="ready"] .nfc-sheet-art{animation:none}
+@media (prefers-reduced-motion:no-preference){
+  .nfc-sheet[open]{animation:nfc-sheet-up .25s ease-out}
+  .nfc-sheet[data-state="ready"] .nfc-sheet-art g path[stroke="#ff7a00"]{animation:nfc-pulse 1.4s ease-in-out infinite}}
+@keyframes nfc-sheet-up{from{translate:0 40px;opacity:0}}
+@keyframes nfc-pulse{50%{opacity:.35}}
+
+/* Sign-in page: welcome banner (blue with waves, orange swoosh, pigeon) and cards */
+body.login-page{background:var(--ground)}
+.login-hero{grid-column:1/-1;position:relative;overflow:hidden;isolation:isolate;display:flex;align-items:center;min-height:170px;padding:26px clamp(22px,4vw,58px);padding-right:min(34%,360px);border-radius:28px;color:#fff;
+  background:
+    radial-gradient(160% 120% at 80% -40%,#ffffff26 0 30%,transparent 30.5%),
+    linear-gradient(115deg,#0a4fc4 0%,#1673ea 55%,#3d97ff 100%);
+  box-shadow:0 20px 40px -26px #0a4fc4}
+.login-hero::before{content:"";position:absolute;inset:0;z-index:-1;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 200' preserveAspectRatio='none'%3E%3Cpath d='M0 150 C200 90 380 210 560 120 S760 40 800 60 V200 H0Z' fill='%23ffffff' fill-opacity='.07'/%3E%3Cpath d='M430 200 C520 150 600 175 680 120 S770 50 800 40 V200Z' fill='%23ffb066'/%3E%3Cpath d='M470 200 C560 165 630 185 700 140 S780 80 800 72 V200Z' fill='%23ff7a00'/%3E%3Cpath d='M360 200 C450 160 520 175 600 135' stroke='%23ffffff' stroke-opacity='.25' stroke-width='3' fill='none'/%3E%3C/svg%3E") center/100% 100% no-repeat}
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 200' preserveAspectRatio='none'%3E%3Cpath d='M0 150 C200 90 380 210 560 120 S760 40 800 60 V200 H0Z' fill='%23ffffff' fill-opacity='.10'/%3E%3Cpath d='M380 200 C470 150 560 170 640 120 S760 60 800 80 V200Z' fill='%23ffffff' fill-opacity='.14'/%3E%3C/svg%3E") center/100% 100% no-repeat}
+.login-hero-text{position:relative;z-index:1;max-width:640px}
+.login-hero h2{display:flex;align-items:flex-start;gap:6px;margin:0 0 8px;font:800 clamp(26px,3.6vw,44px)/1.1 var(--font);letter-spacing:-.03em;color:#fff}
+.login-hero-spark{flex:none;width:clamp(26px,3vw,40px);height:auto;margin-top:-10px;fill:none}
+.login-hero p{margin:0;color:#ffffffe6;font-size:clamp(15px,1.5vw,19px);line-height:1.5}
+.login-hero-pigeon{position:absolute;right:clamp(10px,4vw,60px);bottom:0;z-index:0;width:auto;height:104%;max-width:40%;object-fit:contain;object-position:right bottom;filter:drop-shadow(0 10px 18px #06245a66)}
+.login-grid .login-card{border:1px solid #e3ecf8;border-radius:26px;box-shadow:var(--shadow);background:#fff}
+.login-grid .login-card h1{font-weight:800;color:var(--ink);margin-top:0}
+.login-grid .login-tabs{background:#e8eef7;border:0;border-radius:16px;padding:6px}
+.login-grid .login-tab{border-radius:12px;color:#5b6b80;font-weight:600}
+.login-grid .login-tab.active{background:#dcebff;color:var(--ink);box-shadow:0 1px 2px #0f2a5c1f;background-image:none}
+.login-grid .login-tab.active:hover{color:var(--ink)}
+.login-grid input,.login-grid select{border-color:#d3e0f2;border-radius:16px}
+.login-grid .button.primary{min-height:54px;font-size:17px;border-radius:999px}
+.login-forgot .text-button{color:var(--green);font-weight:700}
+.login-results th,.login-results .th-sort{color:var(--green)}
+@media (max-width:900px){.login-hero{padding-right:38%;min-height:150px}}
+@media (max-width:560px){
+  .login-hero{display:block;min-height:0;padding:20px 20px 120px;border-radius:22px}
+  .login-hero-pigeon{height:130px;max-width:none;right:12px}}
+.clock-tab-bar [role=tab]{display:inline-flex;align-items:center;justify-content:center;gap:10px;font-size:16px}
+.clock-tab-icon{width:22px;height:22px;flex:none}
+
+/* Header: the top bar is the blue banner on every admin and member page (club
+   name, page title and a pigeon); the page itself starts with its content. */
+.topbar{position:relative;overflow:hidden;isolation:isolate;height:auto;min-height:96px;padding-top:14px;padding-bottom:14px;padding-right:clamp(170px,22vw,300px);border-bottom:0;color:#fff;
+  background:linear-gradient(115deg,#0a4fc4 0%,#1673ea 55%,#4fa3ff 100%)}
+.topbar::before{content:"";position:absolute;inset:0;z-index:-1;opacity:.6;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 100' preserveAspectRatio='none'%3E%3Cpath d='M0 80 C200 40 380 110 560 60 S760 20 800 30 V100 H0Z' fill='%23ffffff' fill-opacity='.08'/%3E%3C/svg%3E") center/100% 100% no-repeat}
+.topbar::after{content:"";position:absolute;right:clamp(8px,2vw,28px);top:6px;bottom:0;z-index:-1;width:clamp(110px,13vw,170px);
+  background:url("../images/pigeon-side.webp") right bottom/contain no-repeat;filter:drop-shadow(0 6px 12px #06245a55)}
+.member-body .topbar::after{background-image:url("../images/pigeon-front.webp")}
+body:is([data-view="clocking"],[data-view="member-clocking"]) .topbar::after{background-image:url("../images/pigeon-curious.webp")}
+.topbar h1{margin:2px 0 0;font:800 clamp(22px,2.6vw,30px)/1.15 var(--font);letter-spacing:-.02em;color:#fff}
+.topbar .eyebrow{color:#ffffffcc;font-size:11px;letter-spacing:.12em}
+.topbar-right{position:relative;z-index:1;color:#fff}
+.topbar-right .live-dot{background:#4ade80;box-shadow:0 0 0 4px #4ade8033}
+.topbar .timezone{border-color:#ffffff55;color:#fff;background:#ffffff1a}
+.topbar .menu-toggle{border-color:#ffffff66;background:#ffffff1f;color:#fff}
+.topbar .club-logo{box-shadow:0 0 0 2px #ffffff55}
+.app-header{background:none}
+.app-header .admin-toolbar{border-bottom-color:var(--line);background:#fff}
+@media (max-width:720px){
+  .topbar{min-height:76px;padding-top:max(12px,env(safe-area-inset-top));padding-bottom:12px;padding-right:110px}
+  .topbar::after{width:96px;top:8px}
+  .topbar h1{font-size:21px}
+  .topbar .eyebrow{display:block;font-size:10px}
+  .topbar-right{display:none}
+}
+.app-header .topbar{position:relative}
+/* Club logo in the blue header: bigger, on a white rounded tile */
+.topbar .club-logo{width:64px;height:64px;margin-right:16px;padding:5px;border-radius:16px;background:#fff;box-shadow:0 6px 16px -8px #06245a99,0 0 0 2px #ffffff66}
+@media (max-width:720px){.topbar .club-logo{width:46px;height:46px;margin-right:12px;padding:4px;border-radius:12px}}
+/* "Ready to Scan" sheet in the iPhone style: floating card, grey title, phone
+   in a circle, grey Cancel. */
+.nfc-sheet{inset:auto 12px max(12px,env(safe-area-inset-bottom)) 12px;width:min(420px,calc(100vw - 24px));padding:26px 22px 22px;border-radius:30px;box-shadow:0 20px 50px -20px #0f172a80}
+.nfc-sheet-grip{display:none}
+.nfc-sheet h2{margin:0 0 18px;font:500 28px/1.2 var(--font);color:#8e8e93;letter-spacing:0}
+.nfc-sheet-art{width:132px;margin:0 auto 18px}
+.nfc-sheet-text{color:#111;font-size:17px;line-height:1.4}
+.nfc-sheet-actions{margin-top:26px}
+.nfc-sheet-button{min-height:54px;border:0;border-radius:14px;background:#d1d1d6;color:#111;font:600 18px var(--font);cursor:pointer}
+.nfc-sheet-button:hover{background:#c7c7cc}
+.nfc-sheet-button.is-main{background:#0a84ff;color:#fff}
+.nfc-sheet-button.is-main:hover{background:#0074e8}
+.nfc-sheet-button:focus-visible{outline:3px solid #0a84ff66;outline-offset:2px}
+@media (min-width:721px){.nfc-sheet{inset:auto 0 32px 0;margin:0 auto}}
+.entry-edit-dialog{width:min(520px,calc(100vw - 24px));border:0;border-radius:20px;padding:22px;box-shadow:0 24px 60px rgba(15,23,42,.3)}
+.entry-edit-dialog h3{margin:0 0 6px;grid-column:1/-1}
+.entry-edit-dialog .form-actions,.entry-edit-dialog .entry-remarks,.entry-edit-dialog p{grid-column:1/-1}
+.entry-locked{white-space:nowrap}
+.entries-head .entries-bond-toggle{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid var(--line,#dbe4f0);border-radius:999px;background:#fff;color:var(--ink,#0f172a);cursor:pointer}
+.entries-head .entries-bond-toggle input{width:18px;height:18px;accent-color:#0a5bd3}
+.entries-head .entries-bond-toggle:has(input:disabled){opacity:.65;cursor:not-allowed}
+.entries-bird[hidden]{display:none}
+.race-summary-coords{white-space:pre-wrap}
+/* Sticker log (member Clocking history and club Clocking). */
+.sticker-code{font:600 13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;padding:2px 8px;border-radius:6px;background:#eef3fb;color:#0f2a55;word-break:break-all}
+.sticker-log .pc-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sticker-reason span{color:var(--bad);font-size:12px}
+.sticker-log td[data-label="Reason"]{max-width:340px;color:#7f1d1d;font-size:12px}
+.history-tabs{margin:0 0 12px}
+.sticker-log .sticker-result{display:inline-block;padding:1px 10px;border-radius:999px;background:#edf1f5;color:#64748b;font-size:12px;font-weight:600;white-space:nowrap}
+.sticker-log .sticker-result.is-ok{background:#e3f4ea;color:#1c7a45}
+.sticker-log .sticker-result.is-dq{background:#fde7e7;color:#b42323}
+.sticker-log td[data-label="Reason"]{white-space:normal;min-width:220px}
+.sticker-method{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+/* Prepaid credits (Billing). */
+.credit-balance{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;margin:0 0 16px;padding:20px 22px;border-radius:18px;background:linear-gradient(135deg,#063a8c,#0a5bd3);color:#fff;box-shadow:0 10px 30px rgba(10,91,211,.25)}
+.credit-balance>div{display:grid;gap:2px}
+.credit-balance-label{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+.credit-balance strong{font-size:40px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
+.credit-balance p{margin:0;max-width:420px;font-size:14px}
+.credit-balance .tag{margin-left:4px}
+.credit-balance.is-low{background:linear-gradient(135deg,#9a5b00,#e08a00)}
+.credit-balance.is-empty{background:linear-gradient(135deg,#8f1d1d,#d33b3b)}
+.credit-steps{margin:0 0 14px;padding-left:20px;color:var(--muted);font-size:13px;display:grid;gap:4px}
+.credit-amount{grid-column:1/-1}
+.credit-quick{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 6px}
+.credit-ledger .r{text-align:right;white-space:nowrap}
+.credit-change.is-plus{color:var(--ok);font-weight:700}
+.credit-change.is-minus{color:var(--bad);font-weight:700}
+.credit-receipt-dialog{width:min(720px,calc(100vw - 24px));border:0;border-radius:16px;padding:14px}
+.credit-receipt-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.credit-receipt-dialog img{display:block;max-width:100%;max-height:75vh;margin:auto;border-radius:10px}
+.credit-receipt-dialog iframe{width:100%;height:75vh;border:0}
+.entries-credits{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:#eaf3ff;color:#063a8c;font-weight:700;font-size:13px}
+.entries-credits.is-low{background:#fef3c7;color:#92400e}
+.entries-credits.is-empty{background:#fde7e7;color:#b42323}
+/* Where to pay (Buy credits). */
+.pay-methods{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin:0 0 16px}
+.pay-method{display:flex;gap:14px;align-items:flex-start;padding:14px;border:1px solid var(--line);border-radius:16px;background:#fff}
+.pay-method.is-off{opacity:.6}
+.pay-qr{flex:none;display:grid;place-items:center;width:132px;height:132px;border-radius:12px;background:#f8fafc;border:1px solid var(--line);overflow:hidden}
+.pay-qr img{width:100%;height:100%;object-fit:contain}
+.pay-qr.is-empty{color:var(--muted);font-size:12px}
+.pay-info{display:grid;gap:6px;min-width:0}
+.pay-info>strong{font-size:16px}
+.pay-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}
+.pay-line .small{width:100%;color:var(--muted)}
+.pay-number{font:700 16px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.03em}
+.pay-admin-list .pay-method{flex-wrap:wrap}
+.pay-admin-actions{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+@media(max-width:420px){.pay-method{flex-direction:column}.pay-qr{width:100%;height:220px}}
+.pay-form{margin:0 0 16px;padding:14px;border:1px dashed var(--line);border-radius:14px}
+.toast-icon svg{width:14px;height:14px}
+.toast-sound{display:inline-grid;place-items:center}
+.toast-sound svg{width:18px;height:18px}
+.toast-sound:hover{color:var(--ink)}
+/* Drawn icons (assets/js/icons.js). */
+.icon{display:inline-block;vertical-align:-0.18em;flex:none}
+.stat-glyph .icon{width:18px;height:18px}
+.club-lock-icon .icon{color:var(--bad)}
+#club-warning-title{display:flex;align-items:center;gap:8px}
+#club-warning-title .icon{color:#d97706}
+.entry-locked .icon{vertical-align:-2px}
+.telegram-secret code{word-break:break-all;font-size:13px;padding:4px 8px;border-radius:6px;background:#eef3fb}
+/* Members & lofts on phones: tidy cards (login buttons side by side, long emails wrap, the count in the list heading). */
+.member-list-count{display:none;margin-left:6px;vertical-align:2px;font-weight:600}
+@media (max-width:720px){
+  .member-head-count{display:none}
+  .member-list-count{display:inline-block}
+  .member-list-panel{padding:12px;border:0;background:transparent;box-shadow:none}
+  .member-list-panel>.panel-heading{flex-wrap:wrap;padding:14px;border:1px solid var(--line);border-radius:18px;background:#fff}
+  .member-list-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+  .member-list-panel .table-scroll table:not(.bird-table) tr{padding:14px}
+  .member-list-panel .table-scroll table:not(.bird-table) td{min-width:0;overflow-wrap:anywhere}
+  .member-email{display:block;overflow-wrap:anywhere}
+  .member-email-state{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+  .member-email-state .tag{margin-left:0}
+  .member-login-name{display:block;font-weight:600}
+  .member-login-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .member-list-panel .table-scroll table:not(.bird-table) td[data-label="Login"] .member-login-actions .text-button{width:100%;margin:0;padding:0 6px;font-size:13px;white-space:normal;line-height:1.2}
+  .member-list-panel .table-scroll table:not(.bird-table) td.row-actions .text-button{flex:1 1 0}
+}
+@media (max-width:340px){.member-login-actions,.member-list-actions{grid-template-columns:1fr}}
+@media (max-width:720px){
+  .member-list-actions .button{padding:0 8px;font-size:13.5px;white-space:nowrap}
+  .member-list-panel .table-scroll table:not(.bird-table) td[data-label="Login"] .member-login-actions .text-button{white-space:nowrap;font-size:12.5px}
+}
+@media (max-width:340px){.member-email{overflow-wrap:normal;word-break:normal}.member-list-panel .table-scroll table:not(.bird-table) td[data-label="Login"] .member-login-actions .text-button{width:100%}}
+@media (max-width:720px){.member-login-actions{width:100%}}
+/* Clock history: clock-ins not accepted. */
+.clock-history-list li.is-refused{background:#fff7f7}
+.clock-history-list li.is-refused .ch-n{color:#b42323;background:#fde7e7}
+.clock-history-list .ch-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#7f1d1d}
+.clock-history-list .ch-reason{display:block;color:#b42323;font-size:12px;line-height:1.35}
+.ch-counts{display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.count-pill.is-refused{border-color:#f5c2c2;color:#b42323;background:#fff5f5}
+.ch-note{margin:0 0 4px;color:var(--muted)}
+.price-all{flex-wrap:wrap;align-items:flex-end;gap:10px;margin:0 0 14px;padding:12px;border:1px dashed var(--line);border-radius:14px}.price-all .small{width:100%;color:var(--muted)}
+.pay-form[hidden]{display:none}.price-all .field{min-width:220px}
+/* Super Admin → Billing: tabs, summary boxes, club accounts. */
+.billing-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 14px;padding:4px;border-radius:12px;background:#f1f5fb}
+.billing-tabs [role=tab]{position:relative;min-height:40px;border:0;border-radius:9px;background:transparent;color:var(--ink);font-weight:700;font-size:13.5px;cursor:pointer}
+.billing-tabs [role=tab]:hover{background:#e6edf8}
+.billing-tabs [aria-selected=true]{background:#0a5bd3;color:#fff;box-shadow:0 6px 16px -8px #0a5bd3}
+.billing-tabs [role=tab]:focus-visible{outline:2px solid #0a5bd3;outline-offset:2px}
+.billing-tabs .tab-badge{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:4px;padding:0 6px;border-radius:999px;background:#e11d48;color:#fff;font-size:11px}
+.billing-tabs .tab-badge[hidden]{display:none}
+.billing-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 14px}
+.billing-stat{display:grid;gap:4px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.billing-stat span{color:var(--muted);font-size:14px}
+.billing-stat strong{font-size:22px;font-weight:800;letter-spacing:-.01em}
+.billing-stat small{color:var(--muted);font-size:11px}
+.billing-export{display:inline-flex;align-items:center;gap:6px}
+[data-billing-pane][hidden]{display:none}
+@media (max-width:720px){
+  .billing-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .billing-stats{grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .billing-stat{padding:10px 12px}
+  .billing-stat strong{font-size:18px}
+}
+.billing-tabs [role=tab][aria-selected=true],.page-view .billing-tabs [role=tab][aria-selected=true]{background:#0a5bd3;color:#fff}
+.billing-tabs [role=tab]{min-height:var(--target)}@media (max-width:720px){.billing-tabs [role=tab]{min-height:44px}}
+[data-tab-pane][hidden]{display:none}

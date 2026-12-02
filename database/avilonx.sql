@@ -28,6 +28,8 @@ CREATE TABLE IF NOT EXISTS clubs (
   is_closed TINYINT(1) NOT NULL DEFAULT 0,
   closed_reason VARCHAR(500) NULL,
   closed_at DATETIME(6) NULL,
+  credit_balance DECIMAL(12,2) NOT NULL DEFAULT 0,
+  chat_clocking TINYINT(1) NOT NULL DEFAULT 1,
   UNIQUE KEY clubs_name_unique (name),
   CONSTRAINT clubs_sticker_rule CHECK (rfid_entry_sticker IN ('required', 'optional')),
   CONSTRAINT clubs_form_boxes CHECK (form_member_boxes BETWEEN 1 AND 8 AND form_prefix_boxes BETWEEN 0 AND 8 AND form_number_boxes BETWEEN 1 AND 10)
@@ -156,6 +158,7 @@ CREATE TABLE IF NOT EXISTS races (
   nfc_expiry_days INT NULL,
   lap SMALLINT NULL,
   end_time TIME NULL,
+  requires_bonding TINYINT(1) NOT NULL DEFAULT 1,
   CONSTRAINT races_lap_range CHECK (lap IS NULL OR lap BETWEEN 1 AND 99),
   CONSTRAINT races_status CHECK (status IN ('draft', 'open', 'closed')),
   CONSTRAINT races_open_requires_release_time CHECK (status <> 'open' OR release_at_utc IS NOT NULL),
@@ -476,6 +479,8 @@ CREATE TABLE IF NOT EXISTS club_join_requests (
   decided_at DATETIME(6) NULL,
   decided_by CHAR(36) NULL,
   member_id BIGINT NULL,
+  latitude DECIMAL(10,7) NULL,
+  longitude DECIMAL(10,7) NULL,
   KEY club_join_requests_club (club_id, status),
   KEY club_join_requests_user (user_id),
   CONSTRAINT club_join_requests_status CHECK (status IN ('pending', 'approved', 'declined')),
@@ -553,5 +558,92 @@ CREATE TABLE IF NOT EXISTS billing_invoice_counter (
   n INT NOT NULL DEFAULT 0
 ) ENGINE=InnoDB;
 INSERT IGNORE INTO billing_invoice_counter (id, n) VALUES (1, 0);
+
+-- ---- Credits, payment methods, clock log (credits.php) -------------------------------------
+CREATE TABLE IF NOT EXISTS credit_purchases (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  club_id BIGINT NOT NULL,
+  credits INT NOT NULL,
+  amount DECIMAL(12,2) NOT NULL,
+  pay_method VARCHAR(40) NOT NULL,
+  pay_reference VARCHAR(80) NULL,
+  pay_note VARCHAR(300) NULL,
+  receipt_path VARCHAR(300) NULL,
+  status VARCHAR(10) NOT NULL DEFAULT 'pending',
+  requested_by CHAR(36) NULL,
+  requested_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  decided_by CHAR(36) NULL,
+  decided_at DATETIME(6) NULL,
+  decision_note VARCHAR(300) NULL,
+  receipt_no VARCHAR(20) NULL,
+  UNIQUE KEY credit_purchases_receipt (receipt_no),
+  KEY credit_purchases_club (club_id, requested_at),
+  KEY credit_purchases_status (status),
+  CONSTRAINT credit_purchases_credits CHECK (credits BETWEEN 100 AND 1000000),
+  CONSTRAINT credit_purchases_status_ok CHECK (status IN ('pending', 'approved', 'declined', 'cancelled')),
+  CONSTRAINT credit_purchases_club_fk FOREIGN KEY (club_id) REFERENCES clubs(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS credit_ledger (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  club_id BIGINT NOT NULL,
+  `change` DECIMAL(12,2) NOT NULL,
+  balance_after DECIMAL(12,2) NOT NULL,
+  kind VARCHAR(10) NOT NULL,
+  purchase_id BIGINT NULL,
+  race_entry_id BIGINT NULL,
+  race_name VARCHAR(180) NULL,
+  member_no VARCHAR(40) NULL,
+  member_name VARCHAR(180) NULL,
+  pigeon_ring VARCHAR(80) NULL,
+  note VARCHAR(300) NULL,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  created_by CHAR(36) NULL,
+  entry_charge BIGINT AS (CASE WHEN kind = 'entry' THEN race_entry_id END) STORED,
+  UNIQUE KEY credit_ledger_one_charge_per_entry (entry_charge),
+  KEY credit_ledger_club_time (club_id, created_at),
+  CONSTRAINT credit_ledger_kind CHECK (kind IN ('starter', 'purchase', 'entry', 'adjust')),
+  CONSTRAINT credit_ledger_club_fk FOREIGN KEY (club_id) REFERENCES clubs(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS payment_methods (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  label VARCHAR(60) NOT NULL,
+  account_name VARCHAR(120) NULL,
+  account_number VARCHAR(60) NULL,
+  qr_path VARCHAR(300) NULL,
+  note VARCHAR(300) NULL,
+  sort_order INT NOT NULL DEFAULT 0,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS member_sticker_log (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  user_id CHAR(36) NOT NULL,
+  member_id BIGINT NULL,
+  club_id BIGINT NULL,
+  method VARCHAR(10) NOT NULL DEFAULT 'sticker',
+  code VARCHAR(120) NOT NULL,
+  status VARCHAR(10) NOT NULL,
+  message VARCHAR(500) NULL,
+  race_id BIGINT NULL,
+  race_name VARCHAR(180) NULL,
+  pigeon_ring VARCHAR(80) NULL,
+  sent_at DATETIME(6) NULL,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  KEY member_sticker_log_user_time (user_id, created_at),
+  KEY member_sticker_log_club_time (club_id, created_at),
+  CONSTRAINT member_sticker_log_status CHECK (status IN ('accepted', 'duplicate', 'rejected', 'locked')),
+  CONSTRAINT member_sticker_log_method_valid CHECK (method IN ('sticker', 'nfc', 'telegram', 'messenger'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS member_sticker_attempts (
+  user_id CHAR(36) NOT NULL PRIMARY KEY,
+  failed INT NOT NULL DEFAULT 0,
+  window_start DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  locked_until DATETIME(6) NULL
+) ENGINE=InnoDB;
 
 SET FOREIGN_KEY_CHECKS = 1;

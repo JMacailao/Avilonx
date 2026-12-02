@@ -105,7 +105,7 @@ function extra_functions(): array
                 rows('SELECT name, last_heartbeat_at, last_seen_at, pending_taps, COALESCE(last_heartbeat_at > UTC_TIMESTAMP(6) - INTERVAL 3 MINUTE, 0) AS is_online
                         FROM rfid_devices WHERE ' . member_ids_sql('member_id') . ' ORDER BY name'));
         },
-        'season_standings' => fn($a) => season_standings(isset($a['p_year']) && $a['p_year'] !== null ? (int)$a['p_year'] : null),
+        'season_standings' => fn($a) => season_standings(isset($a['p_year']) && $a['p_year'] !== null ? (int)$a['p_year'] : null, isset($a['p_club_id']) && $a['p_club_id'] !== null ? (int)$a['p_club_id'] : null),
 
         // ---- App error reports -----------------------------------------------------------------
         'log_client_error' => function ($a) {
@@ -142,10 +142,18 @@ function extra_functions(): array
 // best bird per race), wins, races, birds clocked, best speed; ace pigeons (2+
 // races, by average speed). Closed, non-practice races of the year; birds that
 // had to show up count only when verified.
-function season_standings(?int $year): array
+function season_standings(?int $year, ?int $pick = null): array
 {
     $club = current_club_id();
     if ($club === null) deny('Sign in with a club account.');
+    // A member in several clubs: any of their clubs can be chosen.
+    $clubs = [];
+    if (current_member_id() !== null) {
+        $ids = current_member_all_ids();
+        $clubs = array_map(fn($c) => ['club_id' => (int)$c['id'], 'club_name' => $c['name']],
+            rows('SELECT c.id, c.name FROM clubs c WHERE c.id IN (SELECT m.club_id FROM members m WHERE m.id IN (' . implode(',', $ids ?: [0]) . ')) ORDER BY c.id = ? DESC, c.name', [$club]));
+        if ($pick !== null && in_array($pick, array_column($clubs, 'club_id'), true)) $club = $pick;
+    }
     $year = $year ?? (int)(new DateTimeImmutable('now', new DateTimeZone('Asia/Manila')))->format('Y');
     $counted = rows("SELECT r.id AS race_id, m.id AS member_id, m.full_name, m.loft_name, m.member_no,
                             COALESCE(e.pigeon_ring, k.pigeon_ring) AS ring, e.distance_m, r.release_at_utc, k.received_at_utc
@@ -195,5 +203,5 @@ function season_standings(?int $year): array
     usort($aces, fn($x, $y) => $y['average_speed'] <=> $x['average_speed']);
     $years = array_map('intval', array_column(rows("SELECT DISTINCT YEAR(DATE_ADD(release_at_utc, INTERVAL 8 HOUR)) AS y FROM races
                                                        WHERE club_id = ? AND status = 'closed' AND release_at_utc IS NOT NULL ORDER BY y DESC", [$club]), 'y'));
-    return ['year' => $year, 'races' => count($byRace), 'lofts' => $lofts, 'aces' => array_slice($aces, 0, 20), 'years' => $years];
+    return ['year' => $year, 'club_id' => (int)$club, 'clubs' => $clubs, 'races' => count($byRace), 'lofts' => $lofts, 'aces' => array_slice($aces, 0, 20), 'years' => $years];
 }

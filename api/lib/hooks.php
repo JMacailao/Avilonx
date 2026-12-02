@@ -68,6 +68,7 @@ function before_write(string $table, string $op, array $new, ?array $old, array 
     switch ($table) {
         case 'members':
             if ($op === 'update') $new['updated_at'] = $now;
+            if ($touches(['member_no'])) $new = member_auto_id($op, $new, $old);
             if ($touches(['email', 'email_confirmed_at'])) $new = email_rules('members', $new, $old);
             break;
 
@@ -93,11 +94,16 @@ function before_write(string $table, string $op, array $new, ?array $old, array 
             break;
 
         case 'race_entries':
+            if ($op === 'update') race_entry_release_lock($old, $new);
             $new = race_entry_rules($op, $new, $old, $touches);
             break;
 
         case 'races':
             $new['release_location'] = $new['release_location'] ?? null;
+            if ($op === 'update' && $old['release_at_utc'] !== null && in_array('requires_bonding', $changed, true)
+                && (int)db_value($new['requires_bonding'], 'bool') !== (int)$old['requires_bonding']) {
+                fail('This race is released (it has a release date and time): "Bonded birds only" can no longer be changed.', 'P0001');
+            }
             break;
 
         case 'race_points':
@@ -119,7 +125,15 @@ function race_entry_rules(string $op, array $new, ?array $old, callable $touches
     if (isset($new['remarks']) && is_array($new['remarks']) && count($new['remarks']) > 30) fail('new row violates check constraint "race_entries_remarks"', '23514');
 
     // 0. From the bonded bird.
-    if ($touches(['pigeon_id'])) {
+    // A race that does not need bonded birds: ring and sticker (or tag) typed in.
+    $unbonded = $touches(['pigeon_id']) && empty($new['pigeon_id'])
+        && val('SELECT 1 FROM races WHERE id = ? AND requires_bonding = 0', [$new['race_id'] ?? 0]);
+    if ($unbonded) {
+        $new['pigeon_ring'] = strtoupper(trim((string)($new['pigeon_ring'] ?? '')));
+        if ($new['pigeon_ring'] === '') fail("Enter the pigeon's ring number.");
+        if (trim((string)($new['barcode'] ?? '')) === '' && empty($new['nfc_tag'])) fail("Enter the pigeon's sticker or NFC tag.");
+    }
+    if ($touches(['pigeon_id']) && !$unbonded) {
         if (empty($new['pigeon_id'])) fail('Choose a bonded bird. Bond the bird (ring, loft, name, colour and photo) on Bird bonding first.');
         $pigeon = row('SELECT * FROM pigeons WHERE id = ?', [$new['pigeon_id']]);
         if (!$pigeon) fail('That bonded bird was not found.');
@@ -210,6 +224,7 @@ function race_entry_tag_expiry($raceId, ?string $tag, ?string $createdAt): ?stri
 // ---- Before a row is deleted --------------------------------------------------------
 function before_delete(string $table, array $old): void
 {
+    if ($table === 'race_entries') race_entry_release_lock($old, null);
     if ($table === 'members') {
         // The member's login goes with the member.
         q("DELETE u FROM auth_users u JOIN app_profiles p ON p.id = u.id WHERE p.member_id = ? AND p.role = 'member'", [$old['id']]);
@@ -230,9 +245,8 @@ function after_write(string $table, string $op, ?array $new, ?array $old): void
         race_point_moved($new, $old);
     }
     if (in_array($table, ['races', 'race_entries', 'clock_events', 'pigeons'], true)) audit($table, $op, $old, $new);
-    // Billing: each bird encoded is counted; deleting keeps the count (non-refundable).
-    if ($table === 'race_entries' && $op === 'insert') billing_count_entry($new);
-    if ($table === 'race_entries' && $op === 'delete') billing_mark_deleted($old);
+    // Credits: each bird entered uses the club's price per bird (non-refundable).
+    if ($table === 'race_entries' && $op === 'insert') credits_charge_entry($new);
     // Push notifications: a pigeon clocked; a race opened.
     if ($table === 'clock_events' && $op === 'insert') push_on_clock($new);
     if ($table === 'races' && $new !== null && $new['status'] === 'open' && ($old === null || $old['status'] !== 'open')) push_on_race_open($new);

@@ -22,11 +22,11 @@ function read_rule(string $table): ?array
             return ['1', []];
         // Members: their records in every club switched On (member_clubs.php).
         case 'clubs':
-            return ['(? OR t.id = ? OR ' . member_club_ids_sql('t.id') . ')', [is_superadmin() ? 1 : 0, $club]];
+            return ['(? OR t.id = ? OR ' . member_club_ids_sql('t.id') . ' OR EXISTS (SELECT 1 FROM members mm WHERE mm.club_id = t.id AND ' . member_all_ids_sql('mm.id') . '))', [is_superadmin() ? 1 : 0, $club]];
         case 'clock_events':
             return ['EXISTS (SELECT 1 FROM race_entries e JOIN races r ON r.id = e.race_id WHERE e.id = t.race_entry_id AND (' . member_ids_sql('e.member_id') . ' OR (? AND r.club_id = ?)))', [$m, $club]];
         case 'members':
-            return ['((? AND t.club_id = ?) OR ' . member_ids_sql('t.id') . ')', [$m, $club]];
+            return ['((? AND t.club_id = ?) OR ' . member_all_ids_sql('t.id') . ')', [$m, $club]];
         case 'clock_videos':
         case 'pigeons':
             return ['((? AND t.club_id = ?) OR ' . member_ids_sql('t.member_id') . ')', [$m, $club]];
@@ -35,6 +35,15 @@ function read_rule(string $table): ?array
         case 'race_points':
         case 'races':
             return ['((? AND t.club_id = ?) OR ' . member_club_ids_sql('t.club_id') . ')', [$m, $club]];
+        // Credits: the Super Admin, and the club administrator for their club.
+        case 'credit_purchases':
+        case 'credit_ledger':
+            return ['(? OR (? AND t.club_id = ?))', [is_superadmin() ? 1 : 0, is_app_admin() ? 1 : 0, $club]];
+        case 'payment_methods':
+            return ['(? OR (t.is_active = 1 AND ?))', [is_superadmin() ? 1 : 0, is_app_admin() ? 1 : 0]];
+        // The clock log: the member's own attempts; the club's for its admins and staff.
+        case 'member_sticker_log':
+            return ['(t.user_id = ? OR (? AND t.club_id = ?))', [$uid, $m, $club]];
     }
     return null;
 }
@@ -53,6 +62,8 @@ function write_rule(string $table): ?array
         case 'race_points':
         case 'races':
             return ['(? AND t.club_id = ?)', [$m, $club]];
+        case 'payment_methods':
+            return ['(? = 1)', [is_superadmin() ? 1 : 0]];
         case 'race_entries':
             return ['(? AND EXISTS (SELECT 1 FROM races r WHERE r.id = t.race_id AND r.club_id = ?) AND EXISTS (SELECT 1 FROM members mm WHERE mm.id = t.member_id AND mm.club_id = ?))', [$m, $club, $club]];
     }

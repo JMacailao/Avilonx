@@ -8,6 +8,8 @@ const BUCKETS = [
     'pigeon-photos' => ['max' => 6 * 1024 * 1024, 'types' => ['image/jpeg', 'image/png', 'image/webp'], 'public' => false],
     'clock-videos' => ['max' => 60 * 1024 * 1024, 'types' => ['video/mp4', 'video/webm', 'video/quicktime'], 'public' => false],
     'club-logos' => ['max' => 2 * 1024 * 1024, 'types' => ['image/png', 'image/jpeg', 'image/webp'], 'public' => true],
+    'credit-receipts' => ['max' => 5 * 1024 * 1024, 'types' => ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'], 'public' => false],
+    'payment-qr' => ['max' => 2 * 1024 * 1024, 'types' => ['image/png', 'image/jpeg', 'image/webp'], 'public' => true],
 ];
 
 function storage_path(string $bucket, string $path): string
@@ -22,8 +24,10 @@ function path_folders(string $path): array { return explode('/', $path); }
 function may_write_file(string $bucket, string $path): bool
 {
     $f = path_folders($path); $club = (string)current_club_id();
+    if ($bucket === 'payment-qr') return is_superadmin();
     if (!profile() || $club === '') return false;
     switch ($bucket) {
+        case 'credit-receipts': return is_app_admin() && $f[0] === $club;
         case 'pigeon-photos': return can_manage_club_data() && $f[0] === $club;
         case 'clock-videos': return member_video_folder_ok($f[0], $f[1] ?? '');
         case 'club-logos': return is_app_admin() && $f[0] === $club;
@@ -35,6 +39,7 @@ function may_read_file(string $bucket, string $path): bool
     if (BUCKETS[$bucket]['public'] ?? false) return true;
     if (!profile()) return false;
     $f = path_folders($path); $club = (string)current_club_id();
+    if ($bucket === 'credit-receipts') return is_superadmin() || (is_app_admin() && $club !== '' && $f[0] === $club);
     if (can_manage_club_data() && $club !== '' && $f[0] === $club) return true;
     if ($bucket === 'pigeon-photos') return (bool)val('SELECT 1 FROM pigeons WHERE photo_path = ? AND ' . member_ids_sql('member_id'), [$path]);
     if ($bucket === 'clock-videos') return member_video_folder_ok($f[0], $f[1] ?? '');
@@ -96,7 +101,7 @@ function storage_file(): never
         $ok = (int)$m[1] >= time() && hash_equals(file_token($bucket, $path, (int)$m[1]), $token);
     }
     if (!$ok || !is_file($file)) { http_response_code(404); exit('Not found'); }
-    $byExt = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'mp4' => 'video/mp4', 'webm' => 'video/webm', 'mov' => 'video/quicktime'];
+    $byExt = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'mp4' => 'video/mp4', 'webm' => 'video/webm', 'mov' => 'video/quicktime', 'pdf' => 'application/pdf'];
     $type = (function_exists('mime_content_type') ? mime_content_type($file) : '') ?: ($byExt[strtolower(pathinfo($file, PATHINFO_EXTENSION))] ?? 'application/octet-stream');
     $size = filesize($file);
     header('Content-Type: ' . $type);

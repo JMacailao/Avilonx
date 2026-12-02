@@ -3,7 +3,7 @@
 The website (pages/, assets/, index.html) comes from **JMacailao/Mayma-Clocking**
 (the Supabase version). Each update there is brought here too.
 
-**Last synced Mayma-Clocking commit:** `fc19fe4`
+**Last synced Mayma-Clocking commit:** `0449e8e`
 
 To sync: take every file changed on Mayma-Clocking `main` since that commit,
 copy it here, then keep these PHP differences:
@@ -27,3 +27,10 @@ Database changes on Mayma-Clocking (`*.sql`) are ported by hand: new columns
 or tables go in `database/avilonx.sql` (plus an ALTER for existing databases),
 new or changed database functions in `api/lib/rpc*.php`, trigger changes in
 `api/lib/hooks.php`. Then run `bash tests/run.sh`.
+
+Since `fc19fe4`, the new server parts (credits, payment methods, clock log,
+sticker clocking without choosing the race, chat clocking switch, Telegram
+settings, refused clocks, entry lock, bonding per race, Member ID by itself)
+are in `api/lib/credits.php`; older databases get their tables and columns on
+the first request. The Telegram bot itself runs as a Supabase function, so in
+the PHP version only its settings and member linking are kept.

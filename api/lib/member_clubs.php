@@ -28,6 +28,8 @@ const MEMBER_CLUB_TABLES = [
       decided_at DATETIME(6) NULL,
       decided_by CHAR(36) NULL,
       member_id BIGINT NULL,
+      latitude DECIMAL(10,7) NULL,
+      longitude DECIMAL(10,7) NULL,
       KEY club_join_requests_club (club_id, status),
       KEY club_join_requests_user (user_id),
       CONSTRAINT club_join_requests_status CHECK (status IN ('pending', 'approved', 'declined')),
@@ -41,7 +43,12 @@ function ensure_member_clubs_schema(): void
     static $done = false;
     if ($done) return;
     $done = true;
-    if (val("SELECT 1 FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'club_join_requests'")) return;
+    if (val("SELECT 1 FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'club_join_requests'")) {
+        // A different loft for the new club: its location (added later).
+        if (!val("SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'club_join_requests' AND COLUMN_NAME = 'latitude'"))
+            db()->exec('ALTER TABLE club_join_requests ADD COLUMN latitude DECIMAL(10,7) NULL, ADD COLUMN longitude DECIMAL(10,7) NULL');
+        return;
+    }
     foreach (MEMBER_CLUB_TABLES as $sql) db()->exec($sql);
     db()->exec("INSERT IGNORE INTO member_links (user_id, club_id, member_id) SELECT p.id, m.club_id, m.id FROM app_profiles p JOIN members m ON m.id = p.member_id WHERE p.role = 'member' AND m.club_id IS NOT NULL");
 }
@@ -73,6 +80,17 @@ function member_id_in_race(int $raceId): ?int
     return $m === null ? null : (int)$m;
 }
 // "col IN (1,2,3)" for the member's records (ids are integers from the database), or "0" for none.
+// Every member record of the signed-in member, On or Off (Settings keeps working when a club is Off).
+function current_member_all_ids(): array
+{
+    $ids = current_member_ids();
+    $p = profile();
+    if (!$p || $p['role'] !== 'member') return $ids;
+    $all = array_map('intval', array_column(rows('SELECT member_id FROM member_links WHERE user_id = ?', [$p['id']]), 'member_id'));
+    if ($p['member_id'] !== null) $all[] = (int)$p['member_id'];
+    return array_values(array_unique(array_merge($ids, $all)));
+}
+function member_all_ids_sql(string $col): string { $ids = current_member_all_ids(); return $ids ? "$col IN (" . implode(',', $ids) . ')' : '0'; }
 function member_ids_sql(string $col): string { $ids = current_member_ids(); return $ids ? "$col IN (" . implode(',', $ids) . ')' : '0'; }
 function member_club_ids_sql(string $col): string { $ids = current_member_club_ids(); return $ids ? "$col IN (" . implode(',', $ids) . ')' : '0'; }
 function member_video_folder_ok(string $club, string $member): bool
@@ -112,7 +130,12 @@ function member_club_functions(): array
             if (val('SELECT 1 FROM member_links WHERE user_id = ? AND club_id = ?', [$user, $club])) fail('You are already a member of this club.');
             if (val("SELECT 1 FROM club_join_requests WHERE user_id = ? AND club_id = ? AND status = 'pending'", [$user, $club])) fail('Your request to this club is waiting for approval.');
             if (mb_strlen($loft) < 2) fail('Enter your loft name.');
-            q('INSERT INTO club_join_requests (user_id, club_id, loft_name, message) VALUES (?, ?, ?, ?)', [$user, $club, mb_substr($loft, 0, 120), $msg === '' ? null : mb_substr($msg, 0, 500)]);
+            // A different loft: its location (empty = same loft as in the first club).
+            $lat = $a['p_latitude'] ?? null; $lng = $a['p_longitude'] ?? null;
+            if (($lat === null) !== ($lng === null) || ($lat !== null && (!is_numeric($lat) || !is_numeric($lng) || abs((float)$lat) > 90 || abs((float)$lng) > 180)))
+                fail('Get the loft location again (latitude and longitude).');
+            q('INSERT INTO club_join_requests (user_id, club_id, loft_name, message, latitude, longitude) VALUES (?, ?, ?, ?, ?, ?)',
+                [$user, $club, mb_substr($loft, 0, 120), $msg === '' ? null : mb_substr($msg, 0, 500), $lat === null ? null : round((float)$lat, 7), $lng === null ? null : round((float)$lng, 7)]);
             foreach (rows("SELECT id FROM app_profiles WHERE role = 'admin' AND club_id = ? AND is_active = 1", [$club]) as $admin) {
                 push_queue($admin['id'], 'New member request', 'A member asks to join your club: ' . mb_substr($loft, 0, 60), 'pages/admin/members/index.html', "join-$user-$club");
             }
@@ -125,7 +148,10 @@ function member_club_functions(): array
         'member_set_club_on' => function ($a) {
             $user = member_user(); $club = (int)($a['p_club_id'] ?? 0);
             if (!val('SELECT 1 FROM member_links WHERE user_id = ? AND club_id = ?', [$user, $club])) fail('You are not a member of this club.');
-            q('UPDATE member_links SET is_on = ? WHERE user_id = ? AND club_id = ?', [array_key_exists('p_on', $a) && !$a['p_on'] ? 0 : 1, $user, $club]);
+            $on = array_key_exists('p_on', $a) && $a['p_on'] !== null && !$a['p_on'] ? 0 : 1;
+            // At least one club stays On.
+            if (!$on && !val('SELECT 1 FROM member_links WHERE user_id = ? AND club_id <> ? AND is_on = 1', [$user, $club])) fail('Keep at least one club On. Switch another club On first.');
+            q('UPDATE member_links SET is_on = ? WHERE user_id = ? AND club_id = ?', [$on, $user, $club]);
             return null;
         },
         'admin_join_requests' => function ($a) {
@@ -134,8 +160,9 @@ function member_club_functions(): array
             $club = current_club_id();
             $next = (int)val("SELECT COALESCE(MAX(CAST(member_no AS UNSIGNED)), 0) + 1 FROM members WHERE club_id = ? AND member_no REGEXP '^[0-9]{1,15}$'", [$club]);
             return ['next_member_no' => $next, 'requests' => array_map(fn($r) => ['id' => (int)$r['id'], 'loft_name' => $r['loft_name'], 'message' => $r['message'],
-                'created_at' => format_value($r['created_at'], 'timestamptz'), 'full_name' => $r['full_name'], 'phone' => $r['phone'], 'clubs' => $r['clubs']],
-                rows("SELECT r.id, r.loft_name, r.message, r.created_at, pm.full_name, pm.phone,
+                'created_at' => format_value($r['created_at'], 'timestamptz'), 'full_name' => $r['full_name'], 'phone' => $r['phone'], 'clubs' => $r['clubs'],
+                'same_loft' => $r['latitude'] === null, 'latitude' => $r['lat'] === null ? null : (float)$r['lat'], 'longitude' => $r['lng'] === null ? null : (float)$r['lng']],
+                rows("SELECT r.id, r.loft_name, r.message, r.created_at, pm.full_name, pm.phone, r.latitude, COALESCE(r.latitude, pm.latitude) AS lat, COALESCE(r.longitude, pm.longitude) AS lng,
                         (SELECT GROUP_CONCAT(c.name ORDER BY c.name SEPARATOR ', ') FROM member_links l JOIN clubs c ON c.id = l.club_id WHERE l.user_id = r.user_id) AS clubs
                       FROM club_join_requests r JOIN app_profiles p ON p.id = r.user_id LEFT JOIN members pm ON pm.id = p.member_id
                       WHERE r.club_id = ? AND r.status = 'pending' ORDER BY r.created_at", [$club]))];
@@ -160,7 +187,7 @@ function member_club_functions(): array
                     $src = row('SELECT m.* FROM app_profiles p JOIN members m ON m.id = p.member_id WHERE p.id = ?', [$req['user_id']]) ?? [];
                     q('INSERT INTO members (member_no, full_name, first_name, middle_name, last_name, loft_name, address, phone, latitude, longitude, club_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                         [$no, $src['full_name'] ?? $req['loft_name'], $src['first_name'] ?? null, $src['middle_name'] ?? null, $src['last_name'] ?? null, $req['loft_name'],
-                         $src['address'] ?? null, $src['phone'] ?? null, $src['latitude'] ?? 0, $src['longitude'] ?? 0, $club]);
+                         $src['address'] ?? null, $src['phone'] ?? null, $req['latitude'] ?? $src['latitude'] ?? 0, $req['longitude'] ?? $src['longitude'] ?? 0, $club]);
                     $member = (int)db()->lastInsertId();
                     q('INSERT IGNORE INTO member_links (user_id, club_id, member_id) VALUES (?, ?, ?)', [$req['user_id'], $club, $member]);
                     q("UPDATE club_join_requests SET status = 'approved', decided_at = UTC_TIMESTAMP(6), decided_by = ?, member_id = ? WHERE id = ?", [uid(), $member, $id]);

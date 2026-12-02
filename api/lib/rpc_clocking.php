@@ -139,34 +139,39 @@ function clocking_functions(): array
         'submit_member_nfc_clock' => function ($a) {
             $member = current_member_id();
             if ($member === null) deny('Member account required.');
-            $uid = normalize_nfc_uid($a['p_tag'] ?? null);
-            if ($uid === null) fail('Tap an NFC tag first.');
+            $raw = (string)($a['p_tag'] ?? '');
+            try { $uid = normalize_nfc_uid($raw); } catch (Throwable $e) { $uid = null; }
             $raceId = isset($a['p_race_id']) && $a['p_race_id'] !== null ? (int)$a['p_race_id'] : null;
-            return transaction(function () use ($member, $uid, $raceId) {
+            // Every tap is written to the clock log (credits.php), clocked or not.
+            $result = $uid === null ? ['status' => 'rejected', 'message' => 'That is not a valid NFC tag ID. Tap the tag again.']
+                : transaction(function () use ($member, $uid, $raceId) {
                 $match = member_ids_sql('e.member_id') . " AND e.nfc_tag = ? AND ((? IS NULL AND r.status = 'open') OR e.race_id = ?)";
                 $params = [$uid, $raceId, $raceId];
                 $n = (int)val("SELECT COUNT(*) FROM race_entries e JOIN races r ON r.id = e.race_id WHERE $match", $params);
-                if ($n === 0) fail('This NFC tag is not on any of your pigeons in an open race.');
-                if ($n > 1) fail('This tag is entered in more than one open race. Choose the race, then tap again.');
+                if ($n === 0) return ['status' => 'rejected', 'tag' => $uid, 'message' => 'This NFC tag is not on any of your pigeons in an open race.'];
+                if ($n > 1) return ['status' => 'rejected', 'tag' => $uid, 'message' => 'This tag is entered in more than one open race. Choose the race, then tap again.'];
                 $entry = row("SELECT e.* FROM race_entries e JOIN races r ON r.id = e.race_id WHERE $match FOR UPDATE", $params);
                 $race = row('SELECT * FROM races WHERE id = ?', [$entry['race_id']]);
-                if ($race['status'] !== 'open') fail('This race is not open for clocking.');
+                $found = ['tag' => $uid, 'race_id' => (int)$race['id'], 'race' => $race['name'], 'pigeon_ring' => $entry['pigeon_ring']];
+                if ($race['status'] !== 'open') return ['status' => 'rejected'] + $found + ['message' => "{$race['name']} is not open for clocking."];
                 $now = now_utc();
-                if ($race['release_at_utc'] === null || $now <= $race['release_at_utc']) fail('This race has not started yet.');
+                if ($race['release_at_utc'] === null || $now <= $race['release_at_utc']) return ['status' => 'rejected'] + $found + ['message' => "{$race['name']} has not been released yet."];
                 if ($entry['nfc_expires_at'] !== null && $now > $entry['nfc_expires_at']) {
-                    fail("The RFID tag on ring {$entry['pigeon_ring']} expired on " . ph_time($entry['nfc_expires_at'], 'M d, Y h:i A') . '. Clock this pigeon with its sticker.');
+                    return ['status' => 'rejected'] + $found + ['message' => "The RFID tag on ring {$entry['pigeon_ring']} expired on " . ph_time($entry['nfc_expires_at'], 'M d, Y h:i A') . '. Clock this pigeon with its sticker.'];
                 }
                 $clock = row('SELECT * FROM clock_events WHERE race_entry_id = ?', [$entry['id']]);
                 if ($clock) {
                     return ['status' => 'duplicate', 'message' => "Ring {$entry['pigeon_ring']} already has a receipt.", 'receipt_id' => (int)$clock['id'],
-                        'received_at_utc' => format_value($clock['received_at_utc'], 'timestamp'), 'pigeon_ring' => $entry['pigeon_ring'], 'race' => $race['name']]
+                        'received_at_utc' => format_value($clock['received_at_utc'], 'timestamp')] + $found
                         + clock_receipt_details($entry, $clock);
                 }
                 $clock = new_clock($entry, $now, 'nfc');
                 return ['status' => 'accepted', 'message' => "Ring {$entry['pigeon_ring']} clocked for {$race['name']}. Marked provisional.", 'receipt_id' => (int)$clock['id'],
-                    'received_at_utc' => format_value($clock['received_at_utc'], 'timestamp'), 'pigeon_ring' => $entry['pigeon_ring'], 'race' => $race['name']]
+                    'received_at_utc' => format_value($clock['received_at_utc'], 'timestamp')] + $found
                     + clock_receipt_details($entry, $clock);
             });
+            clock_log('nfc', $result['tag'] ?? mb_substr(trim($raw), 0, 120), $result);
+            return $result;
         },
         'admin_record_clock' => function ($a) {
             if (!can_manage_club_data()) deny('Club administrator or staff account required.');

@@ -110,6 +110,7 @@ function push_queue(string $userId, string $title, string $body, string $url = '
 function push_on_clock(array $clock): void
 {
     try {
+        ensure_member_clubs_schema();
         $e = row('SELECT * FROM race_entries WHERE id = ?', [$clock['race_entry_id']]);
         if (!$e) return;
         $r = row('SELECT * FROM races WHERE id = ?', [$e['race_id']]);
@@ -120,12 +121,13 @@ function push_on_clock(array $clock): void
             $s = seconds_between($r['release_at_utc'], $clock['received_at_utc']);
             if ($s > 0) $detail .= ' · ' . number_format((float)$e['distance_m'] * 60 / $s, 3) . ' m/min';
         }
-        foreach (rows("SELECT id FROM app_profiles WHERE member_id = ? AND role = 'member' AND is_active = 1", [$m['id']]) as $p) {
-            push_queue($p['id'], "🕊 $ring was clocked", "{$r['name']} · $detail" . ((int)$r['requires_show_up'] ? "\nBring it to the club for Show up before the race is closed." : ''),
+        // The member's login: by its first club record, or by a record in another club (member_clubs.php).
+        foreach (rows("SELECT id FROM app_profiles WHERE role = 'member' AND is_active = 1 AND (member_id = ? OR id IN (SELECT user_id FROM member_links WHERE member_id = ?))", [$m['id'], $m['id']]) as $p) {
+            push_queue($p['id'], "$ring was clocked", "{$r['name']} · $detail" . ((int)$r['requires_show_up'] ? "\nBring it to the club for Show up before the race is closed." : ''),
                 'pages/member/history/index.html', "clock-{$clock['id']}");
         }
         foreach (rows("SELECT id FROM app_profiles WHERE club_id = ? AND role IN ('admin', 'staff') AND is_active = 1", [$r['club_id']]) as $p) {
-            push_queue($p['id'], "🕊 $ring · " . ($m['full_name'] ?? 'Member'), "{$r['name']} · $detail", 'pages/admin/raceday/index.html', "clock-{$clock['id']}");
+            push_queue($p['id'], "$ring · " . ($m['full_name'] ?? 'Member'), "{$r['name']} · $detail", 'pages/admin/raceday/index.html', "clock-{$clock['id']}");
         }
     } catch (Throwable $e) {
         error_log('AvilonX push not queued: ' . $e->getMessage());   // never stops a clocking

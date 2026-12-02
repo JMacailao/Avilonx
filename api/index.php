@@ -16,6 +16,7 @@ require __DIR__ . '/lib/push.php';
 require __DIR__ . '/lib/rpc_extra.php';
 require __DIR__ . '/lib/billing.php';
 require __DIR__ . '/lib/member_clubs.php';
+require __DIR__ . '/lib/credits.php';
 
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: same-origin');
@@ -35,6 +36,7 @@ try {
     if ($origin !== '' && parse_url($origin, PHP_URL_HOST) !== parse_url('http://' . ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST)) deny('Request from another site.');
 
     $body = input();
+    ensure_credits_schema();   // older databases get the new tables and columns
     close_ended_races();   // races past their end date close by themselves
     switch (true) {
         case $route === 'query':

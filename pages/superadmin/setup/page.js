@@ -1,5 +1,6 @@
 import { supabase, escapeHTML } from '../../../assets/js/shared.js';
 import { mountAccountEmail } from '../../../assets/js/account-email.js';
+import { mountTelegramSetup } from './telegram.js';
 
 // What each setup part adds, in the order avilonx-update.sql runs them.
 const PARTS=[
@@ -20,7 +21,7 @@ const PARTS=[
   ['club-settings','Club settings (sticker for RFID entries)'],
   ['account-devices','One device per account'],
   ['password-reset','Forgot password by email'],
-  ['telegram','Telegram results for loft reader owners'],
+  ['telegram','Telegram bot (clock by Telegram, results)'],
   ['race-point-recalc','Editing a race point recalculates the results'],
   ['clock-videos','Short videos of clockings'],
   ['club-logo','Club logo'],
@@ -35,6 +36,7 @@ const PARTS=[
 export async function render(view){
   view.innerHTML=`<div class="split-heading"><div><h2>Setup checklist</h2><p>Database parts of this AvilonX.</p></div><button class="button secondary" type="button" data-recheck>Check again</button></div>
   <section class="panel narrow" data-email-panel></section>
+  <section class="panel narrow" data-telegram-panel></section>
   <section class="panel"><div data-setup-list><p class="small">Checking…</p></div></section>
   <section class="panel"><h3>About this database</h3><p class="small">This AvilonX runs on PHP and MySQL. The whole database is created at once by importing <strong>database/avilonx.sql</strong> in phpMyAdmin, so every part shows as set up. See <strong>docs/INSTALL-XAMPP.md</strong>.</p></section>`;
   const list=view.querySelector('[data-setup-list]');
@@ -48,5 +50,6 @@ export async function render(view){
   view.querySelector('[data-recheck]').onclick=check;
   // The Super Admin's own email for Forgot password?.
   mountAccountEmail(view.querySelector('[data-email-panel]')).catch(error=>console.warn(error));
+  mountTelegramSetup(view.querySelector('[data-telegram-panel]')).catch(error=>console.warn('Telegram setup unavailable:',error));
   await check();
 }

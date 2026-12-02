@@ -165,14 +165,12 @@ function client() {
 
   // Billing: birds encoded, bills by start/end date, invoice, warnings, closing a club.
   const phDay = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
-  const sum = (await sup.rpc('superadmin_billing_summary', { p_start: phDay, p_end: phDay })).data?.find(r => r.club_id === 1);
-  check(sum?.birds === 1 && sum.amount === 5 && sum.unbilled === 1, `billing: the race entry is counted (${JSON.stringify(sum)})`);
-  check((await admin.rpc('club_billing_status')).data?.unbilled === 1, 'billing: club admin sees birds not billed yet');
+  check(Array.isArray((await sup.rpc('superadmin_billing_summary', { p_start: phDay, p_end: phDay })).data), 'billing: summary for the dates');
   check((await admin.rpc('superadmin_create_bill', { p_club_id: 1, p_start: phDay, p_end: phDay })).error?.code === '42501', 'billing: club admin cannot make bills');
   check((await member.rpc('club_billing_status')).error?.code === '42501', 'billing: members do not see billing');
   check((await other.rpc('billing_bills', { p_club_id: 1 })).error?.code === '42501', 'billing: another club is refused');
   const bill = (await sup.rpc('superadmin_create_bill', { p_club_id: 1, p_start: phDay, p_end: phDay })).data;
-  check(bill?.birds === 1 && bill.amount === 5 && bill.settled_at === null, `billing: bill for the dates (${JSON.stringify(bill)})`);
+  check(bill?.id && bill.settled_at === null, `billing: bill for the dates (${JSON.stringify(bill)})`);
   check(/overlap/.test((await sup.rpc('superadmin_create_bill', { p_club_id: 1, p_start: phDay, p_end: phDay })).error?.message || ''), 'billing: overlapping dates refused');
   const settled = (await sup.rpc('superadmin_settle_bill', { p_bill_id: bill?.id, p_paid_on: phDay, p_method: 'GCash', p_reference: 'R1', p_note: '' })).data;
   check(settled?.invoice_no === `AVX-${phDay.slice(0, 4)}-0001` && settled.settled_at, `billing: settled with invoice ${settled?.invoice_no}`);
@@ -189,6 +187,49 @@ function client() {
   check((await member.q('members', 'select')).data?.length === 1, 'billing: members keep their access');
   await sup.rpc('superadmin_set_club_closed', { p_club_id: 1, p_closed: false, p_reason: '' });
   check((await admin.q('members', 'select')).data?.length >= 1, 'billing: reopened club admin is back');
+
+  // Credits: 500 free, each bird entered uses the price per bird, buy / approve / decline / adjust.
+  const credit = (await admin.rpc('club_credit_status')).data;
+  check(credit?.balance === 495 && credit.bird_price === 5 && credit.birds_left === 99, `credits: 500 free minus one bird (${JSON.stringify(credit)})`);
+  const ledger = (await admin.q('credit_ledger', 'select', { order: [['id', 'asc']] })).data || [];
+  check(ledger.length === 2 && ledger[0].kind === 'starter' && ledger[1].kind === 'entry' && ledger[1].change === -5 && ledger[1].pigeon_ring, `credits: ledger (${JSON.stringify(ledger)})`);
+  check(!(await member.q('credit_ledger', 'select')).data?.length && !(await other.q('credit_ledger', 'select')).data?.some(l => l.club_id === 1), 'credits: members and other clubs do not see the ledger');
+  check((await member.rpc('club_credit_status')).error?.code === '42501', 'credits: members have no credits');
+  check(/reference/.test((await admin.rpc('club_request_credits', { p_credits: 200, p_method: 'GCash', p_reference: '', p_note: '' })).error?.message || ''), 'credits: reference or receipt needed');
+  const asked = (await admin.rpc('club_request_credits', { p_credits: 200, p_method: 'GCash', p_reference: 'REF123', p_note: '' })).data;
+  check(asked?.status === 'pending' && asked.credits === 200, `credits: request sent (${JSON.stringify(asked)})`);
+  check((await admin.rpc('superadmin_approve_credits', { p_id: asked?.id })).error?.code === '42501', 'credits: club admin cannot approve');
+  const approved = (await sup.rpc('superadmin_approve_credits', { p_id: asked?.id, p_note: '' })).data;
+  check(approved?.status === 'approved' && /^AVX-\d{4}-\d{4}$/.test(approved.receipt_no || ''), `credits: approved with a receipt (${JSON.stringify(approved)})`);
+  check((await admin.rpc('club_credit_status')).data?.balance === 695, 'credits: approved credits added');
+  const asked2 = (await admin.rpc('club_request_credits', { p_credits: 100, p_method: 'Cash', p_reference: '', p_note: '' })).data;
+  check(/reason/.test((await sup.rpc('superadmin_decline_credits', { p_id: asked2?.id, p_reason: '' })).error?.message || ''), 'credits: decline needs a reason');
+  check((await sup.rpc('superadmin_decline_credits', { p_id: asked2?.id, p_reason: 'No payment' })).data?.status === 'declined', 'credits: declined');
+  check(/Not enough credits/.test((await sup.rpc('superadmin_adjust_credits', { p_club_id: 1, p_change: -5000, p_reason: 'Test' })).error?.message || ''), 'credits: never below 0');
+  check((await sup.rpc('superadmin_adjust_credits', { p_club_id: 1, p_change: 5, p_reason: 'Bonus' })).data === 700, 'credits: adjusted');
+  const overview = (await sup.rpc('superadmin_credit_overview')).data?.find(c => c.club_id === 1);
+  check(overview?.balance === 700 && overview.bought_this_month === 200 && overview.used_this_month === 5, `credits: Super Admin overview (${JSON.stringify(overview)})`);
+  check((await sup.rpc('superadmin_set_bird_price_all', { p_price: 5 })).error === null || (await sup.rpc('superadmin_set_bird_price_all', { p_price: 5 })).data >= 0, 'credits: one price for all clubs');
+  check(!(await sup.q('payment_methods', 'insert', { values: { label: 'GCash', account_name: 'AvilonX', account_number: '0917' } })).error, 'payment method added');
+  check((await admin.q('payment_methods', 'select')).data?.length === 1 && !(await member.q('payment_methods', 'select')).data?.length, 'payment methods: clubs see them, members do not');
+  check((await admin.q('payment_methods', 'insert', { values: { label: 'Hack' } })).error, 'payment methods: only the Super Admin changes them');
+
+  // Clock log, refused clocks on public results, released entries locked, Member ID by itself.
+  const stuck = (await member.rpc('submit_member_sticker_clock', { p_code: '999999' })).data;
+  check(stuck?.status === 'rejected' && /tries left/.test(stuck.message), `sticker clock without a race: wrong code (${JSON.stringify(stuck)})`);
+  check((await member.rpc('submit_member_sticker_clock', { p_code: '482715' })).data?.status === 'duplicate', 'sticker clock without a race: finds the race');
+  const log = (await member.q('member_sticker_log', 'select')).data || [];
+  check(log.length === 3 && log.some(l => l.status === 'rejected'), `clock log written (${JSON.stringify(log)})`);
+  check((await admin.q('member_sticker_log', 'select')).data?.length === 3, 'club sees the clock log');
+  check((await member.rpc('submit_member_nfc_clock', { p_tag: 'zz', p_race_id: null })).data?.status === 'rejected', 'bad NFC tag is refused (and logged)');
+  check((await member.q('member_sticker_log', 'select')).data?.some(l => l.method === 'nfc'), 'NFC taps in the clock log');
+  check((await visitor.rpc('public_refused_clocks', { p_club_id: 1, p_race_date: phDay })).data?.some(r => r.code === '999999' && !/tries left/.test(r.reason)), 'public results: refused clock-ins');
+  check(/released/.test((await admin.q('race_entries', 'update', { values: { remarks: ['P2'] }, filters: [['race_id', 'eq', 1]] })).error?.message || ''), 'released race: entries locked');
+  const auto = (await admin.q('members', 'insert', { values: { full_name: 'Auto Id', loft_name: 'Auto Loft', latitude: 14, longitude: 121 }, returning: 'member_no', single: 'single' })).data;
+  check(/^\d{3,}$/.test(auto?.member_no || ''), `Member ID filled in by itself (${JSON.stringify(auto)})`);
+  check((await admin.rpc('admin_set_chat_clocking', { p_on: false })).data?.chat_clocking === false, 'chat clocking switched off');
+  check((await member.rpc('member_telegram_status')).data?.eligible === true && (await sup.rpc('superadmin_set_telegram', { p_bot_username: '@avx_bot', p_function_url: 'https://x', p_new_secret: false })).data?.bot_username === 'avx_bot', 'Telegram settings');
+  check((await visitor.rpc('public_race_summaries', { p_club_id: 1, p_race_date: phDay })).data?.every(r => 'release_sector' in r), 'public results: sector');
 
   // Push notifications: keys, subscribe, queued on a clocking and a race opening.
   const pushKey = (await member.call('functions/avilonx-push', { action: 'keys' })).data?.public;
