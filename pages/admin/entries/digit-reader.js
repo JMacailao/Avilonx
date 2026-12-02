@@ -16,9 +16,20 @@ function boxInk(canvas,box){
   const data=canvas.getContext('2d',{willReadFrequently:true}).getImageData(Math.round(box.left)+side,Math.round(box.top)+top,iw,ih).data;
   const gray=new Float32Array(iw*ih);for(let i=0;i<gray.length;i++)gray[i]=data[i*4]*.299+data[i*4+1]*.587+data[i*4+2]*.114;
   const sorted=Float32Array.from(gray).sort(),paper=percentile(sorted,80);
-  const ink=new Float32Array(iw*ih);for(let i=0;i<ink.length;i++)ink[i]=Math.min(1,Math.max(0,(paper*.8-gray[i])/(paper*.35)));
+  const ink=inkWeights(gray,sorted,paper);
   removeBorderLines(ink,iw,ih,canvas,box,side,top,paper);
   return {ink,w:iw,h:ih};
+}
+// Ink weights 0..1 against the box's own paper. A light pen (faint strokes) is
+// measured against its darkest stroke, so it is not lost; a box with hardly any
+// contrast (empty, a smudge) keeps the plain rule, so specks are not blown up.
+// Same as ink_weights in tools/digit-model/prep.py.
+function inkWeights(gray,sorted,paper){
+  const ink=new Float32Array(gray.length),dark=percentile(sorted,1),contrast=paper-dark;
+  if(contrast<Math.max(20,paper*.15)){for(let i=0;i<ink.length;i++)ink[i]=Math.min(1,Math.max(0,(paper*.8-gray[i])/(paper*.35)));return ink;}
+  const hi=Math.min(paper*.8,paper-.3*contrast),lo=dark+.15*contrast,span=Math.max(1,hi-lo);
+  for(let i=0;i<ink.length;i++)ink[i]=Math.min(1,Math.max(0,(hi-gray[i])/span));
+  return ink;
 }
 // A box a little off its print has part of its border inside: a straight line
 // along the whole box, near an edge. Handwriting never runs the box's full
