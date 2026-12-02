@@ -1,7 +1,6 @@
-// Clock a pigeon: Sticker (type or scan the scratch code) and Eclock (the
+// Clock a pigeon: Sticker (camera box + scratch code + SEND) and Eclock (the
 // phone's NFC reads the bird's tag; "Ready to Scan" sheet like the website).
 import 'package:material_ui/material_ui.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:nfc_manager/nfc_manager.dart';
 import 'package:nfc_manager/nfc_manager_android.dart';
 
@@ -9,6 +8,7 @@ import '../api.dart';
 import '../format.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/sticker_scan_box.dart';
 
 class ClockScreen extends StatefulWidget {
   const ClockScreen({super.key, required this.profile, this.club});
@@ -24,6 +24,8 @@ class _ClockScreenState extends State<ClockScreen> {
   final _code = TextEditingController();
   bool _sending = false;
   int? _raceId;
+  /// The last sticker sent: the server's answer, shown under SEND.
+  Map<String, dynamic>? _last;
   late Future<List<Map<String, dynamic>>> _races = _loadRaces();
 
   Future<List<Map<String, dynamic>>> _loadRaces() async {
@@ -42,31 +44,26 @@ class _ClockScreenState extends State<ClockScreen> {
   Future<void> _sendSticker() async {
     final code = _code.text.trim();
     if (code.isEmpty) return showMessage(context, 'Type or scan the scratch code.', error: true);
-    setState(() => _sending = true);
+    setState(() {
+      _sending = true;
+      _last = null;
+    });
     try {
       final data = await Api.clockSticker(code);
       if (!mounted) return;
-      final ok = data['status'] == 'accepted' || data['status'] == 'duplicate';
-      if (ok) {
-        _code.clear();
-        await showReceipt(context, data);
-      } else {
-        showMessage(context, (data['message'] ?? 'Not clocked.').toString(), error: true);
-      }
+      setState(() => _last = data);
     } catch (error) {
-      if (mounted) showMessage(context, errorText(error), error: true);
+      if (mounted) setState(() => _last = {'status': 'rejected', 'message': errorText(error)});
     } finally {
       if (mounted) setState(() => _sending = false);
     }
   }
 
-  Future<void> _scanCode() async {
-    final value = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => const ScannerPage()));
-    if (value != null && value.isNotEmpty) {
-      _code.text = value;
-      await _sendSticker();
-    }
-  }
+  /// The camera read a code: filled in, the member checks it and presses SEND.
+  void _codeRead(String value) => setState(() {
+        _code.text = value;
+        _last = null;
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -143,28 +140,37 @@ class _ClockScreenState extends State<ClockScreen> {
         title: 'Clock with sticker scratch code',
         icon: Icons.qr_code_2,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _openRaces(),
-          const SizedBox(height: 12),
-          const Text('Scratch code', style: TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 6),
-          Row(children: [
-            Expanded(
-              child: TextField(
-                controller: _code,
-                autocorrect: false,
-                enableSuggestions: false,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => _sendSticker(),
-                decoration: const InputDecoration(hintText: 'Type or scan the code'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            IconButton.filledTonal(tooltip: 'Scan the code with the camera', iconSize: 28, onPressed: _scanCode, icon: const Icon(Icons.qr_code_scanner)),
-          ]),
+          StickerScanBox(onCode: _codeRead),
           const SizedBox(height: 16),
-          MainButton(label: 'Submit clocking', busy: _sending, onPressed: _sendSticker),
+          const Text('Scratch code', style: TextStyle(fontWeight: FontWeight.w700)),
+          CodeSendRow(
+            controller: _code,
+            onSend: _sendSticker,
+            busy: _sending,
+            fieldKey: const Key('sticker-code'),
+            sendKey: const Key('sticker-send'),
+            onChanged: (_) => _last == null ? null : setState(() => _last = null),
+          ),
+          if (_last != null) ...[const SizedBox(height: 14), _stickerResult(_last!)],
+          const SizedBox(height: 12),
+          _openRaces(),
         ]),
       );
+
+  /// Under SEND: clocked (green), already clocked (blue) or not clocked (red).
+  Widget _stickerResult(Map<String, dynamic> d) {
+    final status = '${d['status']}';
+    final ok = status == 'accepted', again = status == 'duplicate';
+    return ScanResultCard(
+      key: const Key('sticker-result'),
+      status: status,
+      title: ok ? 'Clocked in ${d['race'] ?? 'the race'}${d['club_name'] != null ? ' (${d['club_name']})' : ''}' : again ? 'Already clocked' : 'Not clocked',
+      detail: ok || again
+          ? [if (d['pigeon_ring'] != null) 'Ring ${d['pigeon_ring']}', if (d['received_at_utc'] != null) phDateTime(d['received_at_utc']), if (ok) 'provisional until the club verifies it'].join(' · ')
+          : '${d['message'] ?? 'This code could not be clocked.'}',
+      onReceipt: ok || again ? () => showReceipt(context, d) : null,
+    );
+  }
 
   Widget _eclockCard() => SectionCard(
         title: 'Clock with NFC tag',
@@ -191,36 +197,6 @@ class _ClockScreenState extends State<ClockScreen> {
           ),
           const SizedBox(height: 16),
           MainButton(label: 'Start scanning', icon: Icons.contactless, onPressed: () => showScanSheet(context, raceId: _raceId)),
-        ]),
-      );
-}
-
-/// Full-screen camera that returns the first barcode or QR code it sees.
-class ScannerPage extends StatefulWidget {
-  const ScannerPage({super.key});
-
-  @override
-  State<ScannerPage> createState() => ScannerPageState();
-}
-
-class ScannerPageState extends State<ScannerPage> {
-  bool _done = false;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: Colors.black,
-        appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: const Text('Scan the scratch code')),
-        body: Stack(children: [
-          MobileScanner(onDetect: (capture) {
-            final value = capture.barcodes.map((b) => b.rawValue).whereType<String>().firstOrNull;
-            if (value == null || _done) return;
-            _done = true;
-            Navigator.of(context).pop(value);
-          }),
-          const Align(
-            alignment: Alignment(0, 0.85),
-            child: Text('Point the camera at the code under the scratch area', style: TextStyle(color: Colors.white, fontSize: 15)),
-          ),
         ]),
       );
 }

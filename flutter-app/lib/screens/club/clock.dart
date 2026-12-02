@@ -8,6 +8,7 @@ import '../../club_logic.dart';
 import '../../format.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/sticker_scan_box.dart';
 import '../clock.dart';
 
 class ClubClockScreen extends StatefulWidget {
@@ -25,6 +26,8 @@ class _ClubClockScreenState extends State<ClubClockScreen> {
   String? _error;
   final _code = TextEditingController();
   final List<String> _recent = [];
+  /// The last code sent: the answer shown under SEND.
+  Map<String, dynamic>? _last;
 
   @override
   void initState() {
@@ -86,26 +89,38 @@ class _ClubClockScreenState extends State<ClubClockScreen> {
 
   Future<void> _clockCode() async {
     final found = findByCode(_entries, _code.text, raceId: _raceId);
-    if (found.entry == null) return showMessage(context, found.problem!, error: true);
-    setState(() => _sending = true);
+    if (found.entry == null) return setState(() => _last = {'status': 'rejected', 'message': found.problem});
+    setState(() {
+      _sending = true;
+      _last = null;
+    });
     try {
       final data = await _clock(found.entry!);
       if (!mounted) return;
-      _code.clear();
-      showMessage(context, data['status'] == 'accepted' ? '${data['pigeon_ring']} clocked for ${data['member']}.' : '${data['pigeon_ring']} already has a receipt.');
+      setState(() => _last = data);
     } catch (error) {
-      if (mounted) showMessage(context, errorText(error), error: true);
+      if (mounted) setState(() => _last = {'status': 'rejected', 'message': errorText(error)});
     } finally {
       if (mounted) setState(() => _sending = false);
     }
   }
 
-  Future<void> _scanCode() async {
-    final value = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => const ScannerPage()));
-    if (value != null && value.isNotEmpty) {
-      _code.text = value;
-      await _clockCode();
-    }
+  /// The camera read the sticker's reference number: filled in, then SEND.
+  void _codeRead(String value) => setState(() {
+        _code.text = value;
+        _last = null;
+      });
+
+  Widget _result(Map<String, dynamic> d) {
+    final status = '${d['status']}';
+    final ok = status == 'accepted', again = status == 'duplicate';
+    return ScanResultCard(
+      key: const Key('club-clock-result'),
+      status: status,
+      title: ok ? '${d['pigeon_ring']} clocked for ${d['member']}' : again ? '${d['pigeon_ring']} already has a receipt' : 'Not clocked',
+      detail: ok || again ? [d['race'], if (d['received_at_utc'] != null) phDateTime(d['received_at_utc']), if (ok) 'provisional'].where((x) => x != null && '$x'.isNotEmpty).join(' · ') : '${d['message'] ?? 'Not clocked.'}',
+      onReceipt: ok || again ? () => showReceipt(context, d) : null,
+    );
   }
 
   @override
@@ -145,23 +160,20 @@ class _ClubClockScreenState extends State<ClubClockScreen> {
                   title: 'Sticker or ring number',
                   icon: Icons.qr_code_2,
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Row(children: [
-                      Expanded(
-                        child: TextField(
-                          key: const Key('club-clock-code'),
-                          controller: _code,
-                          autocorrect: false,
-                          textCapitalization: TextCapitalization.characters,
-                          textInputAction: TextInputAction.send,
-                          onSubmitted: (_) => _clockCode(),
-                          decoration: const InputDecoration(hintText: 'Sticker number or ring'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton.filledTonal(tooltip: 'Scan with the camera', iconSize: 28, onPressed: _scanCode, icon: const Icon(Icons.qr_code_scanner)),
-                    ]),
-                    const SizedBox(height: 14),
-                    MainButton(label: 'Clock this pigeon', busy: _sending, onPressed: _clockCode),
+                    StickerScanBox(onCode: _codeRead),
+                    const SizedBox(height: 16),
+                    const Text('Sticker reference number or ring', style: TextStyle(fontWeight: FontWeight.w700)),
+                    CodeSendRow(
+                      controller: _code,
+                      onSend: _clockCode,
+                      busy: _sending,
+                      capitals: true,
+                      hint: 'Scan or type the number',
+                      fieldKey: const Key('club-clock-code'),
+                      sendKey: const Key('club-clock-send'),
+                      onChanged: (_) => _last == null ? null : setState(() => _last = null),
+                    ),
+                    if (_last != null) ...[const SizedBox(height: 14), _result(_last!)],
                   ]),
                 ),
                 if (_recent.isNotEmpty) ...[

@@ -2,6 +2,7 @@ import 'package:avilonx/format.dart';
 import 'package:avilonx/screens/clock.dart';
 import 'package:avilonx/screens/history.dart';
 import 'package:avilonx/update.dart';
+import 'package:avilonx/widgets/sticker_scan_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -121,5 +122,29 @@ void main() {
     expect(find.text('TELEGRAM  '), findsOneWidget);
     expect(find.text('Lipa Derby has not been released yet.'), findsOneWidget);
     expect(find.textContaining('does not match a sticker'), findsOneWidget);
+  });
+
+  testWidgets('Sticker scan: camera box waits for a tap, code line with SEND, answer under it', (t) async {
+    final code = TextEditingController();
+    var sent = 0;
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Column(children: [
+          StickerScanBox(onCode: (v) => code.text = v),
+          CodeSendRow(controller: code, onSend: () => sent++, sendKey: const Key('send')),
+          const ScanResultCard(status: 'accepted', title: 'Clocked in Derby (Mayma Club)', detail: 'Ring PH-1'),
+          const ScanResultCard(status: 'rejected', title: 'Not clocked', detail: 'Wrong code'),
+        ]),
+      ),
+    ));
+    expect(find.text('Tap to scan the sticker'), findsOneWidget); // camera off until tapped
+    expect(find.text('Scan or type the code'), findsOneWidget);
+    await t.enterText(find.byType(TextField), '482715');
+    await t.tap(find.byKey(const Key('send')));
+    expect(sent, 1);
+    expect(find.text('SEND'), findsOneWidget);
+    expect(find.text('Clocked in Derby (Mayma Club)'), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle), findsOneWidget);
+    expect(find.byIcon(Icons.error_outline), findsOneWidget);
   });
 }
