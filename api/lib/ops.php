@@ -111,14 +111,13 @@ function last_backup(): ?array
 }
 function server_checks(): array
 {
-    $secret = (string)config('app_secret');
     $site = (string)config('site_url');
     $cron = rtrim((string)config('storage_dir'), '/\\') . '/.cron-at';
     $cronAt = is_file($cron) ? (int)filemtime($cron) : null;
     $backup = last_backup();
     $inWeb = str_starts_with(realpath(backup_dir()) ?: backup_dir(), realpath(dirname(__DIR__, 2)) ?: dirname(__DIR__, 2));
     return [
-        ['key' => 'secret', 'ok' => strlen($secret) >= 32 && !preg_match('/change-me|test-secret/i', $secret),
+        ['key' => 'secret', 'ok' => app_secret_ok(),
             'title' => 'Secret key (app_secret)', 'fix' => 'In api/config.php set app_secret to a long random text (40+ letters and numbers).'],
         ['key' => 'https', 'ok' => str_starts_with($site, 'https://'), 'title' => 'HTTPS address (site_url)',
             'fix' => "In api/config.php set site_url to your https address, e.g. https://www.avilonx.site (now: $site)."],
