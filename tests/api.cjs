@@ -324,6 +324,23 @@ function client() {
   check((await sup.rpc('superadmin_delete_club', { p_club_id: 1 })).error?.code === '23503', 'club with members cannot be deleted');
   check((await sup.rpc('superadmin_delete_club', { p_club_id: 9999 })).error?.message === 'Club not found.', 'unknown club not found');
 
+  // Member requests: members with the same name or loft name already in the club are
+  // named (capitals and extra spaces ignored), otherwise the request is new. These two
+  // requests stay waiting for the browser test (tests/smoke.cjs, admin/members).
+  const asker = async (no, name, loft, username) => {
+    const made = (await other.q('members', 'insert', { values: { member_no: no, full_name: name, loft_name: loft, latitude: 13.9, longitude: 121.1 }, returning: 'id', single: 'single' })).data;
+    await other.rpc('admin_create_member_account', { p_member_id: made?.id, p_username: username, p_password: 'askpass12' });
+    const c = client(); await c.login(username, 'askpass12');
+    return c.rpc('member_join_club', { p_club_id: 1, p_loft_name: loft });
+  };
+  check(!(await asker('D-1', '  ana   CRUZ ', 'SKY   loft', 'dupe1')).error && !(await asker('D-2', 'Ben Reyes', 'Hill Loft', 'fresh1')).error, 'member requests sent to club 1');
+  const club1 = (await admin.rpc('admin_join_requests')).data?.requests || [];
+  const dupe = club1.find(r => r.loft_name === 'SKY   loft'), fresh = club1.find(r => r.full_name === 'Ben Reyes');
+  check(dupe?.name_matches?.length === 1 && dupe.name_matches[0].full_name === 'Ana Cruz' && dupe.name_matches[0].member_no && dupe.name_matches[0].loft_name === 'Sky Loft',
+    `same name found despite capitals and spaces (${JSON.stringify(dupe?.name_matches)})`);
+  check(dupe?.loft_matches?.length === 1 && dupe.loft_matches[0].full_name === 'Ana Cruz', `same loft name found despite capitals and spaces (${JSON.stringify(dupe?.loft_matches)})`);
+  check(fresh && !fresh.name_matches.length && !fresh.loft_matches.length, `a new name and loft: no matches (${JSON.stringify(fresh)})`);
+
   // Login lockout: 5 wrong passwords lock the username for 15 minutes.
   const guesser = client();
   for (let i = 0; i < 5; i++) await guesser.login('lockme', 'wrong-password');

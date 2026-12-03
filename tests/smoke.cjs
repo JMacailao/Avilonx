@@ -44,6 +44,16 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
       if (offline.length) console.log(`  ! ${name}: needs the internet for a library (${offline[0].slice(0, 80)})`);
       const shown = apiErrors.filter(e => !/internet connection/i.test(e));
       if (shown.length) failures.push(`${name}: shows error: ${shown.join(' | ').slice(0, 200)}`);
+      // Member requests (left by tests/api.cjs): the yellow duplicate note and the green line.
+      if (name === 'admin/members') {
+        await page.click('[data-member-tab="requests"]').catch(() => {});
+        const match = await page.locator('[data-join-dup="match"]').first().innerText({ timeout: 5000 }).catch(() => '');
+        const fresh = await page.locator('[data-join-dup="new"]').first().innerText({ timeout: 5000 }).catch(() => '');
+        const color = await page.locator('[data-join-dup="match"]').first().evaluate(e => getComputedStyle(e).backgroundColor).catch(() => '');
+        if (!/Name already in your club: Ana Cruz \(ID .+, Sky Loft\)/.test(match) || !/Loft name already in your club: Ana Cruz/.test(match)) failures.push(`${name}: duplicate note missing (${match})`);
+        if (color !== 'rgb(254, 249, 195)') failures.push(`${name}: duplicate note is not yellow (${color})`);
+        if (fresh.trim() !== 'Name and loft name are new to your club.') failures.push(`${name}: "new to your club" line missing (${fresh})`);
+      }
       console.log(`${failures.some(f => f.startsWith(name)) ? '✗' : '✓'} ${role} ${name}`);
     }
     await context.close();
