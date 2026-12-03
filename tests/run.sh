@@ -13,7 +13,7 @@ MYSQL=(mysql -h "$DB_HOST" -u "$DB_USER")
 TMP=$(mktemp -d)
 cat > "$TMP/config.php" <<EOF
 <?php return ['db_host' => '$DB_HOST', 'db_name' => '$DB_NAME', 'db_user' => '$DB_USER', 'db_pass' => '$DB_PASS',
-  'app_secret' => 'test-secret-0123456789', 'storage_dir' => '$TMP/uploads', 'site_url' => 'http://127.0.0.1:$PORT'];
+  'app_secret' => 'avilonx-tests-0123456789abcdefghijklmnopqrstuv', 'storage_dir' => '$TMP/uploads', 'site_url' => 'http://127.0.0.1:$PORT'];
 EOF
 AVILONX_CONFIG="$TMP/config.php" php -S 127.0.0.1:$PORT -t . > "$TMP/server.log" 2>&1 &
 SERVER=$!

@@ -41,7 +41,10 @@ try {
             send_json(['data' => null]);
         case $route === 'auth/password':
             $p = require_signed_in();
-            set_password($p['id'], check_new_password($body['password'] ?? null, 'Choose a password with at least 8 characters.'));
+            // Ends the account's other sessions; this one stays signed in.
+            set_password($p['id'], check_new_password($body['password'] ?? null, 'Choose a password with at least 8 characters.'), true);
+            start_session();
+            $_SESSION['ver'] = (int)val('SELECT session_version FROM auth_users WHERE id = ?', [$p['id']]);
             send_json(['data' => ['user' => ['id' => $p['id']]]]);
         case str_starts_with($route, 'rpc/'):
             $name = substr($route, 4);
@@ -79,7 +82,7 @@ function login(array $body): array
     $locked = login_locked($username);
     if ($locked !== null) fail($locked, 'too_many_attempts', 429);
     $user = preg_match(USERNAME_RE, $username)
-        ? row('SELECT u.id, u.password_hash, u.session_version FROM app_profiles p JOIN auth_users u ON u.id = p.id WHERE p.username = ?', [$username])
+        ? row('SELECT u.id, u.password_hash, u.session_version, p.is_active FROM app_profiles p JOIN auth_users u ON u.id = p.id WHERE p.username = ?', [$username])
         : null;
     // The same answer (and about the same time) whether the username exists or not.
     $hash = $user['password_hash'] ?? '$2y$10$usesomesillystringforsaltasdfghjklqwertyuiopzxcvbnmasdfg';
@@ -87,6 +90,11 @@ function login(array $body): array
         usleep(300000);
         login_failed($username);
         fail('Invalid login credentials', 'invalid_credentials', 400);
+    }
+    // A disabled account (Team accounts) cannot sign in, even with the right password.
+    if (!(int)$user['is_active']) {
+        login_failed($username);
+        fail('This account is disabled. Ask your club administrator.', 'user_disabled', 403);
     }
     if (password_needs_rehash($user['password_hash'], PASSWORD_BCRYPT)) {
         q('UPDATE auth_users SET password_hash = ? WHERE id = ?', [hash_password($password), $user['id']]);

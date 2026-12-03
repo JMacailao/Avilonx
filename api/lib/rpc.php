@@ -58,10 +58,13 @@ function rpc_functions(): array
         'superadmin_delete_club' => function ($a) {
             require_superadmin();
             $club = (int)($a['p_club_id'] ?? 0);
-            if (val('SELECT 1 FROM members WHERE club_id = ?', [$club]) || val('SELECT 1 FROM races WHERE club_id = ?', [$club]) || val('SELECT 1 FROM race_points WHERE club_id = ?', [$club])) {
-                fail('This club still has members, races or race points. The club must delete them first.', '23503', 409);
-            }
             return transaction(function () use ($club) {
+                // The club row is locked first, so nothing can be added to it while it is checked and deleted.
+                if (!val('SELECT 1 FROM clubs WHERE id = ? FOR UPDATE', [$club])) fail('Club not found.', '22023', 404);
+                if (val('SELECT 1 FROM members WHERE club_id = ? LIMIT 1 FOR UPDATE', [$club]) || val('SELECT 1 FROM races WHERE club_id = ? LIMIT 1 FOR UPDATE', [$club])
+                    || val('SELECT 1 FROM race_points WHERE club_id = ? LIMIT 1 FOR UPDATE', [$club])) {
+                    fail('This club still has members, races or race points. The club must delete them first.', '23503', 409);
+                }
                 q('DELETE u FROM auth_users u JOIN app_profiles p ON p.id = u.id WHERE p.club_id = ?', [$club]);
                 q('DELETE FROM clubs WHERE id = ?', [$club]);
                 return ['status' => 'deleted'];
@@ -72,7 +75,7 @@ function rpc_functions(): array
             $password = check_new_password($a['p_password'] ?? null);
             $user = val("SELECT id FROM app_profiles WHERE club_id = ? AND role = 'admin' ORDER BY created_at LIMIT 1", [(int)($a['p_club_id'] ?? 0)]);
             if (!$user) fail('This club has no account yet.');
-            set_password($user, $password);
+            set_password($user, $password, true);   // signs the account out everywhere
             return ['status' => 'updated'];
         },
         'superadmin_list_club_members' => function ($a) {
@@ -99,7 +102,7 @@ function rpc_functions(): array
             $password = check_new_password($a['p_password'] ?? null);
             $user = val("SELECT id FROM app_profiles WHERE member_id = ? AND role = 'member' AND club_id = ?", [(int)($a['p_member_id'] ?? 0), current_club_id()]);
             if (!$user) fail('This member has no login yet.');
-            set_password($user, $password);
+            set_password($user, $password, true);   // signs the account out everywhere
             return ['status' => 'updated'];
         },
         'admin_update_user_credentials' => function ($a) {
@@ -115,7 +118,7 @@ function rpc_functions(): array
                     if (val('SELECT 1 FROM app_profiles WHERE username = ? AND id <> ?', [$username, $p['id']])) fail('That username is already in use.', '23505', 409);
                     q('UPDATE app_profiles SET username = ? WHERE id = ?', [$username, $p['id']]);
                 }
-                if ($password !== null) set_password($p['id'], $password);
+                if ($password !== null) set_password($p['id'], $password, $p['id'] !== uid());   // others are signed out everywhere
                 return ['status' => 'updated', 'username' => $username ?? $p['username']];
             });
         },
@@ -142,6 +145,8 @@ function rpc_functions(): array
                     fail('A club must keep at least one active administrator.');
                 }
                 q('UPDATE app_profiles SET is_active = ? WHERE id = ?', [$active ? 1 : 0, $a['p_user_id']]);
+                // A disabled account is signed out everywhere at once.
+                if (!$active) q('UPDATE auth_users SET session_version = session_version + 1 WHERE id = ?', [$a['p_user_id']]);
                 return ['status' => $active ? 'enabled' : 'disabled'];
             });
         },
@@ -150,7 +155,7 @@ function rpc_functions(): array
             $password = check_new_password($a['p_password'] ?? null);
             $user = val("SELECT id FROM app_profiles WHERE id = ? AND club_id = ? AND role IN ('admin', 'staff')", [$a['p_user_id'] ?? '', current_club_id()]);
             if (!$user) fail('Team account not found.');
-            set_password($user, $password);
+            set_password($user, $password, true);   // signs the account out everywhere
             return ['status' => 'updated'];
         },
 
