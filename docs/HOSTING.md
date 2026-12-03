@@ -20,6 +20,37 @@ Any PHP hosting with **PHP 8.1+**, **MySQL 8 or MariaDB 10.4+** and HTTPS works
    `fileinfo` on.
 6. Open the site: the first page asks for the Super Admin account.
 
+## Every-minute job and nightly backups
+
+In hPanel → **Advanced → Cron Jobs**, add a job that runs **every minute**:
+
+```
+php /home/USER/public_html/tools/cron.php
+```
+
+(USER is your Hostinger user, e.g. u542346515; the Setup page shows the exact line.)
+It closes races at their end date and time even when nobody opens the site,
+and each night after 2 AM (Philippine time) backs up the database and the
+uploaded files. The last 14 backups are kept, in `backup_dir` from
+`api/config.php` (best outside public_html, e.g. `/home/USER/avilonx-backups`).
+
+- **Check:** Super Admin → Setup → **Server checks** shows the last run and the
+  last backup; **Back up now** makes one at once.
+- **Restore:** phpMyAdmin → your database → Import → the `avilonx-db-….sql.gz`
+  file; put the files from `avilonx-files-….zip` back in the uploads folder.
+- Download a backup to your computer now and then (File Manager), in case the
+  whole hosting account is lost.
+
+## Sign-in protection
+
+Five wrong passwords lock a username for 15 minutes (twenty from one address).
+"Forgot password?" still works while it is locked.
+
+## Error emails
+
+When the server has an error, the Super Admin gets an email (at most one every
+30 minutes), if email is set up and the Super Admin's email is confirmed.
+
 ## Forgot password emails
 
 **Hostinger email:** in hPanel → **Emails**, create a mailbox (e.g.
