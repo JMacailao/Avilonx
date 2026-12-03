@@ -408,6 +408,9 @@ class Api {
   // Overall results: categories (entry code over laps) and their standings, computed by the server.
   static Future<List<Map<String, dynamic>>> overallCategories() async =>
       [for (final c in (await Backend.rpc('admin_overall_categories') as List? ?? const [])) Map<String, dynamic>.from(c as Map)];
+  static Future<Map<String, dynamic>> saveOverallCategory({int? id, required String name, required String code, required String kind, required List<Map<String, dynamic>> laps}) async =>
+      Map<String, dynamic>.from(await Backend.rpc('admin_save_overall_category', {'p_id': id, 'p_name': name.trim(), 'p_entry_code': code.trim(), 'p_kind': kind, 'p_laps': laps}) as Map);
+  static Future<void> deleteOverallCategory(int id) => Backend.rpc('admin_delete_overall_category', {'p_id': id});
   static Future<Map<String, dynamic>> overallResults(int id) async => Map<String, dynamic>.from(await Backend.rpc('admin_overall_results', {'p_id': id}) as Map);
   static Future<Map<String, dynamic>> joinRequests() async => Map<String, dynamic>.from(await Backend.rpc('admin_join_requests') as Map);
   /// [linkMemberIds]: per request, an existing member to merge the account into (null: a new member).

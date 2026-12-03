@@ -209,4 +209,76 @@ void main() {
     expect(find.textContaining('same ring under different lofts'), findsOneWidget);
     expect(t.widget<Card>(find.byKey(const Key('overall-row-Beta Loft-OV-2'))).color, isNotNull, reason: 'K.O. rows are red');
   });
+
+  testWidgets('Overall results: create a category on the phone, then edit and delete it', (t) async {
+    t.view.physicalSize = const Size(390 * 3, 2400 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final cats = <Map<String, dynamic>>[];
+    final saved = <String>[];
+    Map<String, dynamic> result(int id) => {'kind': 'standard', 'entry_code': 'SS', 'counts': {'ranked': 0}, 'flags': [], 'laps': [], 'rows': [], 'category': cats.firstWhere((c) => c['id'] == id)};
+    await t.pumpWidget(MaterialApp(
+      home: OverallResultsScreen(
+        load: () async => [...cats],
+        compute: (id) async => result(id),
+        races: () async => [{'id': 11, 'name': 'Lipa 1', 'lap': 1}, {'id': 12, 'name': 'Lipa 2', 'lap': 2}],
+        save: ({int? id, required String name, required String code, required String kind, required List<Map<String, dynamic>> laps}) async {
+          saved.add('$id $name $code $kind $laps');
+          if (code.contains('/')) throw Exception('Entry code: one code such as SS');
+          final c = {'id': id ?? 7, 'name': name, 'entry_code': code.trim().toUpperCase(), 'kind': kind, 'laps': laps};
+          cats..removeWhere((x) => x['id'] == c['id'])..add(c);
+          return c;
+        },
+        delete: (id) async => cats.removeWhere((c) => c['id'] == id),
+      ),
+    ));
+    await t.pumpAndSettle();
+    expect(find.textContaining('No categories yet'), findsOneWidget);
+    expect(find.byKey(const Key('overall-edit')), findsNothing);
+    await t.tap(find.byKey(const Key('overall-new')));
+    await t.pumpAndSettle();
+    expect(find.text('New category'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('overall-name')), 'SUPERSET');
+    await t.enterText(find.byKey(const Key('overall-code')), 'CR/SS');
+    await t.tap(find.byKey(const Key('overall-lap-race-0')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Lipa 1 · lap 1').last);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('overall-lap-add')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('overall-lap-race-1')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Lipa 2 · lap 2').last);
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('overall-lap-points-1')), '1.3');
+    await t.tap(find.byKey(const Key('overall-save')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('one code such as SS'), findsOneWidget, reason: 'the server message is shown');
+    await t.enterText(find.byKey(const Key('overall-code')), 'ss');
+    await t.tap(find.byKey(const Key('overall-save')));
+    await t.pumpAndSettle();
+    expect(saved.last, 'null SUPERSET ss standard [{race_id: 11, cutoff: 800, points: 1}, {race_id: 12, cutoff: 800, points: 1.3}]');
+    expect(find.text('SUPERSET (SS)'), findsOneWidget, reason: 'back on the results with the new category');
+    await t.tap(find.byKey(const Key('overall-edit')));
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(find.byKey(const Key('overall-name'))).controller!.text, 'SUPERSET');
+    expect(t.widget<TextField>(find.byKey(const Key('overall-lap-points-1'))).controller!.text, '1.3');
+    await t.tap(find.byKey(const Key('overall-kind')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Knockout (below cutoff = K.O.)').last);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('overall-lap-remove-1')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('overall-save')));
+    await t.pumpAndSettle();
+    expect(saved.last, '7 SUPERSET SS knockout [{race_id: 11, cutoff: 800, points: 1}]');
+    await t.tap(find.byKey(const Key('overall-edit')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('overall-delete')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('overall-delete-confirm')));
+    await t.pumpAndSettle();
+    expect(cats, isEmpty);
+    expect(find.textContaining('No categories yet'), findsOneWidget);
+  });
 }
