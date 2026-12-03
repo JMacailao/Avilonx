@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
 import 'config.dart';
 import 'biometric.dart';
+import 'notifications.dart';
 import 'screens/club/shell.dart';
 import 'screens/login.dart';
 import 'screens/shell.dart';
@@ -94,8 +95,10 @@ class _AuthGateState extends State<AuthGate> {
           _closedReason = status['closed_reason'] as String?;
           return setState(() => _gate = _Gate.closed);
         }
+        startNotifications();
         return setState(() => _gate = _Gate.club);
       }
+      if (profile.isMember) startNotifications();
       setState(() => _gate = profile.isMember ? _Gate.member : _Gate.unsupported);
     } catch (error) {
       if (mounted) {
@@ -158,7 +161,10 @@ class _AuthGateState extends State<AuthGate> {
     if (yes == true) await _bio.enable(username, password);
   }
 
-  void _signedOut() => setState(() => _gate = _Gate.signedOut);
+  void _signedOut() {
+    stopNotifications();
+    setState(() => _gate = _Gate.signedOut);
+  }
 
   @override
   Widget build(BuildContext context) {

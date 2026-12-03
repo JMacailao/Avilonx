@@ -338,6 +338,9 @@ class Api {
     }
   }
 
+  /// A one-time link that opens a website page in the phone's browser, already signed in (2 minutes).
+  static Future<String> loginLink(String page) async => '${((await Backend.rpc('app_login_link', {'p_target': page})) as Map)['url']}';
+
   // ---- Club administration, round 2 -----------------------------------------------
   static Future<List<Map<String, dynamic>>> allBirds() => Backend.select('pigeons', '*', order: [['ring_number', true]]);
   static Future<void> saveBird(int? id, Map<String, dynamic> values) async =>

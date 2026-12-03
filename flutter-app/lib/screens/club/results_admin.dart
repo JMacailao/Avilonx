@@ -7,6 +7,7 @@ import '../../club_logic.dart';
 import '../../format.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/share_results.dart';
 
 class ClubResultsScreen extends StatefulWidget {
   const ClubResultsScreen({super.key, this.club});
@@ -73,6 +74,27 @@ class _ClubResultsScreenState extends State<ClubResultsScreen> {
               ),
           ]),
         ),
+        if (race != null && arrivals.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: OutlinedButton.icon(
+              key: const Key('share-results-open'),
+              onPressed: () => showShareResults(context,
+                  title: '${race['name']}',
+                  subtitle: '${widget.club ?? ''} · ${phDateTime(race['release_at_utc'], seconds: false)}',
+                  rows: [
+                    for (final a in arrivals)
+                      ShareRow(
+                          rank: a.rank == null ? '–' : '${a.rank}',
+                          name: '${a.member?['loft_name'] ?? a.member?['full_name'] ?? 'Member'}',
+                          ring: '${a.entry['pigeon_ring']}',
+                          time: phTime(a.clock['received_at_utc']),
+                          speed: a.speed == null ? '—' : speed(a.speed)),
+                  ]),
+              icon: const Icon(Icons.share),
+              label: const Text('Share as a picture'),
+            ),
+          ),
         for (final a in arrivals)
           ListTile(
             leading: CircleAvatar(

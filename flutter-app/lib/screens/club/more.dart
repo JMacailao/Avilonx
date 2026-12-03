@@ -55,6 +55,23 @@ class ClubMoreScreen extends StatelessWidget {
               title: 'Club',
               icon: Icons.apps,
               child: Column(children: [
+                ListTile(
+                  key: const Key('club-scan-sheet'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.document_scanner_outlined, color: AvColors.blue),
+                  title: const Text('Scan race sheet', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: const Text('Photograph the loading form: opens in the browser, already signed in'),
+                  trailing: const Icon(Icons.open_in_new),
+                  onTap: () async {
+                    try {
+                      final url = await Api.loginLink('pages/admin/entries/index.html?tab=sheet');
+                      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+                    } catch (error) {
+                      if (context.mounted) showMessage(context, errorText(error), error: true);
+                    }
+                  },
+                ),
+                const Divider(),
                 _link(context, 'club-entries', Icons.playlist_add_check, 'Race entries', 'Enter birds in a race, remove entries', () => EntriesScreen(club: club)),
                 const Divider(),
                 _link(context, 'club-showup', Icons.verified_outlined, 'Show up', 'Verify clocked birds at the club with their tag', () => Scaffold(body: ShowUpScreen(club: club))),

@@ -246,6 +246,8 @@ export async function entriesPage(view,setPageCleanup=()=>{}) {
     if(register)try{localStorage.setItem(ENTRY_TAB_KEY,tab);}catch{/* storage unavailable */}
   };
   try{const saved=localStorage.getItem(ENTRY_TAB_KEY);if(saved==='sticker')showTab('sticker');}catch{/* storage unavailable */}
+  // ?tab=sheet (from the app's "Scan race sheet" button) opens that tab.
+  const asked=new URLSearchParams(location.search).get('tab');if(tabButtons.some(button=>button.dataset.entryTab===asked))showTab(asked);
   tabButtons.forEach(button=>button.onclick=()=>showTab(button.dataset.entryTab));
   switchTab=showTab;
 }

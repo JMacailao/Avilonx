@@ -1,7 +1,9 @@
 import 'package:avilonx/format.dart';
 import 'package:avilonx/screens/clock.dart';
 import 'package:avilonx/screens/history.dart';
+import 'package:avilonx/notifications.dart';
 import 'package:avilonx/update.dart';
+import 'package:avilonx/widgets/share_results.dart';
 import 'package:avilonx/widgets/sticker_scan_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -146,5 +148,22 @@ void main() {
     expect(find.text('Clocked in Derby (Mayma Club)'), findsOneWidget);
     expect(find.byIcon(Icons.check_circle), findsOneWidget);
     expect(find.byIcon(Icons.error_outline), findsOneWidget);
+  });
+
+  test('Notifications: the first check starts from the latest (old ones are not shown)', () {
+    expect(nextAfter(null, 42), 42);
+    expect(nextAfter(7, 42), 7);
+  });
+
+  testWidgets('Share results: a picture card with the race and the ranking', (t) async {
+    await t.pumpWidget(const MaterialApp(
+      home: ShareResultsPage(title: 'Derby', subtitle: 'Mayma Club · 2026-12-03', rows: [
+        ShareRow(rank: '1', name: 'SKY LOFT', ring: 'PH-1', time: '7:42:18 AM', speed: '1,234.567'),
+        ShareRow(rank: '2', name: 'BLUE LOFT', ring: 'PH-2', time: '7:45:00 AM', speed: '1,200.000'),
+      ]),
+    ));
+    expect(find.text('Derby'), findsOneWidget);
+    expect(find.text('SKY LOFT'), findsOneWidget);
+    expect(find.byKey(const Key('share-results')), findsOneWidget);
   });
 }

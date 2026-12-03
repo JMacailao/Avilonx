@@ -5,6 +5,7 @@ import '../api.dart';
 import '../format.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/share_results.dart';
 
 class ResultsScreen extends StatefulWidget {
   const ResultsScreen({super.key, this.club, this.clubId});
@@ -102,7 +103,27 @@ class _ResultsScreenState extends State<ResultsScreen> {
                     if (snap.hasError) return Note(errorText(snap.error!), kind: NoteKind.bad);
                     final rows = snap.data!;
                     if (rows.isEmpty) return const Note('No results for this club on this date.');
-                    return Column(children: [for (final r in rows) Padding(padding: const EdgeInsets.only(bottom: 10), child: _card(r))]);
+                    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      OutlinedButton.icon(
+                        key: const Key('share-results-open'),
+                        onPressed: () => showShareResults(context,
+                            title: '${rows.first['race_name'] ?? 'Race results'}',
+                            subtitle: '${widget.club ?? ''} · $_date'.replaceFirst(RegExp(r'^ · '), ''),
+                            rows: [
+                              for (final r in rows)
+                                ShareRow(
+                                    rank: r['rank'] == null ? '–' : '${r['rank']}',
+                                    name: '${r['loft_name'] ?? '—'}',
+                                    ring: '${r['pigeon_ring'] ?? '—'}',
+                                    time: phTime(r['arrival_at_utc']),
+                                    speed: r['speed_m_per_min'] == null ? '—' : speed(r['speed_m_per_min'])),
+                            ]),
+                        icon: const Icon(Icons.share),
+                        label: const Text('Share as a picture'),
+                      ),
+                      const SizedBox(height: 10),
+                      for (final r in rows) Padding(padding: const EdgeInsets.only(bottom: 10), child: _card(r)),
+                    ]);
                   },
                 ),
             ]),
