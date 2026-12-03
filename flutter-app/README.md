@@ -13,9 +13,17 @@ can be set with the small "Change server" link on the sign-in screen (kept on th
     tag and clocks it.
 - **History**: every clocking receipt.
 - **Results**: a club's public results on a day.
-- **Settings**: My clubs On / Off, change password, sign out.
+- **More**: big tiles for My birds, My coordinates and Join a club; then My clubs On / Off,
+  fingerprint sign-in, the email for password reset, change password, sign out.
 
-Club admins, staff and the Super Admin keep using the website. The app sends them there.
+Club administrators and staff get five tabs: Race day, Clocking, Members, Races and **More**.
+More has every other club screen of the website as tiles in groups: Race day (entries, scan
+race sheet, Show up, results), Members & birds (member requests, bird bonding, loft readers),
+Places (race points, my coordinates) and Club (change history, team accounts, billing, club
+settings, entry remarks). Staff do not see the administrator tiles. A screen opened from More
+has a back arrow in its header.
+
+Only the Super Admin keeps using the website: the app sends that account there.
 
 ## Build
 
