@@ -255,7 +255,7 @@ function rpc_functions(): array
                 'telegram', 'race-point-recalc', 'clock-videos', 'club-logo', 'race-day', 'realtime', 'race-auto-close', 'member-clubs', 'billing'];
             return array_fill_keys($parts, true);
         },
-    ] + password_reset_functions() + clocking_functions() + reader_functions() + push_functions() + extra_functions() + billing_functions() + member_club_functions() + credit_functions() + ops_functions();
+    ] + password_reset_functions() + clocking_functions() + reader_functions() + push_functions() + extra_functions() + billing_functions() + member_club_functions() + credit_functions() + ops_functions() + overall_functions();
 }
 
 function single_device_applies(): bool

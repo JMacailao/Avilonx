@@ -28,6 +28,7 @@ const clubMenu = [
     MenuTile('club-scan-sheet', Icons.document_scanner_outlined, 'Scan race sheet', 'Photo of the loading form'),
     MenuTile('club-showup', Icons.verified_outlined, 'Show up', 'Verify clocked birds'),
     MenuTile('club-race-results', Icons.leaderboard_outlined, 'Results', 'Ranking of each race'),
+    MenuTile('club-overall', Icons.emoji_events_outlined, 'Overall results', 'Points over several laps'),
     MenuTile('club-results', Icons.trending_up, 'Results by date', 'Public results, any club'),
   ]),
   MenuGroup('Members & birds', [

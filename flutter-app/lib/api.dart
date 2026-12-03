@@ -405,6 +405,10 @@ class Api {
   static Future<void> cancelJoin(int requestId) => Backend.rpc('member_cancel_join', {'p_request_id': requestId});
 
   // ---- Member requests (club administrator) -------------------------------------------
+  // Overall results: categories (entry code over laps) and their standings, computed by the server.
+  static Future<List<Map<String, dynamic>>> overallCategories() async =>
+      [for (final c in (await Backend.rpc('admin_overall_categories') as List? ?? const [])) Map<String, dynamic>.from(c as Map)];
+  static Future<Map<String, dynamic>> overallResults(int id) async => Map<String, dynamic>.from(await Backend.rpc('admin_overall_results', {'p_id': id}) as Map);
   static Future<Map<String, dynamic>> joinRequests() async => Map<String, dynamic>.from(await Backend.rpc('admin_join_requests') as Map);
   /// [linkMemberIds]: per request, an existing member to merge the account into (null: a new member).
   static Future<int> decideJoinRequests(List<int> ids, bool approve, List<String>? memberNos, [List<int?>? linkMemberIds]) async {

@@ -1,6 +1,7 @@
 import 'package:avilonx/club_admin_logic.dart';
 import 'package:avilonx/screens/club/change_history.dart';
 import 'package:avilonx/screens/club/join_requests.dart';
+import 'package:avilonx/screens/club/overall.dart';
 import 'package:avilonx/widgets/common.dart';
 import 'package:avilonx/widgets/menu_grid.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,7 +13,7 @@ void main() {
   group('More menus', () {
     test('administrators see every club screen of the website', () {
       expect(keys(menuFor(clubMenu, admin: true)), containsAll([
-        'club-entries', 'club-scan-sheet', 'club-showup', 'club-race-results', 'club-results', 'club-join-requests', 'club-birds',
+        'club-entries', 'club-scan-sheet', 'club-showup', 'club-race-results', 'club-overall', 'club-results', 'club-join-requests', 'club-birds',
         'club-readers', 'club-points', 'club-coordinates', 'club-history', 'club-team', 'club-billing', 'club-settings', 'club-remarks',
       ]));
     });
@@ -177,5 +178,35 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Loft readers'), findsNothing);
     expect(find.text('More'), findsOneWidget);
+  });
+
+  testWidgets('Overall results: ranked rows, blank laps, K.O. and the checks', (t) async {
+    final asked = <int>[];
+    Map<String, dynamic> lap(num? speed, num? points, [String? note]) => {'speed': speed, 'points': points, 'note': note};
+    await t.pumpWidget(MaterialApp(
+      home: OverallResultsScreen(
+        load: () async => [{'id': 5, 'name': 'KNOCKOUT1', 'entry_code': 'K1', 'kind': 'knockout', 'laps': []}],
+        compute: (id) async {
+          asked.add(id);
+          return {
+            'kind': 'knockout', 'entry_code': 'K1', 'counts': {'ranked': 1},
+            'flags': ['Ring OV-1 (Alpha Loft) and OV-1 (Delta Loft): the same ring under different lofts. Check the loft names.'],
+            'laps': [{'lap': 1, 'released': true, 'valid': 1, 'found': 2, 'cutoff': 800, 'points': 1}, {'lap': 2, 'released': true, 'valid': 1, 'found': 1, 'cutoff': 800, 'points': 1.3}],
+            'rows': [
+              {'rank': 1, 'status': 'live', 'loft_name': 'Alpha Loft', 'ring': 'OV-1', 'total_points': 2.3, 'total_speed': 1900, 'laps': [lap(1000, 1), lap(900, 1.3)]},
+              {'rank': null, 'status': 'ko', 'ko_lap': 1, 'loft_name': 'Beta Loft', 'ring': 'OV-2', 'total_points': 0, 'total_speed': 0, 'laps': [lap(null, null, 'K.O.'), lap(null, null, 'K.O.')]},
+            ],
+          };
+        },
+      ),
+    ));
+    await t.pumpAndSettle();
+    expect(asked, [5]);
+    expect(find.text('Alpha Loft · OV-1'), findsOneWidget);
+    expect(find.text('L1: 1000.000 · L2: 900.000 · LIVE'), findsOneWidget);
+    expect(find.text('2.3'), findsOneWidget);
+    expect(find.text('L1: K.O. · L2: K.O. · K.O. (lap 1)'), findsOneWidget);
+    expect(find.textContaining('same ring under different lofts'), findsOneWidget);
+    expect(t.widget<Card>(find.byKey(const Key('overall-row-Beta Loft-OV-2'))).color, isNotNull, reason: 'K.O. rows are red');
   });
 }
