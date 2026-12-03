@@ -1,0 +1,12 @@
+# AvilonX on Apache / LiteSpeed (Hostinger): no folder listings, and nothing
+# that is not part of the website itself is served.
+Options -Indexes
+
+# Git folders and hidden files (.git, .github, .gitignore, .htaccess…).
+RedirectMatch 404 /\.git(hub)?(/|$)
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
+
+# The app's source code, tests and developer notes are not part of the website.
+RedirectMatch 404 /(flutter-app|tests)(/|$)
