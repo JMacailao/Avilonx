@@ -1,4 +1,5 @@
-// Settings: account, password, My clubs (On / Off) and sign out.
+// More (member): My birds, My coordinates and Join a club as tiles, then the
+// account: fingerprint, My clubs (On / Off), reset email, password, sign out.
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -7,6 +8,11 @@ import '../config.dart';
 import '../theme.dart';
 import '../widgets/biometric_switch.dart';
 import '../widgets/common.dart';
+import '../widgets/email_card.dart';
+import '../widgets/menu_grid.dart';
+import 'join_club.dart';
+import 'my_birds.dart';
+import 'my_coordinates.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.profile, this.club, required this.onSignedOut});
@@ -57,6 +63,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _open(String key) async {
+    final p = widget.profile, club = widget.club;
+    final Widget page = switch (key) {
+      'member-birds' => MyBirdsScreen(profile: p, club: club),
+      'member-coordinates' => Scaffold(body: MyCoordinatesScreen(club: club)),
+      _ => JoinClubScreen(club: club), // member-join
+    };
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+    if (key == 'member-join' && mounted) setState(() => _clubs = Api.myClubs());
+  }
+
   Future<void> _signOut() async {
     await Api.signOut();
     widget.onSignedOut();
@@ -64,10 +81,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) => ListView(padding: EdgeInsets.zero, children: [
-        AvHeader(title: 'Settings', club: widget.club, pigeon: 'pigeon-side'),
+        AvHeader(title: 'More', club: widget.club, pigeon: 'pigeon-side'),
         Padding(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            MenuGrid(groups: memberMenu, onOpen: _open),
+            const SizedBox(height: 18),
             SectionCard(
               title: 'Account',
               icon: Icons.person_outline,
@@ -79,6 +98,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: 12),
             SectionCard(title: 'My clubs', icon: Icons.groups_outlined, child: _myClubs()),
+            const SizedBox(height: 12),
+            const EmailCard(),
             const SizedBox(height: 12),
             SectionCard(
               title: 'Change password',
@@ -95,7 +116,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             OutlinedButton.icon(
               onPressed: () => launchUrl(Uri.parse(websiteUrl), mode: LaunchMode.externalApplication),
               icon: const Icon(Icons.open_in_new),
-              label: const Text('Open the AvilonX website (join a club, coordinates)'),
+              label: const Text('Open the AvilonX website'),
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(

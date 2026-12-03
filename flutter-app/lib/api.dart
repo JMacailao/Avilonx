@@ -398,4 +398,28 @@ class Api {
   static Future<Map<String, dynamic>> myClubs() async => Map<String, dynamic>.from(await Backend.rpc('member_my_clubs') as Map);
 
   static Future<void> setClubOn(int clubId, bool on) => Backend.rpc('member_set_club_on', {'p_club_id': clubId, 'p_on': on});
+  /// Every club, to ask to join one (the public results list).
+  static Future<List<Map<String, dynamic>>> allClubs() => resultClubs();
+  static Future<void> joinClub(int clubId, String loftName, String message) =>
+      Backend.rpc('member_join_club', {'p_club_id': clubId, 'p_loft_name': loftName.trim(), 'p_message': message.trim()});
+  static Future<void> cancelJoin(int requestId) => Backend.rpc('member_cancel_join', {'p_request_id': requestId});
+
+  // ---- Member requests (club administrator) -------------------------------------------
+  static Future<Map<String, dynamic>> joinRequests() async => Map<String, dynamic>.from(await Backend.rpc('admin_join_requests') as Map);
+  static Future<int> decideJoinRequests(List<int> ids, bool approve, List<String>? memberNos) async {
+    final data = await Backend.rpc('admin_decide_join_requests', {'p_ids': ids, 'p_approve': approve, 'p_member_nos': memberNos});
+    return data is Map ? ((data['done'] as num?)?.toInt() ?? 0) : 0;
+  }
+
+  // ---- My birds (member) ------------------------------------------------------------------
+  static Future<List<Map<String, dynamic>>> myBirds(List<int> memberIds) async => memberIds.isEmpty
+      ? []
+      : Backend.select('pigeons', '*', filters: [['member_id', 'in', memberIds]], order: [['status', true], ['ring_number', true]]);
+
+  // ---- Email for password resets ----------------------------------------------------------
+  static Future<Map<String, dynamic>> emailStatus() async => Map<String, dynamic>.from(await Backend.rpc('account_email_status') as Map);
+  static Future<Map<String, dynamic>> setEmail(String? email) async =>
+      Map<String, dynamic>.from(await Backend.rpc('account_set_email', {'p_email': (email ?? '').trim().isEmpty ? null : email!.trim()}) as Map);
+  static Future<Map<String, dynamic>> sendEmailConfirmation() async =>
+      Map<String, dynamic>.from(await Backend.call('functions/avilonx-password-reset', {'action': 'confirm'}) as Map);
 }
