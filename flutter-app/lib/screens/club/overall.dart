@@ -1,11 +1,12 @@
 // Club → Overall results: a category (such as SUPERSET, entry code SS) over
-// several laps, ranked by total points then total speed. Categories are set up
-// on the website (Overall results); the server computes the standing.
+// several laps, ranked by total points then total speed. Categories are created
+// and edited here or on the website; the server computes the standing.
 import 'package:material_ui/material_ui.dart';
 
 import '../../api.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import 'overall_editor.dart';
 
 typedef OverallLoad = Future<List<Map<String, dynamic>>> Function();
 typedef OverallCompute = Future<Map<String, dynamic>> Function(int id);
@@ -14,10 +15,13 @@ String overallSpeed(num? v) => v == null ? '' : v.toStringAsFixed(3);
 String overallPoints(num? v) => v == null ? '' : (v == v.roundToDouble() ? v.toStringAsFixed(1) : '$v');
 
 class OverallResultsScreen extends StatefulWidget {
-  const OverallResultsScreen({super.key, this.club, this.load, this.compute});
+  const OverallResultsScreen({super.key, this.club, this.load, this.compute, this.races, this.save, this.delete});
   final String? club;
   final OverallLoad? load;
   final OverallCompute? compute;
+  final OverallRaces? races;
+  final OverallSave? save;
+  final OverallDelete? delete;
 
   @override
   State<OverallResultsScreen> createState() => _OverallResultsScreenState();
@@ -36,11 +40,20 @@ class _OverallResultsScreenState extends State<OverallResultsScreen> {
     _start();
   }
 
-  Future<void> _start() async {
+  Future<void> _start([int? select]) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      _result = null;
+    });
     try {
       final list = await (widget.load ?? Api.overallCategories)();
-      setState(() => _categories = list);
-      if (list.isNotEmpty) return await _compute(list.first['id'] as int);
+      setState(() {
+        _categories = list;
+        _id = null;
+      });
+      final pick = list.where((c) => c['id'] == select).firstOrNull ?? list.firstOrNull;
+      if (pick != null) return await _compute(pick['id'] as int);
     } catch (e) {
       _error = e;
     }
@@ -62,9 +75,18 @@ class _OverallResultsScreenState extends State<OverallResultsScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+  // New (category null) or edit; the editor pops with the saved id, or 0 when deleted.
+  Future<void> _edit(Map<String, dynamic>? category) async {
+    final id = await Navigator.of(context).push<int>(MaterialPageRoute(
+      builder: (_) => OverallCategoryScreen(category: category, club: widget.club, races: widget.races, save: widget.save, delete: widget.delete),
+    ));
+    if (id != null && mounted) await _start(id == 0 ? null : id);
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = _result;
+    final current = _categories.where((c) => c['id'] == _id).firstOrNull;
     final ko = r?['kind'] == 'knockout';
     final rows = [for (final x in (r?['rows'] as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
     final laps = [for (final x in (r?['laps'] as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
@@ -79,17 +101,26 @@ class _OverallResultsScreenState extends State<OverallResultsScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (_categories.isNotEmpty)
                 DropdownButtonFormField<int>(
-                  key: const Key('overall-category'),
+                  key: ValueKey('overall-category-$_id-${_categories.length}'),
+                  isExpanded: true,
                   initialValue: _id,
                   decoration: const InputDecoration(labelText: 'Category'),
-                  items: [for (final c in _categories) DropdownMenuItem(value: c['id'] as int, child: Text('${c['name']} (${c['entry_code']})'))],
+                  items: [for (final c in _categories) DropdownMenuItem(value: c['id'] as int, child: Text('${c['name']} (${c['entry_code']})', overflow: TextOverflow.ellipsis))],
                   onChanged: (v) => v == null ? null : _compute(v),
                 ),
+              const SizedBox(height: 8),
+              Row(children: [
+                Expanded(child: FilledButton.icon(key: const Key('overall-new'), onPressed: () => _edit(null), icon: const Icon(Icons.add), label: const Text('New category'))),
+                if (current != null) ...[
+                  const SizedBox(width: 8),
+                  Expanded(child: OutlinedButton.icon(key: const Key('overall-edit'), onPressed: () => _edit(current), icon: const Icon(Icons.edit_outlined), label: const Text('Edit'))),
+                ],
+              ]),
               const SizedBox(height: 12),
               if (_busy) const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator())),
               if (_error != null) Note(errorText(_error!), kind: NoteKind.bad),
               if (!_busy && _error == null && _categories.isEmpty)
-                const Note('No categories yet. Set one up on the website: Overall results (for example SUPERSET with entry code SS over laps 1 to 3, each with a cutoff and points).'),
+                const Note('No categories yet. Tap New category: for example SUPERSET with entry code SS over laps 1 to 3, each with a cutoff and points.'),
               if (r != null && !_busy) ...[
                 Wrap(spacing: 8, runSpacing: 6, children: [
                   for (final l in laps)

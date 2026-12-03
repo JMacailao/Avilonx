@@ -150,6 +150,40 @@ void main() {
     expect(find.byIcon(Icons.error_outline), findsOneWidget);
   });
 
+  test('Member scratch code: exactly 6 digits', () {
+    expect(sixDigitCode(' 482715 '), '482715');
+    for (final bad in ['00000126', '48271', 'ABC123', '48 2715', '', null]) {
+      expect(sixDigitCode(bad), isNull, reason: '$bad');
+    }
+  });
+
+  testWidgets('Member sticker scan: other barcodes are skipped, the 6-digit code is taken; typing keeps 6 digits', (t) async {
+    final code = TextEditingController();
+    final read = <String>[];
+    final box = GlobalKey<StickerScanBoxState>();
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Column(children: [
+          StickerScanBox(key: box, onCode: read.add, accept: sixDigitCode, frameOnly: true, skippedHint: 'Only the 6-digit scratch code is read. Aim the frame at it.'),
+          CodeSendRow(controller: code, onSend: () {}, sixDigits: true, fieldKey: const Key('code')),
+        ]),
+      ),
+    ));
+    box.currentState!.state = ScanBoxState.scanning; // as if the camera were on
+    box.currentState!.found(['00000126', 'https://example.com']);
+    await t.pump();
+    expect(read, isEmpty, reason: 'the reference number and other codes are not taken');
+    expect(find.text('Only the 6-digit scratch code is read. Aim the frame at it.'), findsOneWidget);
+    expect(box.currentState!.state, ScanBoxState.scanning, reason: 'the camera keeps looking');
+    box.currentState!.found(['00000126', ' 482715 ']);
+    await t.pump();
+    expect(read, ['482715']);
+    expect(box.currentState!.state, ScanBoxState.read);
+    await t.enterText(find.byKey(const Key('code')), '48a2-7159 99');
+    expect(code.text, '482715');
+    expect(scanFrameInsets.deflateRect(const Rect.fromLTWH(0, 0, 400, 210)), const Rect.fromLTRB(46, 30, 354, 170), reason: 'the scan window is the orange frame');
+  });
+
   test('Notifications: the first check starts from the latest (old ones are not shown)', () {
     expect(nextAfter(null, 42), 42);
     expect(nextAfter(7, 42), 7);

@@ -57,6 +57,25 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         const takenDisabled = await page.locator('.join-merge-option.is-taken input').first().isDisabled().catch(() => false);
         if (!/Merge into Ana Cruz .*has their own login/.test(merge.replace(/\s+/g, ' ')) || !/A new member/.test(merge) || !takenDisabled) failures.push(`${name}: "Approve as" choice missing (${merge})`);
       }
+      // Member sticker clocking: only a 6-digit scratch code, typed or read inside the frame.
+      if (name === 'member/clocking') {
+        const input = page.locator('#member-barcode');
+        await input.fill('');
+        await input.pressSequentially('48a27-15999');
+        const typed = await input.inputValue();
+        if (typed !== '482715' || (await input.getAttribute('maxlength')) !== '6') failures.push(`${name}: sticker code is not limited to 6 digits (${typed})`);
+        await input.fill('12345');
+        await page.click('[data-scan-send]');
+        const answer = await page.locator('[data-scan-result]').innerText({ timeout: 5000 }).catch(() => '');
+        if (!/6 digits/.test(answer)) failures.push(`${name}: a 5-digit code is not refused (${answer})`);
+        const unit = await page.evaluate(async base => {
+          const m = await import(base + 'assets/js/sticker-scan-box.js');
+          const crop = m.frameCrop({ boxWidth: 400, boxHeight: 220, videoWidth: 1280, videoHeight: 720, frame: { left: 72, top: 30, width: 256, height: 160 } });
+          return [m.sixDigitCode(' 482715 '), m.sixDigitCode('00000126'), m.sixDigitCode('48271'), m.sixDigitCode('ABC123'), Math.round(crop.x), Math.round(crop.y), Math.round(crop.width), Math.round(crop.height)];
+        }, new URL('../../../', page.url()).href);
+        // 1280x720 shown in 400x220 (cover): scale 0.3125, 2.5 px cut off top and bottom.
+        if (JSON.stringify(unit) !== JSON.stringify(['482715', null, null, null, 230, 104, 819, 512])) failures.push(`${name}: code filter / frame crop (${JSON.stringify(unit)})`);
+      }
       // Overall results (category SUPERSET left by tests/api.cjs): ranked by points then speed.
       if (name === 'admin/overall') {
         const rows = await page.locator('[data-ov-row]').allInnerTexts().catch(() => []);
