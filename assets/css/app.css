@@ -1940,6 +1940,12 @@ dialog{border-radius:16px}
 .join-dup{display:grid;gap:2px;justify-self:start;margin-top:4px;padding:6px 10px;border:1px solid;border-radius:var(--radius-sm)}
 .join-dup.is-match{background:var(--warn-bg);border-color:#fde68a;color:var(--warn)}
 .join-dup.is-new{background:var(--ok-bg);border-color:#bbf7d0;color:var(--ok)}
+.join-merge{display:grid;gap:2px;margin:6px 0 0;padding:6px 10px;border:1px solid var(--line);border-radius:var(--radius-sm)}
+.join-merge legend{padding:0 4px;font-weight:700;color:var(--muted)}
+.join-merge-option{display:flex;align-items:center;gap:8px;min-height:36px;font-size:13px;cursor:pointer}
+.join-merge-option input{width:18px;height:18px;accent-color:var(--green)}
+.join-merge-option.is-taken{color:var(--muted);cursor:not-allowed}
+.join-no input:disabled{background:var(--soft);color:var(--muted)}
 .join-no{margin:0}
 .join-actions{display:flex;gap:4px}
 @media (max-width:720px){.join-list>li{grid-template-columns:32px minmax(0,1fr)}.join-no,.join-actions{grid-column:2}.join-bar .button{flex:1 1 40%}}

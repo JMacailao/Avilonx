@@ -1,6 +1,7 @@
 // Club → Member requests (club administrator): members of other clubs asking to
 // race with this club. Each shows the members already in the club with the same
-// name or loft name (a warning only), a Member ID box, Approve and Decline.
+// name or loft name (a warning only), "Approve as" (merge the account into one of
+// them, or a new member with a Member ID), Approve and Decline.
 import 'package:material_ui/material_ui.dart';
 
 import '../../api.dart';
@@ -14,7 +15,7 @@ class JoinRequestsScreen extends StatefulWidget {
   final String? club;
   /// For tests: the requests and the decision (default: the server).
   final Future<Map<String, dynamic>> Function()? load;
-  final Future<int> Function(List<int> ids, bool approve, List<String>? memberNos)? decide;
+  final Future<int> Function(List<int> ids, bool approve, List<String>? memberNos, List<int?>? links)? decide;
 
   @override
   State<JoinRequestsScreen> createState() => _JoinRequestsScreenState();
@@ -23,6 +24,9 @@ class JoinRequestsScreen extends StatefulWidget {
 class _JoinRequestsScreenState extends State<JoinRequestsScreen> {
   List<Map<String, dynamic>> _requests = [];
   final Map<int, TextEditingController> _nos = {};
+  /// Per request: the member to merge into (absent: a new member).
+  final Map<int, int?> _link = {};
+  int _next = 1;
   String? _error;
   bool _loading = true, _busy = false;
 
@@ -43,14 +47,17 @@ class _JoinRequestsScreenState extends State<JoinRequestsScreen> {
   Future<void> _load() async {
     try {
       final data = await (widget.load ?? Api.joinRequests)();
-      var next = (data['next_member_no'] as num?)?.toInt() ?? 1;
+      _next = (data['next_member_no'] as num?)?.toInt() ?? 1;
       final list = List<Map<String, dynamic>>.from((data['requests'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)));
       for (final c in _nos.values) {
         c.dispose();
       }
       _nos.clear();
+      _link.clear();
       for (final r in list) {
-        _nos[(r['id'] as num).toInt()] = TextEditingController(text: '${next++}');
+        final id = (r['id'] as num).toInt();
+        _link[id] = (r['suggested_member_id'] as num?)?.toInt();
+        _nos[id] = TextEditingController(text: _link[id] == null ? '${_next++}' : '');
       }
       if (mounted) {
         setState(() {
@@ -71,13 +78,19 @@ class _JoinRequestsScreenState extends State<JoinRequestsScreen> {
 
   Future<void> _decide(Map<String, dynamic> r, bool approve) async {
     final id = (r['id'] as num).toInt();
+    final link = _link[id];
+    final into = link == null ? null : mergeCandidates(r).where((m) => m['id'] == link).firstOrNull;
     final no = _nos[id]?.text.trim() ?? '';
-    if (approve && no.isEmpty) return showMessage(context, 'Give the member a Member ID.', error: true);
+    if (approve && link == null && no.isEmpty) return showMessage(context, 'Give the member a Member ID.', error: true);
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(approve ? 'Approve ${r['full_name'] ?? r['loft_name']}?' : 'Decline ${r['full_name'] ?? r['loft_name']}?'),
-        content: Text(approve ? 'They become a member of your club with Member ID $no.' : 'They can ask again later.'),
+        content: Text(!approve
+            ? 'They can ask again later.'
+            : into != null
+                ? 'Their account is merged into ${into['full_name']} (ID ${into['member_no']}): the same Member ID, birds and races. No new member is made.'
+                : 'They become a member of your club with Member ID $no.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
           TextButton(key: const Key('join-confirm'), onPressed: () => Navigator.pop(context, true), child: Text(approve ? 'Approve' : 'Decline')),
@@ -87,8 +100,10 @@ class _JoinRequestsScreenState extends State<JoinRequestsScreen> {
     if (ok != true) return;
     setState(() => _busy = true);
     try {
-      await (widget.decide ?? Api.decideJoinRequests)([id], approve, approve ? [no] : null);
-      if (mounted) showMessage(context, approve ? 'Approved: now a member of your club.' : 'Request declined.');
+      await (widget.decide ?? Api.decideJoinRequests)([id], approve, approve ? [no] : null, approve ? [link] : null);
+      if (mounted) {
+        showMessage(context, !approve ? 'Request declined.' : into != null ? 'Approved: merged into ${into['full_name']}.' : 'Approved: now a member of your club.');
+      }
     } catch (error) {
       if (mounted) showMessage(context, errorText(error), error: true);
     }
@@ -130,7 +145,29 @@ class _JoinRequestsScreenState extends State<JoinRequestsScreen> {
         const SizedBox(height: 10),
         Note(warnings.isEmpty ? newToClubText : warnings.join('\n'), kind: warnings.isEmpty ? NoteKind.ok : NoteKind.warn, key: Key('join-dup-$id')),
         const SizedBox(height: 12),
-        TextField(controller: _nos[id], key: Key('join-no-$id'), decoration: const InputDecoration(labelText: 'Member ID')),
+        if (mergeCandidates(r).isNotEmpty) ...[
+          DropdownButtonFormField<int>(
+            key: Key('join-as-$id'),
+            initialValue: _link[id] ?? 0,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Approve as'),
+            items: [
+              for (final m in mergeCandidates(r))
+                DropdownMenuItem(
+                  value: (m['id'] as num).toInt(),
+                  enabled: m['has_login'] != true,
+                  child: Text(mergeLabel(m), maxLines: 2, style: TextStyle(color: m['has_login'] == true ? AvColors.muted : null)),
+                ),
+              const DropdownMenuItem(value: 0, child: Text('A new member')),
+            ],
+            onChanged: (v) => setState(() {
+              _link[id] = v == null || v == 0 ? null : v;
+              if (_link[id] == null && (_nos[id]?.text.trim() ?? '').isEmpty) _nos[id]?.text = '${_next++}';
+            }),
+          ),
+          const SizedBox(height: 10),
+        ],
+        if (_link[id] == null) TextField(controller: _nos[id], key: Key('join-no-$id'), decoration: const InputDecoration(labelText: 'Member ID')),
         const SizedBox(height: 10),
         Row(children: [
           Expanded(child: OutlinedButton(key: Key('join-decline-$id'), onPressed: _busy ? null : () => _decide(r, false), child: const Text('Decline'))),

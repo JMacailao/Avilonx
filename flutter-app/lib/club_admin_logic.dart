@@ -76,8 +76,18 @@ List<String> duplicateLines(Map<String, dynamic> request) {
 }
 const newToClubText = 'Name and loft name are new to your club.';
 
+/// The members a request can be merged into (name or loft matches, each once).
+List<Map<String, dynamic>> mergeCandidates(Map<String, dynamic> request) {
+  final seen = <Object?>{};
+  return [
+    for (final m in [...?request['name_matches'] as List?, ...?request['loft_matches'] as List?])
+      if (seen.add((m as Map)['id'])) Map<String, dynamic>.from(m),
+  ];
+}
+String mergeLabel(Map<String, dynamic> m) => 'Merge into ${_matchText(m)}${m['has_login'] == true ? ' · has their own login' : ''}';
+
 // ---- Change history ------------------------------------------------------------------------
-const _historyTables = {'races': 'Race', 'race_entries': 'Race entry', 'clock_events': 'Clocking', 'pigeons': 'Bird', 'password_reset': 'Password'};
+const _historyTables = {'races': 'Race', 'race_entries': 'Race entry', 'clock_events': 'Clocking', 'pigeons': 'Bird', 'password_reset': 'Password', 'member_link': 'Account merged'};
 const _historyActions = {'insert': 'added', 'update': 'changed', 'delete': 'deleted'};
 const _historyHidden = {'id', 'created_at', 'updated_at', 'club_id'};
 
@@ -87,8 +97,11 @@ Map<String, dynamic> _json(Object? value) {
 }
 
 /// "Race entry changed", "Clocking added"… for one Change history row.
-String historyTitle(Map<String, dynamic> row) =>
-    '${_historyTables[row['table_name']] ?? row['table_name']} ${_historyActions[row['action']] ?? row['action']}';
+String historyTitle(Map<String, dynamic> row) {
+  final event = _json(row['new_data'])['event'];
+  if (event != null) return '$event';
+  return '${_historyTables[row['table_name']] ?? row['table_name']} ${_historyActions[row['action']] ?? row['action']}';
+}
 
 /// What the row is about (race name, ring number…), from its new or old data.
 String historyWhat(Map<String, dynamic> row) {
