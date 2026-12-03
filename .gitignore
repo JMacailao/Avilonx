@@ -16,3 +16,6 @@ api/config.php
 uploads/*
 !uploads/.htaccess
 !uploads/README.md
+
+# Nightly backups (tools/cron.php) when backup_dir is left at its default
+backups/

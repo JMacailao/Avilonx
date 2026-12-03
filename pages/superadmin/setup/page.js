@@ -1,6 +1,7 @@
 import { supabase, escapeHTML } from '../../../assets/js/shared.js';
 import { mountAccountEmail } from '../../../assets/js/account-email.js';
 import { mountTelegramSetup } from './telegram.js';
+import { mountServerChecks } from './server-checks.js';
 
 // What each setup part adds, in the order avilonx-update.sql runs them.
 const PARTS=[
@@ -35,6 +36,7 @@ const PARTS=[
 // Super Admin: which parts of the database setup are done, and what to run.
 export async function render(view){
   view.innerHTML=`<div class="split-heading"><div><h2>Setup checklist</h2><p>Database parts of this AvilonX.</p></div><button class="button secondary" type="button" data-recheck>Check again</button></div>
+  <section class="panel" data-server-checks></section>
   <section class="panel narrow" data-email-panel></section>
   <section class="panel narrow" data-telegram-panel></section>
   <section class="panel"><div data-setup-list><p class="small">Checking…</p></div></section>
@@ -50,6 +52,7 @@ export async function render(view){
   view.querySelector('[data-recheck]').onclick=check;
   // The Super Admin's own email for Forgot password?.
   mountAccountEmail(view.querySelector('[data-email-panel]')).catch(error=>console.warn(error));
+  mountServerChecks(view.querySelector('[data-server-checks]')).catch(error=>console.warn('Server checks unavailable:',error));
   mountTelegramSetup(view.querySelector('[data-telegram-panel]')).catch(error=>console.warn('Telegram setup unavailable:',error));
   await check();
 }

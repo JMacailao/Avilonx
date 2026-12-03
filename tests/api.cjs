@@ -241,6 +241,11 @@ function client() {
   check((await member.rpc('push_status', { p_endpoint: sub.p_endpoint })).data?.this_device === true, 'this device subscribed');
   await admin.q('races', 'insert', { values: { name: 'Race 2', race_point_id: 1, release_location: 'Batangas', release_latitude: 13.9, release_longitude: 121.05, status: 'open', release_at_utc: new Date().toISOString() } });
   check((await member.rpc('push_test')).data?.ok === true, 'test notification queued');
+  // The app's notifications: the same ones, kept for the app to ask for.
+  const inbox = (await member.rpc('my_notifications', { p_after: 0 })).data || [];
+  check(inbox.length >= 1 && inbox.every(n => n.title) && (await member.rpc('my_last_notification')).data >= inbox.at(-1).id, `app notifications kept (${inbox.length})`);
+  check(!(await member.rpc('my_notifications', { p_after: inbox.at(-1)?.id || 0 })).data?.length, 'app notifications: only new ones');
+
   await new Promise(r => setTimeout(r, 1500));
   console.log('    push outbox checked by tests/run.sh');
 
@@ -283,6 +288,30 @@ function client() {
   const oldEntry = (await admin.q('race_entries', 'insert', { values: { race_id: old?.id, pigeon_id: 1, barcode: '00000999', distance_m: 1000 }, returning: 'id', single: 'single' }));
   const gone = await admin.rpc('admin_delete_race', { p_race_id: old?.id });
   check(gone.data?.entries === 1 && !(await admin.q('races', 'select', { filters: [['id', 'eq', old?.id]] })).data?.length, `an old race is deleted with its entries (${JSON.stringify(gone.data || gone.error || oldEntry.error)})`);
+
+  // Login lockout: 5 wrong passwords lock the username for 15 minutes.
+  const guesser = client();
+  for (let i = 0; i < 5; i++) await guesser.login('lockme', 'wrong-password');
+  const lockedOut = await guesser.login('lockme', 'wrong-password');
+  check(lockedOut.error?.code === 'too_many_attempts' && /Try again in 15 minutes/.test(lockedOut.error.message), `login locked after 5 wrong passwords (${JSON.stringify(lockedOut.error)})`);
+  check(!(await client().login('admin', 'adminpass1')).error, 'other usernames still sign in');
+  // Server checks and backup (Super Admin).
+  const checks = (await sup.rpc('superadmin_server_checks')).data || [];
+  check(checks.length >= 5 && checks.find(c => c.key === 'secret') && checks.find(c => c.key === 'https')?.ok === false, `server checks (${checks.map(c => c.key + ':' + c.ok).join(' ')})`);
+  check((await admin.rpc('superadmin_server_checks')).error?.code === '42501', 'server checks: Super Admin only');
+  const backup = (await sup.rpc('superadmin_run_backup')).data;
+  check(/^avilonx-db-\d{8}-\d{6}\.sql\.gz$/.test(backup?.database || ''), `backup made (${JSON.stringify(backup)})`);
+  // One-time sign-in link: the app opens a website page already signed in.
+  const link = (await member.rpc('app_login_link', { p_target: 'pages/member/clocking/index.html' })).data?.url || '';
+  check((await member.rpc('app_login_link', { p_target: 'https://evil.example/' })).error, 'sign-in link: only AvilonX pages');
+  const token = new URL(link.replace(/^http:\/\/[^/]+/, BASE)).searchParams.get('t');
+  const first = await fetch(`${BASE}/api/index.php?r=auth/link&t=${token}`, { redirect: 'manual' });
+  const cookie = (first.headers.get('set-cookie') || '').split(';')[0];
+  check(/pages\/member\/clocking\/index\.html$/.test(first.headers.get('location') || '') && cookie, 'sign-in link opens the page signed in');
+  const who = await (await fetch(`${BASE}/api/index.php?r=auth/session`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: '{}' })).json();
+  check(who.data?.session?.user?.id, 'sign-in link: the browser is signed in');
+  const again = await fetch(`${BASE}/api/index.php?r=auth/link&t=${token}`, { redirect: 'manual' });
+  check(/pages\/login\//.test(again.headers.get('location') || ''), 'sign-in link works once');
 
   console.log(failures.length ? `FAILURES:\n${failures.map(f => ' - ' + f).join('\n')}` : 'All API checks passed.');
   process.exit(failures.length ? 1 : 0);

@@ -25,4 +25,8 @@ BASE=http://127.0.0.1:$PORT node tests/api.cjs
 PUSH=$("${MYSQL[@]}" -N "$DB_NAME" -e "SELECT CONCAT(COUNT(*), '/', SUM(sent_at IS NOT NULL), '/', SUM(error LIKE 'Push service:%')) FROM push_outbox WHERE tag IN ('test') OR tag LIKE 'race-%'")
 [ "$PUSH" = "2/2/2" ] || { echo "push outbox: expected 2/2/2 (queued/tried/error), got $PUSH"; exit 1; }
 echo "Notifications queued and sent after the answer: OK ($PUSH)"
+# The every-minute job (tools/cron.php) runs without errors and leaves its mark.
+CRON=$(AVILONX_CONFIG="$TMP/config.php" php tools/cron.php)
+[ -f "$TMP/uploads/.cron-at" ] && ! grep -q '^Error' <<<"$CRON" || { echo "cron.php failed: $CRON"; exit 1; }
+echo "Every-minute job: OK ${CRON:+($CRON)}"
 BASE=http://127.0.0.1:$PORT node tests/smoke.cjs

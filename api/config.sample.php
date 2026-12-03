@@ -21,6 +21,10 @@ return [
     // access). On hosting, a folder outside public_html is even better.
     'storage_dir' => __DIR__ . '/../uploads',
 
+    // Where the nightly backups go (tools/cron.php). Best outside public_html,
+    // e.g. /home/USER/avilonx-backups. Default: a "backups" folder next to uploads.
+    'backup_dir' => '',
+
     // Address of the site, used in emails (no slash at the end), e.g.
     // http://localhost/avilonx or https://www.avilonx.site
     'site_url' => 'http://localhost/avilonx',

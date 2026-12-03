@@ -3,20 +3,7 @@
 // (api/index.php?r=<route>). See docs/ARCHITECTURE-PHP.md.
 declare(strict_types=1);
 
-require __DIR__ . '/lib/core.php';
-require __DIR__ . '/lib/schema.php';
-require __DIR__ . '/lib/query.php';
-require __DIR__ . '/lib/hooks.php';
-require __DIR__ . '/lib/password_reset.php';
-require __DIR__ . '/lib/rpc.php';
-require __DIR__ . '/lib/rpc_clocking.php';
-require __DIR__ . '/lib/rpc_readers.php';
-require __DIR__ . '/lib/storage.php';
-require __DIR__ . '/lib/push.php';
-require __DIR__ . '/lib/rpc_extra.php';
-require __DIR__ . '/lib/billing.php';
-require __DIR__ . '/lib/member_clubs.php';
-require __DIR__ . '/lib/credits.php';
+require __DIR__ . '/bootstrap.php';
 
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: same-origin');
@@ -30,6 +17,7 @@ if (preg_match('#^/?rest/v1/rpc/([a-z0-9_]+)$#', $route, $m)) { $rawRpc = $m[1];
 try {
     // Files are opened by links (GET), everything else is POST.
     if ($route === 'storage/file') storage_file();
+    if ($route === 'auth/link') open_login_link();   // one-time sign-in link from the app
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') send_json(['ok' => true, 'service' => 'AvilonX API'], 200);
     // Requests must come from this site (blocks other sites posting with the cookie).
     $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
@@ -79,6 +67,7 @@ try {
     send_json(['error' => ['message' => $e->getMessage(), 'code' => $e->sqlstate]], $e->status);
 } catch (Throwable $e) {
     error_log('AvilonX API error: ' . $e);
+    alert_server_error($e, $route);   // email to the Super Admin (at most one every 30 minutes)
     send_json(['error' => ['message' => 'Server error. See the PHP error log.', 'code' => 'XX000']], 500);
 }
 
@@ -86,6 +75,9 @@ function login(array $body): array
 {
     $username = strtolower(trim((string)($body['username'] ?? '')));
     $password = (string)($body['password'] ?? '');
+    // 5 wrong passwords lock the username for 15 minutes (20 from one address).
+    $locked = login_locked($username);
+    if ($locked !== null) fail($locked, 'too_many_attempts', 429);
     $user = preg_match(USERNAME_RE, $username)
         ? row('SELECT u.id, u.password_hash, u.session_version FROM app_profiles p JOIN auth_users u ON u.id = p.id WHERE p.username = ?', [$username])
         : null;
@@ -93,11 +85,13 @@ function login(array $body): array
     $hash = $user['password_hash'] ?? '$2y$10$usesomesillystringforsaltasdfghjklqwertyuiopzxcvbnmasdfg';
     if (!password_verify($password, $hash) || !$user) {
         usleep(300000);
+        login_failed($username);
         fail('Invalid login credentials', 'invalid_credentials', 400);
     }
     if (password_needs_rehash($user['password_hash'], PASSWORD_BCRYPT)) {
         q('UPDATE auth_users SET password_hash = ? WHERE id = ?', [hash_password($password), $user['id']]);
     }
+    login_succeeded($username);
     start_session();
     session_regenerate_id(true);
     $_SESSION['uid'] = $user['id'];

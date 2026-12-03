@@ -101,6 +101,12 @@ function push_encrypt(string $payload, string $p256dh, string $authSecret): stri
 $GLOBALS['push_pending'] = [];
 function push_queue(string $userId, string $title, string $body, string $url = '', string $tag = ''): void
 {
+    // Kept for the app too (it asks for new ones; ops.php).
+    try {
+        ensure_ops_schema();
+        q('INSERT INTO app_notifications (user_id, title, body, url, tag) VALUES (?, ?, ?, ?, ?)',
+            [$userId, mb_substr($title, 0, 120), mb_substr($body, 0, 400), mb_substr($url, 0, 300), mb_substr($tag, 0, 60)]);
+    } catch (Throwable $e) { error_log('AvilonX app notification not kept: ' . $e->getMessage()); }
     if (!val('SELECT 1 FROM push_subscriptions WHERE user_id = ? LIMIT 1', [$userId])) return;
     q('INSERT INTO push_outbox (user_id, title, body, url, tag) VALUES (?, ?, ?, ?, ?)',
         [$userId, mb_substr($title, 0, 120), mb_substr($body, 0, 400), mb_substr($url, 0, 300), mb_substr($tag, 0, 60)]);
