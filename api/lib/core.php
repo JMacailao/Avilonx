@@ -16,6 +16,14 @@ function config(?string $key = null)
     return $key === null ? $config : ($config[$key] ?? null);
 }
 
+// The secret that signs links to private files: unset, the sample's or too short
+// means anyone could make such links, so they are not made (see storage.php).
+function app_secret_ok(): bool
+{
+    $secret = (string)config('app_secret');
+    return strlen($secret) >= 32 && !preg_match('/change-me|test-secret/i', $secret);
+}
+
 // ---- Errors ------------------------------------------------------------------------
 // Error codes follow PostgreSQL's (the pages know them): 22023 bad value,
 // 23505 already in use, 23503 still used, 23514 rule broken, 42501 not allowed.
@@ -162,7 +170,7 @@ function profile(): ?array
     $uid = $_SESSION['uid'] ?? null;
     if (!$uid) return null;
     $p = row('SELECT p.*, u.session_version FROM app_profiles p JOIN auth_users u ON u.id = p.id WHERE p.id = ?', [$uid]);
-    if (!$p || (int)$p['session_version'] !== (int)($_SESSION['ver'] ?? 0)) {
+    if (!$p || (int)$p['session_version'] !== (int)($_SESSION['ver'] ?? 0) || !(int)($p['is_active'] ?? 1)) {
         $_SESSION = [];
         return null;
     }

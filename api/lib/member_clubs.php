@@ -99,6 +99,12 @@ function member_video_folder_ok(string $club, string $member): bool
         && (bool)val('SELECT 1 FROM members WHERE id = ? AND club_id = ?', [(int)$member, (int)$club]);
 }
 
+// A name as compared for duplicates: lower case, spaces trimmed and single.
+function same_name_text(?string $text): string
+{
+    return mb_strtolower(trim((string)preg_replace('/\s+/u', ' ', (string)$text)));
+}
+
 function member_user(): string
 {
     $p = profile();
@@ -159,7 +165,14 @@ function member_club_functions(): array
             ensure_member_clubs_schema();
             $club = current_club_id();
             $next = (int)val("SELECT COALESCE(MAX(CAST(member_no AS UNSIGNED)), 0) + 1 FROM members WHERE club_id = ? AND member_no REGEXP '^[0-9]{1,15}$'", [$club]);
+            // Possible duplicates: members of this club with the same full name, or the same
+            // loft name (capital letters and extra spaces ignored). Only a warning.
+            $mine = rows('SELECT id, member_no, full_name, loft_name FROM members WHERE club_id = ? ORDER BY member_no, id', [$club]);
+            $same = fn(string $col, ?string $text) => same_name_text($text) === '' ? [] : array_values(array_map(
+                fn($m) => ['id' => (int)$m['id'], 'member_no' => $m['member_no'], 'full_name' => $m['full_name'], 'loft_name' => $m['loft_name']],
+                array_filter($mine, fn($m) => same_name_text($m[$col]) === same_name_text($text))));
             return ['next_member_no' => $next, 'requests' => array_map(fn($r) => ['id' => (int)$r['id'], 'loft_name' => $r['loft_name'], 'message' => $r['message'],
+                'name_matches' => $same('full_name', $r['full_name']), 'loft_matches' => $same('loft_name', $r['loft_name']),
                 'created_at' => format_value($r['created_at'], 'timestamptz'), 'full_name' => $r['full_name'], 'phone' => $r['phone'], 'clubs' => $r['clubs'],
                 'same_loft' => $r['latitude'] === null, 'latitude' => $r['lat'] === null ? null : (float)$r['lat'], 'longitude' => $r['lng'] === null ? null : (float)$r['lng']],
                 rows("SELECT r.id, r.loft_name, r.message, r.created_at, pm.full_name, pm.phone, r.latitude, COALESCE(r.latitude, pm.latitude) AS lat, COALESCE(r.longitude, pm.longitude) AS lng,

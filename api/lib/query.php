@@ -151,8 +151,10 @@ function select_rows(string $table, array $q): array
     if (($q['count'] ?? null) === 'exact') $count = (int)val("SELECT COUNT(*) FROM `$table` t WHERE $where", $params);
     if (!empty($q['head'])) return ['data' => null, 'count' => $count];
     $order = [];
-    foreach ($q['order'] ?? [] as [$column, $asc]) {
-        column_kind($table, (string)$column);
+    foreach ((array)($q['order'] ?? []) as $o) {
+        if (!is_array($o) || !is_string($o[0] ?? null)) fail('Bad order.');
+        [$column, $asc] = array_pad($o, 2, true);
+        column_kind($table, $column);
         // PostgreSQL puts NULLs last when ascending and first when descending.
         $order[] = 't.' . quote_ident($column) . ' IS ' . ($asc ? 'NULL' : 'NOT NULL') . ', t.' . quote_ident($column) . ($asc ? ' ASC' : ' DESC');
     }
@@ -161,8 +163,9 @@ function select_rows(string $table, array $q): array
     $list = array_map(fn($r) => format_row($table, $r, $only), rows($sql, $params));
     return ['data' => single_or_list($list, $q['single'] ?? null), 'count' => $count];
 }
-function single_or_list(array $list, ?string $single)
+function single_or_list(array $list, $single)
 {
+    if ($single !== null && !is_string($single)) fail('Bad single value.');
     if ($single === 'single') {
         if (count($list) !== 1) fail('JSON object requested, multiple (or no) rows returned', 'PGRST116', 406);
         return $list[0];

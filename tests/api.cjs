@@ -289,6 +289,58 @@ function client() {
   const gone = await admin.rpc('admin_delete_race', { p_race_id: old?.id });
   check(gone.data?.entries === 1 && !(await admin.q('races', 'select', { filters: [['id', 'eq', old?.id]] })).data?.length, `an old race is deleted with its entries (${JSON.stringify(gone.data || gone.error || oldEntry.error)})`);
 
+  // A disabled team account is signed out and cannot sign in again until enabled.
+  const s2 = client();
+  const s2id = (await admin.rpc('admin_create_team_account', { p_username: 'staff2', p_password: 'staffpass2', p_role: 'staff' })).data && (await s2.login('staff2', 'staffpass2')).data?.session?.user?.id;
+  check(s2id && !(await s2.q('races', 'select')).error, 'second staff account signs in');
+  check((await admin.rpc('admin_set_team_active', { p_user_id: s2id, p_active: false })).data?.status === 'disabled', 'staff account disabled');
+  check((await s2.q('races', 'select')).error?.code === '42501', 'disabled account: its open session ends');
+  check((await client().login('staff2', 'staffpass2')).error?.code === 'user_disabled', 'disabled account cannot sign in');
+  await admin.rpc('admin_set_team_active', { p_user_id: s2id, p_active: true });
+  check(!(await s2.login('staff2', 'staffpass2')).error, 'enabled again: signs in');
+  // A password set by the club admin signs the account out everywhere; a password
+  // the account changes itself keeps this session and ends the others.
+  check((await admin.rpc('admin_set_team_password', { p_user_id: s2id, p_password: 'staffpass3' })).data?.status === 'updated', 'admin sets a team password');
+  check((await s2.q('races', 'select')).error?.code === '42501', 'password set by the admin: old sessions end');
+  const s2b = client();
+  await s2.login('staff2', 'staffpass3'); await s2b.login('staff2', 'staffpass3');
+  check(!(await s2.call('auth/password', { password: 'staffpass4' })).error, 'own password changed');
+  check(!(await s2.q('races', 'select')).error, 'own password change: this session stays');
+  check((await s2b.q('races', 'select')).error?.code === '42501', 'own password change: other sessions end');
+  // An entry moved from a practice race (free) into a real race is charged then.
+  await sup.rpc('superadmin_register_sticker', { p_barcode_number: '00000888', p_scratch_code: '888888' });
+  const practice = (await admin.q('races', 'insert', { values: { name: 'Practice', race_point_id: 1, release_location: 'Batangas', release_latitude: 13.9, release_longitude: 121.05, status: 'draft', is_practice: true, requires_bonding: false }, returning: 'id', single: 'single' })).data;
+  const paid = (await admin.q('races', 'insert', { values: { name: 'Paid', race_point_id: 1, release_location: 'Batangas', release_latitude: 13.9, release_longitude: 121.05, status: 'draft', requires_bonding: false }, returning: 'id', single: 'single' })).data;
+  const before = (await admin.rpc('club_credit_status')).data?.balance;
+  const free = await admin.q('race_entries', 'insert', { values: { race_id: practice?.id, member_id: 1, pigeon_ring: 'PH-PRAC-1', barcode: '00000888', distance_m: 1000 }, returning: 'id', single: 'single' });
+  check(free.data?.id && (await admin.rpc('club_credit_status')).data?.balance === before, `practice entry is free (${JSON.stringify(free.error)})`);
+  const movedEntry = await admin.q('race_entries', 'update', { values: { race_id: paid?.id }, filters: [['id', 'eq', free.data?.id]] });
+  const after = (await admin.rpc('club_credit_status')).data?.balance;
+  check(!movedEntry.error && after === before - 5, `entry moved from practice to a real race is charged (${before} → ${after}, ${JSON.stringify(movedEntry.error)})`);
+  // Bad request shapes are refused (400), not a server error.
+  check((await admin.q('races', 'select', { single: true })).error?.code === '22023', 'bad single value refused');
+  check((await admin.q('races', 'select', { order: [[1, true]] })).error?.code === '22023', 'bad order refused');
+  // A club that still has members cannot be deleted; an unknown club is not found.
+  check((await sup.rpc('superadmin_delete_club', { p_club_id: 1 })).error?.code === '23503', 'club with members cannot be deleted');
+  check((await sup.rpc('superadmin_delete_club', { p_club_id: 9999 })).error?.message === 'Club not found.', 'unknown club not found');
+
+  // Member requests: members with the same name or loft name already in the club are
+  // named (capitals and extra spaces ignored), otherwise the request is new. These two
+  // requests stay waiting for the browser test (tests/smoke.cjs, admin/members).
+  const asker = async (no, name, loft, username) => {
+    const made = (await other.q('members', 'insert', { values: { member_no: no, full_name: name, loft_name: loft, latitude: 13.9, longitude: 121.1 }, returning: 'id', single: 'single' })).data;
+    await other.rpc('admin_create_member_account', { p_member_id: made?.id, p_username: username, p_password: 'askpass12' });
+    const c = client(); await c.login(username, 'askpass12');
+    return c.rpc('member_join_club', { p_club_id: 1, p_loft_name: loft });
+  };
+  check(!(await asker('D-1', '  ana   CRUZ ', 'SKY   loft', 'dupe1')).error && !(await asker('D-2', 'Ben Reyes', 'Hill Loft', 'fresh1')).error, 'member requests sent to club 1');
+  const club1 = (await admin.rpc('admin_join_requests')).data?.requests || [];
+  const dupe = club1.find(r => r.loft_name === 'SKY   loft'), fresh = club1.find(r => r.full_name === 'Ben Reyes');
+  check(dupe?.name_matches?.length === 1 && dupe.name_matches[0].full_name === 'Ana Cruz' && dupe.name_matches[0].member_no && dupe.name_matches[0].loft_name === 'Sky Loft',
+    `same name found despite capitals and spaces (${JSON.stringify(dupe?.name_matches)})`);
+  check(dupe?.loft_matches?.length === 1 && dupe.loft_matches[0].full_name === 'Ana Cruz', `same loft name found despite capitals and spaces (${JSON.stringify(dupe?.loft_matches)})`);
+  check(fresh && !fresh.name_matches.length && !fresh.loft_matches.length, `a new name and loft: no matches (${JSON.stringify(fresh)})`);
+
   // Login lockout: 5 wrong passwords lock the username for 15 minutes.
   const guesser = client();
   for (let i = 0; i < 5; i++) await guesser.login('lockme', 'wrong-password');

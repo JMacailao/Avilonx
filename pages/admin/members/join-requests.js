@@ -4,6 +4,15 @@
 import { supabase, escapeHTML, message, authError, formatDate } from '../../../assets/js/shared.js';
 import { dmsText } from '../../../assets/js/my-coordinates.js';
 
+// Members of this club with the same name or loft name (capitals and extra spaces
+// ignored): a warning in yellow, or a green line when both are new. Approving stays possible.
+const matchText = m => `${escapeHTML(m.full_name || '—')} (ID ${escapeHTML(m.member_no ?? '—')}, ${escapeHTML(m.loft_name || 'no loft name')})`;
+export function duplicateNote(r) {
+  const names = r.name_matches || [], lofts = r.loft_matches || [];
+  if (!names.length && !lofts.length) return '<span class="small join-dup is-new" data-join-dup="new">Name and loft name are new to your club.</span>';
+  return `<span class="small join-dup is-match" role="note" data-join-dup="match">${names.length ? `<span>Name already in your club: ${names.map(matchText).join('; ')}</span>` : ''}${lofts.length ? `<span>Loft name already in your club: ${lofts.map(matchText).join('; ')}</span>` : ''}</span>`;
+}
+
 export async function mountJoinRequests(panel, { onApproved = () => {}, onCount = () => {} } = {}) {
   if (!panel) return;
   const { data, error } = await supabase.rpc('admin_join_requests');
@@ -22,6 +31,7 @@ export async function mountJoinRequests(panel, { onApproved = () => {}, onCount 
       <label class="join-pick"><input type="checkbox" data-join-pick="${r.id}" aria-label="Select ${escapeHTML(r.full_name || r.loft_name)}"></label>
       <div class="join-who"><strong>${escapeHTML(r.full_name || '—')}</strong><span class="small">Loft: ${escapeHTML(r.loft_name)}${r.phone ? ` · ${escapeHTML(r.phone)}` : ''}</span>
         <span class="small">Member of: ${escapeHTML(r.clubs || '—')} · asked ${escapeHTML(formatDate(r.created_at))}</span>
+        ${duplicateNote(r)}
         <span class="small join-loft">${r.same_loft === false ? '<strong>Different loft:</strong> ' : 'Same loft as in their first club: '}${r.latitude != null ? `<a href="https://www.google.com/maps?q=${Number(r.latitude)},${Number(r.longitude)}" target="_blank" rel="noopener">${escapeHTML(dmsText(r.latitude, 'latitude'))} ${escapeHTML(dmsText(r.longitude, 'longitude'))}</a>` : '—'}</span>${r.message ? `<span class="small join-msg">“${escapeHTML(r.message)}”</span>` : ''}</div>
       <label class="field join-no"><span>Member ID</span><input data-join-no="${r.id}" maxlength="40" value="${next++}"></label>
       <div class="join-actions"><button class="text-button" type="button" data-join-one="${r.id}">Approve</button><button class="text-button danger-text" type="button" data-join-no-one="${r.id}">Decline</button></div></li>`).join('')}</ul>`;

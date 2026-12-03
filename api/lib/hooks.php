@@ -254,6 +254,11 @@ function after_write(string $table, string $op, ?array $new, ?array $old): void
     if (in_array($table, ['races', 'race_entries', 'clock_events', 'pigeons'], true)) audit($table, $op, $old, $new);
     // Credits: each bird entered uses the club's price per bird (non-refundable).
     if ($table === 'race_entries' && $op === 'insert') credits_charge_entry($new);
+    // An entry moved out of a practice race (free) into another race is charged then.
+    if ($table === 'race_entries' && $op === 'update' && (string)$new['race_id'] !== (string)$old['race_id']
+        && (int)val('SELECT is_practice FROM races WHERE id = ?', [$old['race_id']]) === 1) {
+        credits_charge_entry($new);
+    }
     // Push notifications: a pigeon clocked; a race opened.
     if ($table === 'clock_events' && $op === 'insert') push_on_clock($new);
     if ($table === 'races' && $new !== null && $new['status'] === 'open' && ($old === null || $old['status'] !== 'open')) push_on_race_open($new);

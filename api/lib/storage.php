@@ -76,6 +76,8 @@ function storage_remove(array $body): array
 }
 function file_token(string $bucket, string $path, int $expires): string
 {
+    // With the sample (public) secret anyone could make these links: none are made or accepted.
+    if (!app_secret_ok()) fail('Private files are switched off until api/config.php has its own app_secret (32+ random letters and numbers).', 'NOT_SET_UP', 503);
     return $expires . '.' . hash_hmac('sha256', "$bucket|$path|$expires", (string)config('app_secret'));
 }
 function storage_sign(array $body): array
@@ -86,7 +88,9 @@ function storage_sign(array $body): array
         $path = (string)$path;
         $file = storage_path($bucket, $path);
         $ok = is_file($file) && may_read_file($bucket, $path);
-        $out[] = ['path' => $path, 'token' => $ok ? file_token($bucket, $path, time() + $seconds) : null];
+        // Public buckets need no signature (storage_file serves them to anyone).
+        $token = !$ok ? null : (BUCKETS[$bucket]['public'] && !app_secret_ok() ? 'public' : file_token($bucket, $path, time() + $seconds));
+        $out[] = ['path' => $path, 'token' => $token];
     }
     return $out;
 }
@@ -97,7 +101,7 @@ function storage_file(): never
     $file = storage_path($bucket, $path);
     $token = (string)($_GET['token'] ?? '');
     $ok = BUCKETS[$bucket]['public'];
-    if (!$ok && preg_match('/^(\d+)\.([0-9a-f]{64})$/', $token, $m)) {
+    if (!$ok && app_secret_ok() && preg_match('/^(\d+)\.([0-9a-f]{64})$/', $token, $m)) {
         $ok = (int)$m[1] >= time() && hash_equals(file_token($bucket, $path, (int)$m[1]), $token);
     }
     if (!$ok || !is_file($file)) { http_response_code(404); exit('Not found'); }
