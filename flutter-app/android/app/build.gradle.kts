@@ -66,4 +66,7 @@ flutter {
 dependencies {
     implementation("androidx.appcompat:appcompat:1.7.1")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    // Recommended with desugaring (avoids a Flutter crash on Android 12L and later).
+    implementation("androidx.window:window:1.0.0")
+    implementation("androidx.window:window-java:1.0.0")
 }

@@ -22,7 +22,7 @@ int nextAfter(int? saved, int latest) => saved ?? latest;
 
 Future<void> _init() async {
   if (_ready) return;
-  await _plugin.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
+  await _plugin.initialize(settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
   _ready = true;
 }
 
@@ -42,10 +42,10 @@ Future<void> checkNotifications() async {
     for (final n in list.whereType<Map>()) {
       final id = (n['id'] as num).toInt();
       await _plugin.show(
-        id % 100000,
-        '${n['title']}',
-        '${n['body']}',
-        const NotificationDetails(
+        id: id % 100000,
+        title: '${n['title']}',
+        body: '${n['body']}',
+        notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails('avilonx', 'AvilonX', channelDescription: 'Races, clockings and credits', importance: Importance.high, priority: Priority.high),
         ),
       );
