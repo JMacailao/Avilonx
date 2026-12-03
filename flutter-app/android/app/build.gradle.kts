@@ -16,7 +16,8 @@ fun appField(name: String): String =
 
 android {
     namespace = "site.avilonx.app"
-    compileSdk = flutter.compileSdkVersion
+    // 37: needed by flutter_local_notifications (phones on older Android still install the app).
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
