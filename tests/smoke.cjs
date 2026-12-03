@@ -53,6 +53,9 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         if (!/Name already in your club: Ana Cruz \(ID .+, Sky Loft\)/.test(match) || !/Loft name already in your club: Ana Cruz/.test(match)) failures.push(`${name}: duplicate note missing (${match})`);
         if (color !== 'rgb(254, 249, 195)') failures.push(`${name}: duplicate note is not yellow (${color})`);
         if (fresh.trim() !== 'Name and loft name are new to your club.') failures.push(`${name}: "new to your club" line missing (${fresh})`);
+        const merge = await page.locator('[data-join-merge]').first().innerText({ timeout: 5000 }).catch(() => '');
+        const takenDisabled = await page.locator('.join-merge-option.is-taken input').first().isDisabled().catch(() => false);
+        if (!/Merge into Ana Cruz .*has their own login/.test(merge.replace(/\s+/g, ' ')) || !/A new member/.test(merge) || !takenDisabled) failures.push(`${name}: "Approve as" choice missing (${merge})`);
       }
       console.log(`${failures.some(f => f.startsWith(name)) ? '✗' : '✓'} ${role} ${name}`);
     }

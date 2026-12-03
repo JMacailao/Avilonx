@@ -99,6 +99,37 @@ function member_video_folder_ok(string $club, string $member): bool
         && (bool)val('SELECT 1 FROM members WHERE id = ? AND club_id = ?', [(int)$member, (int)$club]);
 }
 
+// The member a request most likely is, to merge the account into: one without a
+// login of its own, with the same name and loft name, or else the only one with the same name.
+function join_suggested_member(array $names, array $lofts): ?int
+{
+    $free = fn(array $list) => array_values(array_filter($list, fn($m) => !$m['has_login']));
+    $loftIds = array_column($lofts, 'id');
+    $both = array_values(array_filter($free($names), fn($m) => in_array($m['id'], $loftIds, true)));
+    if (count($both) === 1) return $both[0]['id'];
+    return count($names) === 1 && !$names[0]['has_login'] ? $names[0]['id'] : null;
+}
+
+// Approves a request by linking the account to an existing member of the club:
+// the member keeps its Member ID, birds, entries and results; no new member is made.
+function join_link_member(array $req, int $memberId, int $club): void
+{
+    $m = row('SELECT * FROM members WHERE id = ? AND club_id = ? FOR UPDATE', [$memberId, $club]);
+    if (!$m) fail('That member is not in your club.');
+    $who = "{$m['full_name']} (ID {$m['member_no']})";
+    if (val('SELECT 1 FROM member_links WHERE member_id = ? AND user_id <> ?', [$memberId, $req['user_id']])
+        || val('SELECT 1 FROM app_profiles WHERE member_id = ? AND id <> ?', [$memberId, $req['user_id']])) {
+        fail("$who already has their own login, so this account cannot be merged into it. Ask the member to sign in with that login, or approve as a new member.", '23505', 409);
+    }
+    q('INSERT INTO member_links (user_id, club_id, member_id) VALUES (?, ?, ?)', [$req['user_id'], $club, $memberId]);
+    q("UPDATE club_join_requests SET status = 'approved', decided_at = UTC_TIMESTAMP(6), decided_by = ?, member_id = ? WHERE id = ?", [uid(), $memberId, $req['id']]);
+    q('INSERT INTO audit_log (club_id, table_name, row_id, action, changed_by, changed_by_name, new_data) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [$club, 'member_link', $memberId, 'update', uid(), profile()['username'] ?? null,
+         json_encode(['event' => 'Account merged into member', 'member' => $who, 'loft_name' => $m['loft_name']], JSON_UNESCAPED_UNICODE)]);
+    push_queue($req['user_id'], 'Welcome to ' . val('SELECT name FROM clubs WHERE id = ?', [$club]),
+        "Your account is linked to member $who: your birds and races there are now in your account.", 'pages/member/settings/index.html', "joined-$memberId");
+}
+
 // A name as compared for duplicates: lower case, spaces trimmed and single.
 function same_name_text(?string $text): string
 {
@@ -167,14 +198,20 @@ function member_club_functions(): array
             $next = (int)val("SELECT COALESCE(MAX(CAST(member_no AS UNSIGNED)), 0) + 1 FROM members WHERE club_id = ? AND member_no REGEXP '^[0-9]{1,15}$'", [$club]);
             // Possible duplicates: members of this club with the same full name, or the same
             // loft name (capital letters and extra spaces ignored). Only a warning.
-            $mine = rows('SELECT id, member_no, full_name, loft_name FROM members WHERE club_id = ? ORDER BY member_no, id', [$club]);
+            // has_login: the member already belongs to an account (it cannot be merged into another one).
+            $mine = rows('SELECT m.id, m.member_no, m.full_name, m.loft_name,
+                                 (EXISTS (SELECT 1 FROM member_links l WHERE l.member_id = m.id) OR EXISTS (SELECT 1 FROM app_profiles p WHERE p.member_id = m.id)) AS has_login
+                            FROM members m WHERE m.club_id = ? ORDER BY m.member_no, m.id', [$club]);
             $same = fn(string $col, ?string $text) => same_name_text($text) === '' ? [] : array_values(array_map(
-                fn($m) => ['id' => (int)$m['id'], 'member_no' => $m['member_no'], 'full_name' => $m['full_name'], 'loft_name' => $m['loft_name']],
+                fn($m) => ['id' => (int)$m['id'], 'member_no' => $m['member_no'], 'full_name' => $m['full_name'], 'loft_name' => $m['loft_name'], 'has_login' => (bool)(int)$m['has_login']],
                 array_filter($mine, fn($m) => same_name_text($m[$col]) === same_name_text($text))));
-            return ['next_member_no' => $next, 'requests' => array_map(fn($r) => ['id' => (int)$r['id'], 'loft_name' => $r['loft_name'], 'message' => $r['message'],
-                'name_matches' => $same('full_name', $r['full_name']), 'loft_matches' => $same('loft_name', $r['loft_name']),
+            return ['next_member_no' => $next, 'requests' => array_map(function ($r) use ($same) {
+                $names = $same('full_name', $r['full_name']); $lofts = $same('loft_name', $r['loft_name']);
+                return ['id' => (int)$r['id'], 'loft_name' => $r['loft_name'], 'message' => $r['message'],
+                'name_matches' => $names, 'loft_matches' => $lofts, 'suggested_member_id' => join_suggested_member($names, $lofts),
                 'created_at' => format_value($r['created_at'], 'timestamptz'), 'full_name' => $r['full_name'], 'phone' => $r['phone'], 'clubs' => $r['clubs'],
-                'same_loft' => $r['latitude'] === null, 'latitude' => $r['lat'] === null ? null : (float)$r['lat'], 'longitude' => $r['lng'] === null ? null : (float)$r['lng']],
+                'same_loft' => $r['latitude'] === null, 'latitude' => $r['lat'] === null ? null : (float)$r['lat'], 'longitude' => $r['lng'] === null ? null : (float)$r['lng']];
+            },
                 rows("SELECT r.id, r.loft_name, r.message, r.created_at, pm.full_name, pm.phone, r.latitude, COALESCE(r.latitude, pm.latitude) AS lat, COALESCE(r.longitude, pm.longitude) AS lng,
                         (SELECT GROUP_CONCAT(c.name ORDER BY c.name SEPARATOR ', ') FROM member_links l JOIN clubs c ON c.id = l.club_id WHERE l.user_id = r.user_id) AS clubs
                       FROM club_join_requests r JOIN app_profiles p ON p.id = r.user_id LEFT JOIN members pm ON pm.id = p.member_id
@@ -184,14 +221,21 @@ function member_club_functions(): array
             if (!is_app_admin()) deny('Club administrator account required.');
             ensure_member_clubs_schema();
             $club = current_club_id(); $ids = array_values(array_map('intval', (array)($a['p_ids'] ?? []))); $approve = !empty($a['p_approve']); $nos = array_values((array)($a['p_member_nos'] ?? []));
+            // Per request: an existing member of this club to merge the account into (null: a new member).
+            $links = array_values((array)($a['p_link_member_ids'] ?? []));
             if (!$ids) fail('Select the requests first.');
-            return transaction(function () use ($club, $ids, $approve, $nos) {
+            return transaction(function () use ($club, $ids, $approve, $nos, $links) {
                 $done = 0;
                 foreach ($ids as $i => $id) {
                     $req = row("SELECT * FROM club_join_requests WHERE id = ? AND club_id = ? AND status = 'pending' FOR UPDATE", [$id, $club]);
                     if (!$req) continue;
                     if (!$approve) {
                         q("UPDATE club_join_requests SET status = 'declined', decided_at = UTC_TIMESTAMP(6), decided_by = ? WHERE id = ?", [uid(), $id]);
+                        $done++; continue;
+                    }
+                    $link = isset($links[$i]) && $links[$i] !== null && $links[$i] !== '' ? (int)$links[$i] : null;
+                    if ($link !== null) {
+                        join_link_member($req, $link, (int)$club);
                         $done++; continue;
                     }
                     $no = trim((string)($nos[$i] ?? ''));

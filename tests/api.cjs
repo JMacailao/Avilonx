@@ -341,6 +341,24 @@ function client() {
   check(dupe?.loft_matches?.length === 1 && dupe.loft_matches[0].full_name === 'Ana Cruz', `same loft name found despite capitals and spaces (${JSON.stringify(dupe?.loft_matches)})`);
   check(fresh && !fresh.name_matches.length && !fresh.loft_matches.length, `a new name and loft: no matches (${JSON.stringify(fresh)})`);
 
+  // Approve by merging the account into an existing member of the club (no login of
+  // its own): same Member ID, no new member. A member with a login cannot be merged into.
+  check(dupe?.suggested_member_id === null && dupe?.name_matches?.[0]?.has_login === true, `member with a login is not suggested (${JSON.stringify(dupe)})`);
+  const refused = await admin.rpc('admin_decide_join_requests', { p_ids: [dupe?.id], p_approve: true, p_member_nos: [''], p_link_member_ids: [dupe?.name_matches?.[0]?.id] });
+  check(/already has their own login/.test(refused.error?.message || ''), `merge into a member with a login refused (${JSON.stringify(refused)})`);
+  const carlo = (await admin.q('members', 'insert', { values: { member_no: 'CS-1', full_name: 'Carlo Santos', loft_name: 'Santos Loft', latitude: 14, longitude: 121 }, returning: 'id', single: 'single' })).data;
+  const carloAsk = client();
+  check(!(await asker('D-3', 'carlo  SANTOS', 'santos loft', 'carlo1')).error && !(await carloAsk.login('carlo1', 'askpass12')).error, 'Carlo asks to join club 1');
+  const carloReq = ((await admin.rpc('admin_join_requests')).data?.requests || []).find(r => r.full_name === 'carlo  SANTOS');
+  check(carloReq?.suggested_member_id === carlo?.id && carloReq.name_matches[0].has_login === false, `same name and loft without a login is suggested (${JSON.stringify(carloReq)})`);
+  const membersBefore = (await admin.q('members', 'select', { count: 'exact', head: true })).count;
+  const merged = await admin.rpc('admin_decide_join_requests', { p_ids: [carloReq?.id], p_approve: true, p_member_nos: [''], p_link_member_ids: [carlo?.id] });
+  check(merged.data?.done === 1 && (await admin.q('members', 'select', { count: 'exact', head: true })).count === membersBefore, `merged: no new member (${JSON.stringify(merged)})`);
+  const carloClubs = (await carloAsk.rpc('member_my_clubs')).data?.clubs || [];
+  check(carloClubs.some(c => c.club_id === 1 && c.member_id === carlo?.id && c.member_no === 'CS-1'), `the account now has member CS-1 in club 1 (${JSON.stringify(carloClubs)})`);
+  check((await carloAsk.q('members', 'select', { filters: [['id', 'eq', carlo?.id]] })).data?.length === 1, 'the account sees the merged member record');
+  check(/already has their own login/.test((await admin.rpc('admin_decide_join_requests', { p_ids: [fresh?.id], p_approve: true, p_member_nos: [''], p_link_member_ids: [carlo?.id] })).error?.message || ''), 'a merged member cannot be merged into again');
+
   // Login lockout: 5 wrong passwords lock the username for 15 minutes.
   const guesser = client();
   for (let i = 0; i < 5; i++) await guesser.login('lockme', 'wrong-password');

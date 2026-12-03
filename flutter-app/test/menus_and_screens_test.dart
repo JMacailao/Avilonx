@@ -68,8 +68,8 @@ void main() {
       await t.pumpWidget(MaterialApp(
         home: JoinRequestsScreen(
           load: () async => {'next_member_no': 51, 'requests': [dupe, fresh]},
-          decide: (ids, approve, nos) async {
-            sent.add('$ids $approve $nos');
+          decide: (ids, approve, nos, links) async {
+            sent.add('$ids $approve $nos $links');
             return 1;
           },
         ),
@@ -88,8 +88,50 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('join-confirm')));
       await t.pumpAndSettle();
-      expect(sent, ['[1] true [51]']);
+      expect(sent, ['[1] true [51] [null]']);
     });
+  });
+
+  testWidgets('Approve as: the suggested member is picked, the merge is sent, a member with a login cannot be picked', (t) async {
+    final sent = <String>[];
+    final req = {
+      'id': 4, 'full_name': 'carlo SANTOS', 'loft_name': 'santos loft', 'clubs': 'Lipa Flyers', 'created_at': '2026-11-28T02:00:00+00:00', 'suggested_member_id': 7,
+      'name_matches': [{'id': 7, 'member_no': 'CS-1', 'full_name': 'Carlo Santos', 'loft_name': 'Santos Loft', 'has_login': false},
+                       {'id': 8, 'member_no': 'CS-2', 'full_name': 'Carlo Santos', 'loft_name': 'Old Loft', 'has_login': true}],
+      'loft_matches': [{'id': 7, 'member_no': 'CS-1', 'full_name': 'Carlo Santos', 'loft_name': 'Santos Loft', 'has_login': false}],
+    };
+    await t.pumpWidget(MaterialApp(
+      home: JoinRequestsScreen(
+        load: () async => {'next_member_no': 60, 'requests': [req]},
+        decide: (ids, approve, nos, links) async {
+          sent.add('$ids $approve $links');
+          return 1;
+        },
+      ),
+    ));
+    await t.pumpAndSettle();
+    expect(find.text('Merge into Carlo Santos (ID CS-1, Santos Loft)'), findsOneWidget);
+    expect(find.byKey(const Key('join-no-4')), findsNothing, reason: 'merging keeps the Member ID');
+    expect(mergeCandidates(req).map((m) => m['id']), [7, 8], reason: 'each member once');
+    await t.ensureVisible(find.byKey(const Key('join-as-4')));
+    await t.tap(find.byKey(const Key('join-as-4')));
+    await t.pumpAndSettle();
+    final taken = t.widget<DropdownMenuItem<int>>(find.ancestor(of: find.text('Merge into Carlo Santos (ID CS-2, Old Loft) · has their own login').last, matching: find.byType(DropdownMenuItem<int>)));
+    expect(taken.enabled, isFalse);
+    await t.tap(find.text('A new member').last);
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(find.byKey(const Key('join-no-4'))).controller!.text, '60', reason: 'a new member gets the next Member ID');
+    await t.tap(find.byKey(const Key('join-as-4')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Merge into Carlo Santos (ID CS-1, Santos Loft)').last);
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const Key('join-approve-4')));
+    await t.tap(find.byKey(const Key('join-approve-4')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('merged into Carlo Santos (ID CS-1)'), findsOneWidget);
+    await t.tap(find.byKey(const Key('join-confirm')));
+    await t.pumpAndSettle();
+    expect(sent, ['[4] true [7]']);
   });
 
   group('Change history', () {
@@ -99,6 +141,10 @@ void main() {
       {'id': 2, 'table_name': 'race_entries', 'action': 'insert', 'changed_by_name': 'staff1', 'changed_at': '2026-12-01T00:30:00+00:00',
        'old_data': null, 'new_data': {'id': 5, 'pigeon_ring': 'PH-1'}},
     ];
+    test('an event row (account merged) shows the event', () {
+      expect(historyTitle({'table_name': 'member_link', 'action': 'update', 'new_data': {'event': 'Account merged into member', 'member': 'Carlo Santos (ID CS-1)'}}), 'Account merged into member');
+      expect(historyWhat({'table_name': 'member_link', 'action': 'update', 'new_data': {'event': 'Account merged into member', 'member': 'Carlo Santos (ID CS-1)'}}), 'Carlo Santos (ID CS-1)');
+    });
     test('title, what and the changed fields', () {
       expect(historyTitle(rows[0]), 'Race changed');
       expect(historyWhat(rows[0]), 'Derby');

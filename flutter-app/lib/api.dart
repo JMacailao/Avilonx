@@ -406,8 +406,9 @@ class Api {
 
   // ---- Member requests (club administrator) -------------------------------------------
   static Future<Map<String, dynamic>> joinRequests() async => Map<String, dynamic>.from(await Backend.rpc('admin_join_requests') as Map);
-  static Future<int> decideJoinRequests(List<int> ids, bool approve, List<String>? memberNos) async {
-    final data = await Backend.rpc('admin_decide_join_requests', {'p_ids': ids, 'p_approve': approve, 'p_member_nos': memberNos});
+  /// [linkMemberIds]: per request, an existing member to merge the account into (null: a new member).
+  static Future<int> decideJoinRequests(List<int> ids, bool approve, List<String>? memberNos, [List<int?>? linkMemberIds]) async {
+    final data = await Backend.rpc('admin_decide_join_requests', {'p_ids': ids, 'p_approve': approve, 'p_member_nos': memberNos, 'p_link_member_ids': linkMemberIds});
     return data is Map ? ((data['done'] as num?)?.toInt() ?? 0) : 0;
   }
 
