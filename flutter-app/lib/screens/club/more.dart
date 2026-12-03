@@ -19,6 +19,7 @@ import 'change_history.dart';
 import 'club_settings.dart';
 import 'entries.dart';
 import 'join_requests.dart';
+import 'overall.dart';
 import 'points.dart';
 import 'readers.dart';
 import 'remarks.dart';
@@ -76,6 +77,7 @@ class _ClubMoreScreenState extends State<ClubMoreScreen> {
       'club-points' => PointsScreen(club: club),
       'club-coordinates' => Scaffold(body: MyCoordinatesScreen(club: club)),
       'club-history' => ChangeHistoryScreen(club: club),
+      'club-overall' => OverallResultsScreen(club: club),
       'club-team' => TeamScreen(profile: p, club: club),
       'club-billing' => BillingScreen(club: club),
       'club-settings' => Scaffold(body: ClubSettingsScreen(profile: p, club: club)),

@@ -1,0 +1,125 @@
+// Overall results (club admins and staff): a category such as SUPERSET (entry
+// code SS) or KNOCKOUT1 (K1) over several laps, each lap a race with its own
+// speed cutoff (m/min) and points. The server computes it like the club's Excel
+// workflow: valid clocks earn the lap's points and speed, birds are ranked by
+// total points then total speed; knockout birds below a cutoff are K.O.
+import { supabase, escapeHTML, number, loadSpreadsheetParser } from '../../../assets/js/shared.js';
+
+const fmt = (v, digits = 3) => v === null || v === undefined ? '' : Number(v).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const pts = v => v === null || v === undefined ? '' : Number(v).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 3 });
+const blankLap = () => ({ race_id: '', cutoff: 800, points: 1 });
+
+export async function render(view) {
+  view.innerHTML = `<div class="split-heading"><div><h2>Overall results</h2><p class="small">Combine laps into one standing: each bird (loft name + ring) earns the lap's points and speed when it clocks at or above the cutoff.</p></div>
+    <div class="results-actions"><label class="field"><span>Category</span><select data-ov-pick></select></label><button class="button secondary" type="button" data-ov-new>New category</button></div></div>
+    <section class="panel overall-editor" data-ov-editor hidden></section>
+    <section class="panel" data-ov-results><p class="small">Loading…</p></section>`;
+  const pick = view.querySelector('[data-ov-pick]'), editor = view.querySelector('[data-ov-editor]'), out = view.querySelector('[data-ov-results]');
+  const { data: raceList, error: raceError } = await supabase.from('races').select('id,name,lap,release_at_utc,is_practice').order('id', { ascending: false });
+  if (raceError) { out.innerHTML = `<div class="notice error">${escapeHTML(raceError.message)}</div>`; return; }
+  const races = raceList || [];
+  let categories = [], current = null, result = null;
+
+  const loadCategories = async (selectId) => {
+    const { data, error } = await supabase.rpc('admin_overall_categories');
+    if (error) { out.innerHTML = `<div class="notice error">${escapeHTML(error.message)}</div>`; return; }
+    categories = data || [];
+    pick.innerHTML = categories.length ? categories.map(c => `<option value="${c.id}">${escapeHTML(c.name)} (${escapeHTML(c.entry_code)})</option>`).join('') : '<option value="">No categories yet</option>';
+    pick.disabled = !categories.length;
+    current = categories.find(c => c.id === selectId) || categories[0] || null;
+    if (current) pick.value = String(current.id);
+    if (current) { showEditor(current); await compute(); }
+    else { showEditor(null); out.innerHTML = '<p class="small">No categories yet. Create one, for example <strong>SUPERSET</strong> with entry code <strong>SS</strong> over laps 1 to 3.</p>'; }
+  };
+
+  const raceOptions = selected => `<option value="">Choose a race…</option>${races.map(r => `<option value="${r.id}" ${String(r.id) === String(selected) ? 'selected' : ''}>${escapeHTML(r.name)}${r.lap ? ` · lap ${r.lap}` : ''}${r.is_practice ? ' (practice)' : ''}</option>`).join('')}`;
+  function showEditor(cat) {
+    const laps = cat ? cat.laps.map(l => ({ ...l })) : [blankLap()];
+    const fields = { name: cat?.name || '', code: cat?.entry_code || '', kind: cat?.kind || 'standard' };
+    const keep = form => { fields.name = form.name.value; fields.code = form.code.value; fields.kind = form.kind.value; };
+    editor.hidden = false;
+    const draw = () => {
+      editor.innerHTML = `<div class="panel-heading"><h3>${cat ? `Category: ${escapeHTML(cat.name)}` : 'New category'}</h3></div>
+      <form data-ov-form class="overall-form">
+        <div class="overall-fields">
+          <label class="field"><span>Category name</span><input name="name" required maxlength="80" placeholder="SUPERSET" value="${escapeHTML(fields.name)}"></label>
+          <label class="field"><span>Entry code</span><input name="code" required maxlength="20" placeholder="SS" value="${escapeHTML(fields.code)}"><small>The code in the entry remarks (CR/SS counts for CR and SS).</small></label>
+          <label class="field"><span>Type</span><select name="kind"><option value="standard" ${fields.kind !== 'knockout' ? 'selected' : ''}>Standard (points)</option><option value="knockout" ${fields.kind === 'knockout' ? 'selected' : ''}>Knockout (below cutoff = K.O.)</option></select></label>
+        </div>
+        <div class="table-scroll"><table class="overall-laps"><thead><tr><th>Lap</th><th>Race</th><th>Cutoff · m/min</th><th>Points</th><th></th></tr></thead><tbody>
+          ${laps.map((l, i) => `<tr data-lap="${i}"><td>${i + 1}</td><td><select data-lap-race>${raceOptions(l.race_id)}</select></td><td><input data-lap-cutoff type="number" min="0" step="any" value="${escapeHTML(String(l.cutoff))}"></td><td><input data-lap-points type="number" min="0" step="any" value="${escapeHTML(String(l.points))}"></td><td><button class="button secondary small" type="button" data-lap-remove ${laps.length < 2 ? 'disabled' : ''}>Remove</button></td></tr>`).join('')}
+        </tbody></table></div>
+        <div class="overall-buttons"><button class="button secondary" type="button" data-lap-add>Add lap</button><span class="spacer"></span>
+          ${cat ? '<button class="button secondary danger-text" type="button" data-ov-delete>Delete category</button>' : ''}
+          <button class="button primary" type="submit">${cat ? 'Save and compute' : 'Create and compute'}</button></div>
+        <div data-ov-msg></div>
+      </form>`;
+      const form = editor.querySelector('[data-ov-form]');
+      const readLaps = () => [...form.querySelectorAll('[data-lap]')].forEach((row, i) => { laps[i] = { race_id: row.querySelector('[data-lap-race]').value, cutoff: row.querySelector('[data-lap-cutoff]').value, points: row.querySelector('[data-lap-points]').value }; });
+      form.querySelector('[data-lap-add]').onclick = () => { readLaps(); const last = laps[laps.length - 1]; laps.push({ race_id: '', cutoff: last?.cutoff ?? 800, points: last?.points ?? 1 }); keep(form); draw(); };
+      form.querySelectorAll('[data-lap-remove]').forEach(b => b.onclick = () => { readLaps(); laps.splice(Number(b.closest('[data-lap]').dataset.lap), 1); keep(form); draw(); });
+      form.onsubmit = async event => {
+        event.preventDefault(); readLaps();
+        const msg = form.querySelector('[data-ov-msg]');
+        const { data, error } = await supabase.rpc('admin_save_overall_category', {
+          p_id: cat?.id ?? null, p_name: form.name.value, p_entry_code: form.code.value, p_kind: form.kind.value,
+          p_laps: laps.map(l => ({ race_id: Number(l.race_id), cutoff: l.cutoff === '' ? null : Number(l.cutoff), points: l.points === '' ? null : Number(l.points) })),
+        });
+        if (error) { msg.innerHTML = `<div class="notice error">${escapeHTML(error.message)}</div>`; return; }
+        await loadCategories(data.id);
+      };
+      form.querySelector('[data-ov-delete]')?.addEventListener('click', async () => {
+        if (!confirm(`Delete the category ${cat.name}? The race results themselves are not changed.`)) return;
+        const { error } = await supabase.rpc('admin_delete_overall_category', { p_id: cat.id });
+        if (error) { form.querySelector('[data-ov-msg]').innerHTML = `<div class="notice error">${escapeHTML(error.message)}</div>`; return; }
+        await loadCategories(null);
+      });
+    };
+    draw();
+  }
+
+  async function compute() {
+    out.innerHTML = '<p class="small">Computing…</p>';
+    const { data, error } = await supabase.rpc('admin_overall_results', { p_id: current.id });
+    if (error) { out.innerHTML = `<div class="notice error">${escapeHTML(error.message)}</div>`; return; }
+    result = data; drawResults();
+  }
+
+  function drawResults() {
+    const r = result, ko = r.kind === 'knockout';
+    const summary = `<div class="table-scroll"><table class="overall-summary"><thead><tr><th>Lap</th><th>Race</th><th>Cutoff</th><th>Points</th><th>Found</th><th>Valid</th><th>Below cutoff</th><th>No clocking</th></tr></thead><tbody>
+      ${r.laps.map(l => `<tr><td>${l.lap}</td><td>${escapeHTML(l.race_name)}${l.released ? '' : ' <span class="small">(not released yet)</span>'}</td><td>${number(l.cutoff)}</td><td>${pts(l.points)}</td><td>${l.found}</td><td>${l.released ? l.valid : '—'}</td><td>${l.released ? l.below : '—'}</td><td>${l.released ? l.not_clocked : '—'}</td></tr>`).join('')}
+    </tbody></table></div>`;
+    const flags = r.flags.length ? `<div class="notice warning" data-ov-flags><strong>Check before publishing:</strong><ul>${r.flags.map(f => `<li>${escapeHTML(f)}</li>`).join('')}</ul></div>` : '';
+    const head = `<tr><th>Rank</th><th>Loft name</th><th>Ring number</th>${r.laps.map(l => `<th class="r">Lap ${l.lap} speed</th><th class="r">P</th>`).join('')}<th class="r">Total pts</th><th class="r">Total speed</th>${ko ? '<th>Status</th>' : ''}</tr>`;
+    const body = r.rows.map(row => `<tr class="${row.status === 'ko' ? 'is-ko' : ''}" data-ov-row>
+      <td>${row.rank ?? ''}</td><td>${escapeHTML(row.loft_name)}</td><td>${escapeHTML(row.ring)}</td>
+      ${row.laps.map(c => `<td class="r" title="${escapeHTML(c.note || '')}">${c.speed !== null ? fmt(c.speed) : c.note === 'K.O.' ? 'K.O.' : ''}</td><td class="r">${pts(c.points)}</td>`).join('')}
+      <td class="r"><strong>${row.total_points ? pts(row.total_points) : ''}</strong></td><td class="r">${row.total_speed ? fmt(row.total_speed) : ''}</td>${ko ? `<td>${row.status === 'ko' ? `K.O. (lap ${row.ko_lap})` : 'LIVE'}</td>` : ''}</tr>`).join('');
+    out.innerHTML = `<div class="panel-heading"><h3>${escapeHTML(r.category.name)} · ${escapeHTML(r.entry_code)}${ko ? ' · knockout' : ''}</h3>
+      <div class="results-actions"><button class="button secondary" type="button" data-ov-refresh>Recompute</button><button class="button secondary" type="button" data-ov-export>Export Excel</button><button class="button secondary" type="button" data-ov-print>Print / PDF</button></div></div>
+      ${summary}${flags}
+      <p class="small">${r.counts.birds} birds · ${r.counts.ranked} ranked${ko ? ` · ${r.counts.ko} K.O.` : ''}. Speeds in m/min; a blank lap means not entered, no clocking or below the cutoff.</p>
+      ${r.rows.length ? `<div class="table-scroll"><table class="overall-table"><thead>${head}</thead><tbody>${body}</tbody></table></div>` : `<p class="small">No entries with the code ${escapeHTML(r.entry_code)} in these laps yet.</p>`}`;
+    out.querySelector('[data-ov-refresh]').onclick = compute;
+    out.querySelector('[data-ov-print]').onclick = () => window.print();
+    out.querySelector('[data-ov-export]').onclick = exportExcel;
+  }
+
+  async function exportExcel() {
+    const r = result, ko = r.kind === 'knockout';
+    const XLSX = await loadSpreadsheetParser();
+    const head = ['RANK', 'LOFT NAME', 'RING NUMBER', ...r.laps.flatMap(l => [`LAP${l.lap} SPEED`, 'P']), 'TOTAL PTS', 'TOTAL SPEED', ...(ko ? ['STATUS'] : [])];
+    const rows = r.rows.map(row => [row.rank ?? '', row.loft_name, row.ring, ...row.laps.flatMap(c => [c.speed ?? (c.note === 'K.O.' ? 'K.O.' : ''), c.points ?? '']), row.total_points || '', row.total_speed || '', ...(ko ? [row.status === 'ko' ? 'K.O.' : 'LIVE'] : [])]);
+    const sheet = XLSX.utils.aoa_to_sheet([[`${r.category.name} (${r.entry_code})`], [], head, ...rows]);
+    const info = XLSX.utils.aoa_to_sheet([['Lap', 'Race', 'Cutoff m/min', 'Points', 'Found', 'Valid', 'Below cutoff', 'No clocking'], ...r.laps.map(l => [l.lap, l.race_name, l.cutoff, l.points, l.found, l.valid, l.below, l.not_clocked]), [], ...r.flags.map(f => [f])]);
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, sheet, r.category.name.slice(0, 31).replace(/[\\/?*[\]:]/g, ' ') || 'Overall');
+    XLSX.utils.book_append_sheet(book, info, 'Laps');
+    XLSX.writeFile(book, `AvilonX-Overall-${r.category.name.replace(/[^A-Za-z0-9]+/g, '-')}.xlsx`);
+  }
+
+  pick.onchange = async () => { current = categories.find(c => String(c.id) === pick.value) || null; if (current) { showEditor(current); await compute(); } };
+  view.querySelector('[data-ov-new]').onclick = () => { showEditor(null); editor.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  await loadCategories(null);
+}

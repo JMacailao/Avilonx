@@ -487,6 +487,21 @@ CREATE TABLE IF NOT EXISTS club_join_requests (
   CONSTRAINT club_join_requests_club_fk FOREIGN KEY (club_id) REFERENCES clubs(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+-- ---- Overall results: a category (entry code) over several laps, each with a cutoff and points ----
+CREATE TABLE IF NOT EXISTS overall_categories (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  club_id BIGINT NOT NULL,
+  name VARCHAR(80) NOT NULL,
+  entry_code VARCHAR(20) NOT NULL,
+  kind VARCHAR(10) NOT NULL DEFAULT 'standard',
+  laps LONGTEXT NOT NULL,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  UNIQUE KEY overall_categories_name (club_id, name),
+  CONSTRAINT overall_categories_kind CHECK (kind IN ('standard', 'knockout')),
+  CONSTRAINT overall_categories_club FOREIGN KEY (club_id) REFERENCES clubs(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 -- ---- Billing (per bird encoded in a race entry; bills, invoices, warnings) ------------------------
 CREATE TABLE IF NOT EXISTS club_bills (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,

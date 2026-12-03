@@ -5,7 +5,7 @@
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://127.0.0.1:8090';
 const PAGES = {
-  admin: ['admin/dashboard', 'admin/raceday', 'admin/members', 'admin/birds', 'admin/race-points', 'admin/coordinates', 'admin/races', 'admin/entries', 'admin/remarks', 'admin/clocking', 'admin/showup', 'admin/readers', 'admin/results', 'admin/history', 'admin/users', 'admin/settings', 'admin/billing'],
+  admin: ['admin/dashboard', 'admin/raceday', 'admin/members', 'admin/birds', 'admin/race-points', 'admin/coordinates', 'admin/races', 'admin/entries', 'admin/remarks', 'admin/clocking', 'admin/showup', 'admin/readers', 'admin/results', 'admin/overall', 'admin/history', 'admin/users', 'admin/settings', 'admin/billing'],
   member: ['member/dashboard', 'member/history', 'member/clocking', 'member/pigeons', 'member/coordinates', 'member/results', 'member/settings'],
   superadmin: ['superadmin/clubs', 'superadmin/stickers/register', 'superadmin/nfc', 'superadmin/readers', 'superadmin/stickers/generate', 'superadmin/billing', 'superadmin/setup'],
 };
@@ -56,6 +56,13 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         const merge = await page.locator('[data-join-merge]').first().innerText({ timeout: 5000 }).catch(() => '');
         const takenDisabled = await page.locator('.join-merge-option.is-taken input').first().isDisabled().catch(() => false);
         if (!/Merge into Ana Cruz .*has their own login/.test(merge.replace(/\s+/g, ' ')) || !/A new member/.test(merge) || !takenDisabled) failures.push(`${name}: "Approve as" choice missing (${merge})`);
+      }
+      // Overall results (category SUPERSET left by tests/api.cjs): ranked by points then speed.
+      if (name === 'admin/overall') {
+        const rows = await page.locator('[data-ov-row]').allInnerTexts().catch(() => []);
+        const flags = await page.locator('[data-ov-flags]').innerText({ timeout: 5000 }).catch(() => '');
+        if (rows.length !== 3 || !/^1\s+Alpha Loft\s+OV-1\s+1,000\.000\s+1\.0\s+900\.000\s+1\.3\s+2\.3\s+1,900\.000/.test(rows[0]) || !/^2\s+Beta Loft/.test(rows[1])) failures.push(`${name}: results table (${JSON.stringify(rows)})`);
+        if (!/Alpha Loft\) and OV-1 \(Delta Loft/.test(flags)) failures.push(`${name}: ring under two lofts not flagged (${flags})`);
       }
       console.log(`${failures.some(f => f.startsWith(name)) ? '✗' : '✓'} ${role} ${name}`);
     }
