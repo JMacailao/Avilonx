@@ -87,9 +87,46 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         await sections.first().waitFor({ timeout: 5000 }).catch(() => {});
         const count = await sections.count();
         const first = await sections.first().innerText().catch(() => '');
+        // Filters: My results, and the public results (Mayma Club, today: Young Bird only, ranked 1).
+        const myCat = page.locator('[data-my-result-filters] select[name=category]');
+        await myCat.waitFor({ timeout: 5000 }).catch(() => {});
+        if (!(await myCat.count())) failures.push(`${name}: My results have no filters`);
+        const pub = page.locator('[data-member-public-results]');
+        const maymaId = await pub.locator('select[name=club_id] option', { hasText: 'Mayma Club' }).getAttribute('value').catch(() => null);
+        if (maymaId) {
+          await pub.locator('select[name=club_id]').selectOption(maymaId);
+          await pub.locator('input[name=race_date]').fill(new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10));
+          await pub.locator('[type=submit]').click();
+          const pubCat = pub.locator('[data-public-result-filters] select[name=category]');
+          await pubCat.waitFor({ timeout: 5000 }).catch(() => {});
+          await pubCat.selectOption('Young Bird').catch(() => {});
+          await page.waitForTimeout(800);
+          const pubText = await pub.innerText().catch(() => '');
+          if (!/PH-YB-1/.test(pubText) || /PH-OC-1/.test(pubText)) failures.push(`${name}: public results filter by category (${pubText.slice(0, 300)})`);
+        } else failures.push(`${name}: public results club list missing Mayma Club`);
+        // On a phone, results stay a table that scrolls left to right (not cards).
+        await page.setViewportSize({ width: 390, height: 800 });
+        await page.waitForTimeout(300);
+        const phone = await page.evaluate(() => {
+          const wraps = [...document.querySelectorAll('[data-member-public-results] .table-scroll, [data-my-results] .table-scroll')];
+          const cards = [...document.querySelectorAll('[data-member-public-results] .public-cards')].filter(c => getComputedStyle(c).display !== 'none');
+          return wraps.map(w => { const td = w.querySelector('tbody td:not([colspan])'); return { cell: td ? getComputedStyle(td).display : null, head: getComputedStyle(w.querySelector('thead')).position, scrolls: w.scrollWidth > w.clientWidth, overflow: getComputedStyle(w).overflowX }; }).concat([{ cards: cards.length }]);
+        });
+        await page.setViewportSize({ width: 1300, height: 900 });
+        const tables = phone.filter(t => 'cell' in t && t.cell), cardsShown = phone.at(-1).cards;
+        if (!tables.length || tables.some(t => t.cell !== 'table-cell' || t.head === 'absolute' || t.overflow !== 'auto' || !t.scrolls) || cardsShown) failures.push(`${name}: results on a phone are not a sideways-scrolling table (${JSON.stringify(phone)})`);
         // The public results: one club at a time, chosen in a club list.
         if (!(await page.locator('[data-member-public-results] select').count())) failures.push(`${name}: public results have no club list`);
         if (count !== 2 || !/Mayma Club/i.test(first) || !/2 of 2/.test(first) || /Lipa Derby/.test(first) || /Fast/.test(first)) failures.push(`${name}: my results per club (${count} sections; ${first})`);
+      }
+      // Results filters on the club's Results: Young Bird only, ranked #1 within the filter.
+      if (name === 'admin/results') {
+        const cat = page.locator('[data-admin-result-filters] select[name=category]');
+        await page.locator('#race-filter').selectOption({ label: 'All races' }).catch(() => {});
+        const hasYoung = await cat.locator('option', { hasText: 'Young Bird' }).count().catch(() => 0);
+        if (hasYoung) await cat.selectOption('Young Bird');
+        const text = await page.locator('#results-table').innerText().catch(() => '');
+        if (!hasYoung || !/PH-YB-1/.test(text) || /PH-OC-1/.test(text) || !/#1/.test(text)) failures.push(`${name}: results filter by category (${hasYoung} | ${text.slice(0, 300)})`);
       }
       // Race schedule: a race with pigeons and a release time can still change its release point, with a warning.
       if (name === 'admin/races') {

@@ -245,7 +245,8 @@ function rpc_functions(): array
 
         // ---- Public results (no sign-in) ----------------------------------------------------
         'public_result_clubs' => fn($a) => array_map(fn($r) => ['club_id' => (int)$r['id'], 'club_name' => $r['name']], rows('SELECT id, name FROM clubs ORDER BY name')),
-        'public_race_results' => fn($a) => public_race_results((int)($a['p_club_id'] ?? 0), (string)($a['p_race_date'] ?? '')),
+        'public_race_results' => fn($a) => public_race_results((int)($a['p_club_id'] ?? 0), (string)($a['p_race_date'] ?? ''), result_filters($a)),
+        'public_result_filters' => fn($a) => public_result_filters((int)($a['p_club_id'] ?? 0), (string)($a['p_race_date'] ?? '')),
         'public_race_summaries' => fn($a) => public_race_summaries((int)($a['p_club_id'] ?? 0), (string)($a['p_race_date'] ?? '')),
 
         // ---- Setup checklist (Super Admin): the PHP database is created whole. -----------------
@@ -268,16 +269,37 @@ function single_device_applies(): bool
 // Race date in Philippine time (UTC+8), as in the Supabase version.
 const PH_DATE_SQL = "DATE(DATE_ADD(r.release_at_utc, INTERVAL 8 HOUR))";
 
-function public_race_results(int $club, string $date): array
+function public_race_results(int $club, string $date, array $filters = []): array
 {
-    return array_map(fn($r) => array_diff_key($r, ['_race_id' => 1, '_entry_id' => 1, '_ring' => 1]), race_result_rows($club, $date));
+    return array_map(fn($r) => array_diff_key($r, ['_race_id' => 1, '_entry_id' => 1, '_ring' => 1]), race_result_rows($club, $date, $filters));
+}
+// Results filters from the call: category, race type, pooling (yes/no), remark. Empty = all.
+function result_filters(array $a): array
+{
+    $text = fn($k) => isset($a[$k]) && is_string($a[$k]) && trim($a[$k]) !== '' ? trim($a[$k]) : null;
+    $pool = $a['p_pooling'] ?? null;
+    return array_filter(['category' => $text('p_category'), 'race_type' => $text('p_race_type'), 'remark' => $text('p_remark'),
+        'pooling' => $pool === null || $pool === '' ? null : (in_array($pool, [true, 1, '1', 'true', 'yes'], true) ? 1 : 0)], fn($v) => $v !== null);
+}
+// The choices for the results filters on a club's race day (values that are there).
+function public_result_filters(int $club, string $date): array
+{
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) fail('Choose a race date.');
+    $list = rows("SELECT DISTINCT e.category, e.race_type, e.pooling, e.remarks FROM races r JOIN race_entries e ON e.race_id = r.id JOIN clock_events c ON c.race_entry_id = e.id
+                   WHERE r.club_id = ? AND " . PH_DATE_SQL . " = ? AND c.verification <> 'rejected' AND r.is_practice = 0", [$club, $date]);
+    $remarks = [];
+    foreach ($list as $x) foreach (json_decode((string)$x['remarks'], true) ?: [] as $rm) $remarks[(string)$rm] = true;
+    $uniq = function ($col) use ($list) { $v = array_values(array_unique(array_map(fn($x) => (string)$x[$col], $list))); sort($v); return $v; };
+    $pool = array_values(array_unique(array_map(fn($x) => (int)$x['pooling'] === 1, $list))); sort($pool);
+    $rm = array_keys($remarks); sort($rm);
+    return ['categories' => $uniq('category'), 'race_types' => $uniq('race_type'), 'pooling' => $pool, 'remarks' => $rm];
 }
 // The results of a club's race day, ranked; each row keeps its entry id and plain
 // ring (_entry_id, _ring) for member_results_all, which shows a member only their own.
-function race_result_rows(int $club, string $date): array
+function race_result_rows(int $club, string $date, array $filters = []): array
 {
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) fail('Choose a race date.');
-    $list = rows("SELECT e.id AS entry_id, r.id AS race_id, r.name AS race_name, m.loft_name, e.distance_m, COALESCE(e.pigeon_ring, c.pigeon_ring) AS ring, e.remarks,
+    $list = rows("SELECT e.id AS entry_id, r.id AS race_id, r.name AS race_name, m.loft_name, e.distance_m, COALESCE(e.pigeon_ring, c.pigeon_ring) AS ring, e.remarks, e.category, e.race_type, e.pooling,
                          COALESCE(e.barcode, '') AS barcode, c.received_at_utc, r.release_at_utc, r.status, c.verification, r.requires_show_up
                     FROM races r
                     JOIN race_entries e ON e.race_id = r.id
@@ -287,6 +309,11 @@ function race_result_rows(int $club, string $date): array
     $out = [];
     foreach ($list as $x) {
         $remarks = json_decode((string)$x['remarks'], true) ?: [];
+        // Filtered results are ranked again among the birds that are left.
+        if (isset($filters['category']) && $x['category'] !== $filters['category']) continue;
+        if (isset($filters['race_type']) && $x['race_type'] !== $filters['race_type']) continue;
+        if (isset($filters['pooling']) && (int)$x['pooling'] !== $filters['pooling']) continue;
+        if (isset($filters['remark']) && !in_array($filters['remark'], array_map('strval', $remarks), true)) continue;
         $flight = null; $speed = null;
         if ($x['release_at_utc'] !== null) {
             $seconds = seconds_between($x['release_at_utc'], $x['received_at_utc']);
@@ -297,6 +324,7 @@ function race_result_rows(int $club, string $date): array
             '_race_id' => (int)$x['race_id'], '_entry_id' => (int)$x['entry_id'], '_ring' => $x['ring'],
             'race_name' => $x['race_name'], 'loft_name' => $x['loft_name'], 'distance_m' => (float)$x['distance_m'],
             'pigeon_ring' => $x['ring'] . ($remarks ? ' ' . implode('/', $remarks) : ''), 'barcode' => $x['barcode'],
+            'category' => $x['category'], 'race_type' => $x['race_type'], 'pooling' => (int)$x['pooling'] === 1, 'remarks' => array_values(array_map('strval', $remarks)),
             'arrival_at_utc' => format_value($x['received_at_utc'], 'timestamp'), 'flight_seconds' => $flight, 'speed_m_per_min' => $speed,
             'rank' => null, 'race_status' => $x['status'], 'verification' => $x['verification'], 'disqualified' => $dq, 'show_up_required' => (bool)$x['requires_show_up'],
         ];

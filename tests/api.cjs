@@ -476,6 +476,28 @@ function client() {
   check(offOld?.status === 'accepted' && !(offOld.not_clocked || []).some(n => n.race === 'Old Derby'), `old races of an Off club are not listed (${JSON.stringify(offOld?.not_clocked)})`);
   await member.rpc('member_set_club_on', { p_club_id: 2, p_on: true });
 
+  // Results filters (category, race type, pooling, remark): the rank starts again at 1 within the filter.
+  for (const n of ['00000920', '00000921']) await sup.rpc('superadmin_register_sticker', { p_barcode_number: n, p_scratch_code: n.slice(2) });
+  const catRace = await raceAt(admin, 'Cat Race');
+  const young = (await admin.q('race_entries', 'insert', { values: { race_id: catRace?.id, member_id: 1, pigeon_ring: 'PH-YB-1', barcode: '00000920', distance_m: 50000, category: 'Young Bird', race_type: 'Special Race', pooling: 1, remarks: ['P1'] }, returning: 'id', single: 'single' })).data;
+  const open1 = (await admin.q('race_entries', 'insert', { values: { race_id: catRace?.id, member_id: fast?.id, pigeon_ring: 'PH-OC-1', barcode: '00000921', distance_m: 50000 }, returning: 'id', single: 'single' })).data;
+  await admin.q('races', 'update', { values: { status: 'open', release_at_utc: new Date(Date.now() - 3600e3).toISOString() }, filters: [['id', 'eq', catRace?.id]] });
+  await admin.rpc('admin_record_clock', { p_entry_id: open1?.id }); await admin.rpc('admin_record_clock', { p_entry_id: young?.id });
+  const day1 = sundayRow?.race_date, pubCat = args => visitor.rpc('public_race_results', { p_club_id: 1, p_race_date: day1, ...args }).then(r => (r.data || []).filter(x => x.race_name === 'Cat Race'));
+  const allCat = await pubCat({});
+  check(JSON.stringify(allCat.map(r => [r.pigeon_ring, r.rank, r.category, r.race_type, r.pooling])) === JSON.stringify([['PH-OC-1', 1, 'Open Category', 'Regular Race/Set', false], ['PH-YB-1 P1', 2, 'Young Bird', 'Special Race', true]]),
+    `results carry category, race type, pooling (${JSON.stringify(allCat)})`);
+  for (const [args, what] of [[{ p_category: 'Young Bird' }, 'category'], [{ p_race_type: 'Special Race' }, 'race type'], [{ p_pooling: true }, 'pooling'], [{ p_remark: 'P1' }, 'remark']]) {
+    const got = await pubCat(args);
+    check(got.length === 1 && got[0].pigeon_ring === 'PH-YB-1 P1' && got[0].rank === 1, `filter by ${what}: re-ranked from 1 (${JSON.stringify(got.map(r => [r.pigeon_ring, r.rank]))})`);
+  }
+  const choices = (await visitor.rpc('public_result_filters', { p_club_id: 1, p_race_date: day1 })).data;
+  check(choices?.categories?.includes('Young Bird') && choices.categories.includes('Open Category') && choices.race_types?.includes('Special Race') && JSON.stringify(choices.pooling) === JSON.stringify([false, true]) && choices.remarks?.includes('P1'),
+    `filter choices for the day (${JSON.stringify(choices)})`);
+  const myYoung = (await member.rpc('member_results_all', { p_category: 'Young Bird' })).data;
+  const ybRow = myYoung?.clubs?.find(c => c.club_name === 'Mayma Club')?.rows?.find(r => r.race_name === 'Cat Race');
+  check(ybRow?.rank === 1 && ybRow.ranked_count === 1 && !myYoung.clubs.some(c => c.rows.some(r => r.race_name === 'Sunday Race')), `my results filtered and re-ranked (${JSON.stringify(myYoung?.clubs)})`);
+
   // Races close by themselves after their end date.
   const ended = (await admin.q('races', 'insert', { values: { name: 'Ended race', race_point_id: 1, release_location: 'Batangas', release_latitude: 13.9, release_longitude: 121.05, status: 'draft', open_date: '2025-01-10', end_date: '2025-01-11' }, returning: 'id', single: 'single' })).data;
   await admin.rpc('close_ended_races');

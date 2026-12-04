@@ -392,8 +392,11 @@ class Api {
   static Future<List<Map<String, dynamic>>> resultClubs() async =>
       List<Map<String, dynamic>>.from(await Backend.rpc('public_result_clubs') as List);
 
-  static Future<List<Map<String, dynamic>>> results(int clubId, String date) async =>
-      List<Map<String, dynamic>>.from(await Backend.rpc('public_race_results', {'p_club_id': clubId, 'p_race_date': date}) as List);
+  static Future<List<Map<String, dynamic>>> results(int clubId, String date, [Map<String, dynamic> filters = const {}]) async =>
+      List<Map<String, dynamic>>.from(await Backend.rpc('public_race_results', {'p_club_id': clubId, 'p_race_date': date, ...filters}) as List);
+  /// The choices for the results filters on a club's race day.
+  static Future<Map<String, dynamic>> resultFilters(int clubId, String date) async =>
+      Map<String, dynamic>.from(await Backend.rpc('public_result_filters', {'p_club_id': clubId, 'p_race_date': date}) as Map);
 
   // ---- My clubs ----------------------------------------------------------------------
   static Future<Map<String, dynamic>> myClubs() async => Map<String, dynamic>.from(await Backend.rpc('member_my_clubs') as Map);
