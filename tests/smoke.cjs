@@ -47,14 +47,16 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
       // Member requests (left by tests/api.cjs): the yellow duplicate note and the green line.
       if (name === 'admin/members') {
         await page.click('[data-member-tab="requests"]').catch(() => {});
-        const match = await page.locator('[data-join-dup="match"]').first().innerText({ timeout: 5000 }).catch(() => '');
+        // Ana's request (left by tests/api.cjs): the card whose note names Ana Cruz.
+        const ana = page.locator('[data-join-row]').filter({ hasText: 'Ana Cruz' }).first();
+        const match = await ana.locator('[data-join-dup="match"]').innerText({ timeout: 5000 }).catch(() => '');
         const fresh = await page.locator('[data-join-dup="new"]').first().innerText({ timeout: 5000 }).catch(() => '');
-        const color = await page.locator('[data-join-dup="match"]').first().evaluate(e => getComputedStyle(e).backgroundColor).catch(() => '');
+        const color = await ana.locator('[data-join-dup="match"]').evaluate(e => getComputedStyle(e).backgroundColor).catch(() => '');
         if (!/Name already in your club: Ana Cruz \(ID .+, Sky Loft\)/.test(match) || !/Loft name already in your club: Ana Cruz/.test(match)) failures.push(`${name}: duplicate note missing (${match})`);
         if (color !== 'rgb(254, 249, 195)') failures.push(`${name}: duplicate note is not yellow (${color})`);
         if (fresh.trim() !== 'Name and loft name are new to your club.') failures.push(`${name}: "new to your club" line missing (${fresh})`);
-        const merge = await page.locator('[data-join-merge]').first().innerText({ timeout: 5000 }).catch(() => '');
-        const takenEnabled = await page.locator('.join-merge-option.is-taken input').first().isEnabled().catch(() => false);
+        const merge = await ana.locator('[data-join-merge]').innerText({ timeout: 5000 }).catch(() => '');
+        const takenEnabled = await ana.locator('.join-merge-option.is-taken input').first().isEnabled().catch(() => false);
         // Same name and loft as Ana Cruz (who has a login): Merge (moves her login) or A new member, with a warning.
         if (!/Merge into Ana Cruz .*has their own login \(it will be turned off\)/.test(merge.replace(/\s+/g, ' ')) || !/A new member/.test(merge) || !/Already in your club with their own login/.test(merge) || !takenEnabled) failures.push(`${name}: "Approve as" choice wrong (${merge})`);
       }

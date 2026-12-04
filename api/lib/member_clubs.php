@@ -28,6 +28,7 @@ const MEMBER_CLUB_TABLES = [
       decided_at DATETIME(6) NULL,
       decided_by CHAR(36) NULL,
       member_id BIGINT NULL,
+      claim_member_id BIGINT NULL,
       latitude DECIMAL(10,7) NULL,
       longitude DECIMAL(10,7) NULL,
       KEY club_join_requests_club (club_id, status),
@@ -47,6 +48,9 @@ function ensure_member_clubs_schema(): void
         // A different loft for the new club: its location (added later).
         if (!val("SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'club_join_requests' AND COLUMN_NAME = 'latitude'"))
             db()->exec('ALTER TABLE club_join_requests ADD COLUMN latitude DECIMAL(10,7) NULL, ADD COLUMN longitude DECIMAL(10,7) NULL');
+        // "This is me": the record of the club the member says is theirs (added later).
+        if (!val("SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'club_join_requests' AND COLUMN_NAME = 'claim_member_id'"))
+            db()->exec('ALTER TABLE club_join_requests ADD COLUMN claim_member_id BIGINT NULL');
         return;
     }
     foreach (MEMBER_CLUB_TABLES as $sql) db()->exec($sql);
@@ -194,6 +198,25 @@ function member_club_auto_on(array $entry): void
     }
 }
 
+// "This is me": records of a club with the same full name as the asking member's
+// own record (capitals and extra spaces ignored). Only name, Member ID and loft name.
+function join_key(?string $name): string { return same_name_text($name); }
+function member_has_account(int $memberId): bool
+{
+    return (bool)val("SELECT 1 FROM member_links WHERE member_id = ? UNION SELECT 1 FROM app_profiles WHERE member_id = ? AND role = 'member' LIMIT 1", [$memberId, $memberId]);
+}
+function join_claim_candidates(int $club, string $userId): array
+{
+    $key = join_key(val('SELECT m.full_name FROM app_profiles p JOIN members m ON m.id = p.member_id WHERE p.id = ?', [$userId]));
+    if ($key === '') return [];
+    $out = [];
+    foreach (rows('SELECT id, member_no, full_name, loft_name FROM members WHERE club_id = ? ORDER BY member_no, id', [$club]) as $m) {
+        if (join_key($m['full_name']) !== $key) continue;
+        $out[] = ['id' => (int)$m['id'], 'member_no' => $m['member_no'], 'full_name' => $m['full_name'], 'loft_name' => $m['loft_name'], 'has_account' => member_has_account((int)$m['id'])];
+    }
+    return $out;
+}
+
 // A name as compared for duplicates: lower case, spaces trimmed and single.
 function same_name_text(?string $text): string
 {
@@ -220,8 +243,8 @@ function member_club_functions(): array
                     'loft_name' => $r['loft_name'], 'is_on' => (bool)(int)$r['is_on'], 'is_first' => (int)$r['member_id'] === $first],
                     rows('SELECT l.club_id, c.name AS club_name, m.id AS member_id, m.member_no, m.loft_name, l.is_on FROM member_links l JOIN members m ON m.id = l.member_id JOIN clubs c ON c.id = l.club_id
                           WHERE l.user_id = ? ORDER BY m.id = ? DESC, c.name', [$user, $first])),
-                'requests' => array_map(fn($r) => ['id' => (int)$r['id'], 'club_id' => (int)$r['club_id'], 'club_name' => $r['club_name'], 'status' => $r['status'], 'created_at' => format_value($r['created_at'], 'timestamptz')],
-                    rows("SELECT r.id, r.club_id, c.name AS club_name, r.status, r.created_at FROM club_join_requests r JOIN clubs c ON c.id = r.club_id
+                'requests' => array_map(fn($r) => ['id' => (int)$r['id'], 'club_id' => (int)$r['club_id'], 'club_name' => $r['club_name'], 'status' => $r['status'], 'created_at' => format_value($r['created_at'], 'timestamptz'), 'claim_member_no' => $r['claim_member_no']],
+                    rows("SELECT r.id, r.club_id, c.name AS club_name, r.status, r.created_at, cm.member_no AS claim_member_no FROM club_join_requests r JOIN clubs c ON c.id = r.club_id LEFT JOIN members cm ON cm.id = r.claim_member_id
                           WHERE r.user_id = ? AND (r.status = 'pending' OR r.decided_at > UTC_TIMESTAMP(6) - INTERVAL 30 DAY) ORDER BY r.created_at DESC", [$user])),
             ];
         },
@@ -231,16 +254,25 @@ function member_club_functions(): array
             if (val('SELECT 1 FROM member_links WHERE user_id = ? AND club_id = ?', [$user, $club])) fail('You are already a member of this club.');
             if (val("SELECT 1 FROM club_join_requests WHERE user_id = ? AND club_id = ? AND status = 'pending'", [$user, $club])) fail('Your request to this club is waiting for approval.');
             if (mb_strlen($loft) < 2) fail('Enter your loft name.');
+            // "This is me": a record of that club with my name and no account of its own.
+            $claim = isset($a['p_claim_member_id']) && $a['p_claim_member_id'] !== '' ? (int)$a['p_claim_member_id'] : null;
+            if ($claim !== null && !array_filter(join_claim_candidates($club, $user), fn($m) => $m['id'] === $claim && !$m['has_account'])) {
+                fail('That record cannot be chosen: it is not in this club with your name, or it already has an account.');
+            }
             // A different loft: its location (empty = same loft as in the first club).
             $lat = $a['p_latitude'] ?? null; $lng = $a['p_longitude'] ?? null;
             if (($lat === null) !== ($lng === null) || ($lat !== null && (!is_numeric($lat) || !is_numeric($lng) || abs((float)$lat) > 90 || abs((float)$lng) > 180)))
                 fail('Get the loft location again (latitude and longitude).');
-            q('INSERT INTO club_join_requests (user_id, club_id, loft_name, message, latitude, longitude) VALUES (?, ?, ?, ?, ?, ?)',
-                [$user, $club, mb_substr($loft, 0, 120), $msg === '' ? null : mb_substr($msg, 0, 500), $lat === null ? null : round((float)$lat, 7), $lng === null ? null : round((float)$lng, 7)]);
+            q('INSERT INTO club_join_requests (user_id, club_id, loft_name, message, latitude, longitude, claim_member_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                [$user, $club, mb_substr($loft, 0, 120), $msg === '' ? null : mb_substr($msg, 0, 500), $lat === null ? null : round((float)$lat, 7), $lng === null ? null : round((float)$lng, 7), $claim]);
             foreach (rows("SELECT id FROM app_profiles WHERE role = 'admin' AND club_id = ? AND is_active = 1", [$club]) as $admin) {
                 push_queue($admin['id'], 'New member request', 'A member asks to join your club: ' . mb_substr($loft, 0, 60), 'pages/admin/members/index.html', "join-$user-$club");
             }
             return null;
+        },
+        'member_join_check' => function ($a) {
+            $user = member_user(); ensure_member_clubs_schema();
+            return ['matches' => join_claim_candidates((int)($a['p_club_id'] ?? 0), $user)];
         },
         'member_cancel_join' => function ($a) {
             q("DELETE FROM club_join_requests WHERE id = ? AND user_id = ? AND status = 'pending'", [(int)($a['p_request_id'] ?? 0), member_user()]);

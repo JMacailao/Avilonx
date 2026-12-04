@@ -334,6 +334,28 @@ function client() {
   const moveOn = await other.q('race_entries', 'update', { values: { race_id: cup3?.id }, filters: [['id', 'eq', autoEntry.data?.id]] });
   check(!moveOn.error && await club2On() === true, `entry moved to another race: club 2 is On again (${JSON.stringify(moveOn)})`);
 
+  // "This is me": a member asking to join can name their record in that club.
+  const club1Rec = async (no, name, loft, username) => {
+    const made = (await admin.q('members', 'insert', { values: { member_no: no, full_name: name, loft_name: loft, latitude: 14, longitude: 121, phone: '0917', address: 'Lipa' }, returning: 'id', single: 'single' })).data;
+    if (username) await admin.rpc('admin_create_member_account', { p_member_id: made?.id, p_username: username, p_password: 'askpass12' });
+    return made;
+  };
+  const ben7 = await club1Rec('B-7', 'Rey Bautista', 'Bautista Loft'), ben8 = await club1Rec('B-8', 'REY  bautista', 'Old Loft', 'ben8'), carl = await club1Rec('C-1', 'Carl Go', 'Go Loft');
+  const benHome = (await other.q('members', 'insert', { values: { member_no: 'B-2', full_name: 'Rey Bautista', loft_name: 'Bautista Loft', latitude: 13.9, longitude: 121.1 }, returning: 'id', single: 'single' })).data;
+  await other.rpc('admin_create_member_account', { p_member_id: benHome?.id, p_username: 'ben2', p_password: 'askpass12' });
+  const ben = client(); await ben.login('ben2', 'askpass12');
+  const benCheck = (await ben.rpc('member_join_check', { p_club_id: 1 })).data;
+  check(JSON.stringify((benCheck?.matches || []).map(m => [m.member_no, m.has_account])) === JSON.stringify([['B-7', false], ['B-8', true]])
+    && benCheck.matches.every(m => !('phone' in m) && !('address' in m) && !('latitude' in m)), `join check: the club's records with my name (${JSON.stringify(benCheck)})`);
+  const claim = id => ben.rpc('member_join_club', { p_club_id: 1, p_loft_name: 'Bautista Loft', p_claim_member_id: id });
+  check((await claim(ben8?.id)).error?.code === '22023', 'a record with an account cannot be claimed');
+  check((await claim(stranger?.id)).error?.code === '22023', 'a record of another club cannot be claimed');
+  check((await claim(carl?.id)).error?.code === '22023', 'a record with another name cannot be claimed');
+  const claimed = await claim(ben7?.id);
+  const benReq = ((await ben.rpc('member_my_clubs')).data?.requests || []).find(r => r.club_id === 1);
+  check(!claimed.error && benReq?.claim_member_no === 'B-7', `"This is me" saved with the request (${JSON.stringify([claimed.error, benReq])})`);
+  check((await admin.rpc('member_join_check', { p_club_id: 1 })).error?.code === '42501', 'join check is for members');
+
   // Races close by themselves after their end date.
   const ended = (await admin.q('races', 'insert', { values: { name: 'Ended race', race_point_id: 1, release_location: 'Batangas', release_latitude: 13.9, release_longitude: 121.05, status: 'draft', open_date: '2025-01-10', end_date: '2025-01-11' }, returning: 'id', single: 'single' })).data;
   await admin.rpc('close_ended_races');

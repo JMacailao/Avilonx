@@ -479,6 +479,7 @@ CREATE TABLE IF NOT EXISTS club_join_requests (
   decided_at DATETIME(6) NULL,
   decided_by CHAR(36) NULL,
   member_id BIGINT NULL,
+  claim_member_id BIGINT NULL,
   latitude DECIMAL(10,7) NULL,
   longitude DECIMAL(10,7) NULL,
   KEY club_join_requests_club (club_id, status),
