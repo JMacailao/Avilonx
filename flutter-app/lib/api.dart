@@ -200,8 +200,9 @@ class Api {
     return row?['name'] as String?;
   }
 
-  static Future<void> changePassword(String password) async {
-    await Backend.call('auth/password', {'password': password});
+  /// Your own password: the current one is needed (a stolen session cannot take the account).
+  static Future<void> changePassword(String password, String current) async {
+    await Backend.call('auth/password', {'password': password, 'current_password': current});
   }
 
   // ---- One device per account (Club settings → One device per account) -----------

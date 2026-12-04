@@ -89,8 +89,9 @@ const auth = {
     listeners.forEach(fn => { try { fn('SIGNED_OUT', null); } catch { /* listener error */ } });
     return { error };
   },
-  async updateUser({ password }) {
-    const { data, error } = await call('auth/password', { password });
+  // Changing your own password needs the current one (current_password).
+  async updateUser({ password, current_password }) {
+    const { data, error } = await call('auth/password', { password, current_password });
     return { data: { user: data?.user ?? null }, error };
   },
   onAuthStateChange(fn) {

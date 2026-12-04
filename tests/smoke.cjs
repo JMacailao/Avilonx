@@ -91,6 +91,8 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
       }
       // My clubs: a club switches On by itself when the member is entered in its race.
       if (name === 'member/settings') {
+        // Change password: the current password is asked for.
+        if (!(await page.locator('form [name=current_password]').count())) failures.push(`${name}: current password box missing`);
         // "This is me": the pending claim, and the choice when joining a club with my name.
         const asked = await page.locator('.my-clubs-requests').innerText({ timeout: 5000 }).catch(() => '');
         if (!/Asked to link to ID T-1/.test(asked)) failures.push(`${name}: "Asked to link to ID T-1" missing (${asked})`);
