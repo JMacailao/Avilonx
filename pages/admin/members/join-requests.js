@@ -5,13 +5,25 @@ import { supabase, escapeHTML, message, authError, formatDate } from '../../../a
 import { dmsText } from '../../../assets/js/my-coordinates.js';
 
 // Members of this club with the same name or loft name (capitals and extra spaces
-// ignored): a warning in yellow, or a green line when both are new. Approving stays possible.
+// ignored): a warning in yellow, or a green line when both are new. When BOTH the
+// name and the loft name are the same, approving joins the account to that member
+// (no duplicate member is made; it keeps its Member ID).
 const matchText = m => `${escapeHTML(m.full_name || '—')} (ID ${escapeHTML(m.member_no ?? '—')}, ${escapeHTML(m.loft_name || 'no loft name')})`;
+function mergeNote(t) {
+  if (!t) return '';
+  if (t.status === 'ok') return `<strong data-join-merge="ok">Approve joins this account to ${matchText(t)}: no new member is made.</strong>`;
+  if (t.status === 'taken') return `<strong data-join-merge="taken">${matchText(t)} already has another login: decline this request, or delete that member first.</strong>`;
+  return '<strong data-join-merge="many">Several members have this name and loft name: remove the duplicates before approving.</strong>';
+}
 export function duplicateNote(r) {
   const names = r.name_matches || [], lofts = r.loft_matches || [];
   if (!names.length && !lofts.length) return '<span class="small join-dup is-new" data-join-dup="new">Name and loft name are new to your club.</span>';
-  return `<span class="small join-dup is-match" role="note" data-join-dup="match">${names.length ? `<span>Name already in your club: ${names.map(matchText).join('; ')}</span>` : ''}${lofts.length ? `<span>Loft name already in your club: ${lofts.map(matchText).join('; ')}</span>` : ''}</span>`;
+  return `<span class="small join-dup is-match" role="note" data-join-dup="match">${names.length ? `<span>Name already in your club: ${names.map(matchText).join('; ')}</span>` : ''}${lofts.length ? `<span>Loft name already in your club: ${lofts.map(matchText).join('; ')}</span>` : ''}${mergeNote(r.merge_into)}</span>`;
 }
+// The Member ID box: a merged request keeps the existing member's ID (not editable).
+const memberNoField = (r, next) => r.merge_into?.status === 'ok'
+  ? `<label class="field join-no"><span>Member ID</span><input data-join-no="${r.id}" value="${escapeHTML(r.merge_into.member_no ?? '')}" readonly title="Joined to the existing member"></label>`
+  : `<label class="field join-no"><span>Member ID</span><input data-join-no="${r.id}" maxlength="40" value="${next()}"></label>`;
 
 export async function mountJoinRequests(panel, { onApproved = () => {}, onCount = () => {} } = {}) {
   if (!panel) return;
@@ -33,7 +45,7 @@ export async function mountJoinRequests(panel, { onApproved = () => {}, onCount 
         <span class="small">Member of: ${escapeHTML(r.clubs || '—')} · asked ${escapeHTML(formatDate(r.created_at))}</span>
         ${duplicateNote(r)}
         <span class="small join-loft">${r.same_loft === false ? '<strong>Different loft:</strong> ' : 'Same loft as in their first club: '}${r.latitude != null ? `<a href="https://www.google.com/maps?q=${Number(r.latitude)},${Number(r.longitude)}" target="_blank" rel="noopener">${escapeHTML(dmsText(r.latitude, 'latitude'))} ${escapeHTML(dmsText(r.longitude, 'longitude'))}</a>` : '—'}</span>${r.message ? `<span class="small join-msg">“${escapeHTML(r.message)}”</span>` : ''}</div>
-      <label class="field join-no"><span>Member ID</span><input data-join-no="${r.id}" maxlength="40" value="${next++}"></label>
+      ${memberNoField(r, () => next++)}
       <div class="join-actions"><button class="text-button" type="button" data-join-one="${r.id}">Approve</button><button class="text-button danger-text" type="button" data-join-no-one="${r.id}">Decline</button></div></li>`).join('')}</ul>`;
   const picks = [...panel.querySelectorAll('[data-join-pick]')], all = panel.querySelector('[data-join-all]');
   const approveBtn = panel.querySelector('[data-join-approve]'), declineBtn = panel.querySelector('[data-join-decline]');
@@ -50,7 +62,7 @@ export async function mountJoinRequests(panel, { onApproved = () => {}, onCount 
     if (!ids.length) return;
     const nos = ids.map(id => panel.querySelector(`[data-join-no="${id}"]`).value.trim());
     if (approve && nos.some(no => !no)) { message('Give each member a Member ID.', 'error'); return; }
-    if (approve && new Set(nos).size !== nos.length) { message('Each member needs a different Member ID.', 'error'); return; }
+    if (approve && new Set(nos).size !== nos.length) { message('Each member needs a different Member ID (two requests for the same existing member: approve one, decline the other).', 'error'); return; }
     if (!confirm(`${approve ? 'Approve' : 'Decline'} ${ids.length} join request${ids.length === 1 ? '' : 's'}?`)) return;
     const { data: result, error: decideError } = await supabase.rpc('admin_decide_join_requests', { p_ids: ids, p_approve: approve, p_member_nos: approve ? nos : null });
     if (decideError) { message(authError(decideError), 'error'); return; }

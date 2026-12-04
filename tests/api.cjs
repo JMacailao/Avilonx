@@ -340,6 +340,21 @@ function client() {
     `same name found despite capitals and spaces (${JSON.stringify(dupe?.name_matches)})`);
   check(dupe?.loft_matches?.length === 1 && dupe.loft_matches[0].full_name === 'Ana Cruz', `same loft name found despite capitals and spaces (${JSON.stringify(dupe?.loft_matches)})`);
   check(fresh && !fresh.name_matches.length && !fresh.loft_matches.length, `a new name and loft: no matches (${JSON.stringify(fresh)})`);
+  // Same full name AND loft name as a member already in the club: approving joins the
+  // account to that member (no duplicate member). Ana Cruz already has her own login,
+  // so that request cannot be merged and stays waiting.
+  check(dupe?.merge_into?.status === 'taken' && fresh?.merge_into === null, `merge target shown (${JSON.stringify([dupe?.merge_into, fresh?.merge_into])})`);
+  check(/already in your club with another login/.test((await admin.rpc('admin_decide_join_requests', { p_ids: [dupe?.id], p_approve: true, p_member_nos: ['999'] })).error?.message || ''), 'merge refused: that member already has a login');
+  const carlo = (await admin.q('members', 'insert', { values: { member_no: 'C-7', full_name: 'Carlo Diaz', loft_name: 'Sun Loft', latitude: 14, longitude: 121 }, returning: 'id', single: 'single' })).data;
+  const membersBefore = (await admin.q('members', 'select', { count: 'exact', head: true })).count;
+  const carloAsk = await asker('D-3', 'carlo   DIAZ', ' sun LOFT ', 'carlo1');
+  const carloReq = ((await admin.rpc('admin_join_requests')).data?.requests || []).find(r => r.full_name === 'carlo   DIAZ');
+  check(!carloAsk.error && carloReq?.merge_into?.status === 'ok' && carloReq.merge_into.id === carlo?.id && carloReq.merge_into.member_no === 'C-7', `merge target found (${JSON.stringify(carloReq?.merge_into)})`);
+  check((await admin.rpc('admin_decide_join_requests', { p_ids: [carloReq?.id], p_approve: true, p_member_nos: ['C-7'] })).data?.done === 1, 'request with the same name and loft approved');
+  check((await admin.q('members', 'select', { count: 'exact', head: true })).count === membersBefore, 'no duplicate member made');
+  const carloUser = client(); await carloUser.login('carlo1', 'askpass12');
+  const carloClubs = (await carloUser.rpc('member_my_clubs')).data?.clubs || [];
+  check(carloClubs.some(c => c.club_id === 1 && c.member_id === carlo?.id && c.member_no === 'C-7'), `account joined to the existing member (${JSON.stringify(carloClubs)})`);
 
   // Login lockout: 5 wrong passwords lock the username for 15 minutes.
   const guesser = client();

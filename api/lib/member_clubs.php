@@ -105,6 +105,24 @@ function same_name_text(?string $text): string
     return mb_strtolower(trim((string)preg_replace('/\s+/u', ' ', (string)$text)));
 }
 
+// The member of this club that a join request is the same person as: same full name
+// AND same loft name (capital letters and extra spaces ignored). Approving such a
+// request joins the account to that member; no second member is made. Returns
+// ['member' => row, 'taken' => bool (it already has a login)], 'many' when several
+// members match, or null when none does.
+function join_merge_target(int $club, ?string $fullName, ?string $loft)
+{
+    $name = same_name_text($fullName); $loftText = same_name_text($loft);
+    if ($name === '' || $loftText === '') return null;
+    $found = array_values(array_filter(rows('SELECT id, member_no, full_name, loft_name FROM members WHERE club_id = ?', [$club]),
+        fn($m) => same_name_text($m['full_name']) === $name && same_name_text($m['loft_name']) === $loftText));
+    if (!$found) return null;
+    if (count($found) > 1) return 'many';
+    $m = $found[0];
+    $taken = (bool)val("SELECT 1 FROM member_links WHERE member_id = ? UNION SELECT 1 FROM app_profiles WHERE member_id = ? AND role = 'member' LIMIT 1", [(int)$m['id'], (int)$m['id']]);
+    return ['member' => $m, 'taken' => $taken];
+}
+
 function member_user(): string
 {
     $p = profile();
@@ -166,13 +184,21 @@ function member_club_functions(): array
             $club = current_club_id();
             $next = (int)val("SELECT COALESCE(MAX(CAST(member_no AS UNSIGNED)), 0) + 1 FROM members WHERE club_id = ? AND member_no REGEXP '^[0-9]{1,15}$'", [$club]);
             // Possible duplicates: members of this club with the same full name, or the same
-            // loft name (capital letters and extra spaces ignored). Only a warning.
+            // loft name (capital letters and extra spaces ignored). Both the same: the request
+            // is joined to that member when approved (merge_into), not made a second member.
             $mine = rows('SELECT id, member_no, full_name, loft_name FROM members WHERE club_id = ? ORDER BY member_no, id', [$club]);
             $same = fn(string $col, ?string $text) => same_name_text($text) === '' ? [] : array_values(array_map(
                 fn($m) => ['id' => (int)$m['id'], 'member_no' => $m['member_no'], 'full_name' => $m['full_name'], 'loft_name' => $m['loft_name']],
                 array_filter($mine, fn($m) => same_name_text($m[$col]) === same_name_text($text))));
+            $merge = function ($r) use ($club) {
+                $t = join_merge_target($club, $r['full_name'], $r['loft_name']);
+                if ($t === null) return null;
+                if ($t === 'many') return ['status' => 'many'];
+                return ['status' => $t['taken'] ? 'taken' : 'ok', 'id' => (int)$t['member']['id'], 'member_no' => $t['member']['member_no'],
+                    'full_name' => $t['member']['full_name'], 'loft_name' => $t['member']['loft_name']];
+            };
             return ['next_member_no' => $next, 'requests' => array_map(fn($r) => ['id' => (int)$r['id'], 'loft_name' => $r['loft_name'], 'message' => $r['message'],
-                'name_matches' => $same('full_name', $r['full_name']), 'loft_matches' => $same('loft_name', $r['loft_name']),
+                'name_matches' => $same('full_name', $r['full_name']), 'loft_matches' => $same('loft_name', $r['loft_name']), 'merge_into' => $merge($r),
                 'created_at' => format_value($r['created_at'], 'timestamptz'), 'full_name' => $r['full_name'], 'phone' => $r['phone'], 'clubs' => $r['clubs'],
                 'same_loft' => $r['latitude'] === null, 'latitude' => $r['lat'] === null ? null : (float)$r['lat'], 'longitude' => $r['lng'] === null ? null : (float)$r['lng']],
                 rows("SELECT r.id, r.loft_name, r.message, r.created_at, pm.full_name, pm.phone, r.latitude, COALESCE(r.latitude, pm.latitude) AS lat, COALESCE(r.longitude, pm.longitude) AS lng,
@@ -194,10 +220,23 @@ function member_club_functions(): array
                         q("UPDATE club_join_requests SET status = 'declined', decided_at = UTC_TIMESTAMP(6), decided_by = ? WHERE id = ?", [uid(), $id]);
                         $done++; continue;
                     }
+                    $src = row('SELECT m.* FROM app_profiles p JOIN members m ON m.id = p.member_id WHERE p.id = ?', [$req['user_id']]) ?? [];
+                    // Already in the club under the same full name and loft name: join the
+                    // account to that member (keeps its Member ID, birds and results).
+                    $target = join_merge_target($club, $src['full_name'] ?? null, $req['loft_name']);
+                    if ($target === 'many') fail('Several members of your club have the name ' . ($src['full_name'] ?? '') . ' and loft ' . $req['loft_name'] . '. Remove the duplicates first, then approve.', '23505', 409);
+                    if ($target !== null) {
+                        $m = $target['member'];
+                        if ($target['taken']) fail("{$m['full_name']} (Member ID {$m['member_no']}, {$m['loft_name']}) is already in your club with another login. Decline this request, or delete that member first.", '23505', 409);
+                        $member = (int)$m['id'];
+                        q('INSERT INTO member_links (user_id, club_id, member_id) VALUES (?, ?, ?)', [$req['user_id'], $club, $member]);
+                        q("UPDATE club_join_requests SET status = 'approved', decided_at = UTC_TIMESTAMP(6), decided_by = ?, member_id = ? WHERE id = ?", [uid(), $member, $id]);
+                        push_queue($req['user_id'], 'Welcome to ' . val('SELECT name FROM clubs WHERE id = ?', [$club]), "You are now a member (Member ID {$m['member_no']}). Switch the club On or Off in Settings.", 'pages/member/settings/index.html', "joined-$member");
+                        $done++; continue;
+                    }
                     $no = trim((string)($nos[$i] ?? ''));
                     if ($no === '') fail('Give each member a Member ID.');
                     if (val('SELECT 1 FROM members WHERE club_id = ? AND member_no = ?', [$club, $no])) fail("Member ID $no is already used in your club.", '23505', 409);
-                    $src = row('SELECT m.* FROM app_profiles p JOIN members m ON m.id = p.member_id WHERE p.id = ?', [$req['user_id']]) ?? [];
                     q('INSERT INTO members (member_no, full_name, first_name, middle_name, last_name, loft_name, address, phone, latitude, longitude, club_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                         [$no, $src['full_name'] ?? $req['loft_name'], $src['first_name'] ?? null, $src['middle_name'] ?? null, $src['last_name'] ?? null, $req['loft_name'],
                          $src['address'] ?? null, $src['phone'] ?? null, $req['latitude'] ?? $src['latitude'] ?? 0, $req['longitude'] ?? $src['longitude'] ?? 0, $club]);
