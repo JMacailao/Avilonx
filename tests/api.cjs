@@ -356,6 +356,19 @@ function client() {
   check(!claimed.error && benReq?.claim_member_no === 'B-7', `"This is me" saved with the request (${JSON.stringify([claimed.error, benReq])})`);
   check((await admin.rpc('member_join_check', { p_club_id: 1 })).error?.code === '42501', 'join check is for members');
 
+  // The admin sees the claim, preselected; a claim that went stale is dropped.
+  const reyReq = ((await admin.rpc('admin_join_requests')).data?.requests || []).find(r => r.loft_name === 'Bautista Loft');
+  check(reyReq?.claim_member_id === ben7?.id && reyReq.suggested_member_id === ben7?.id, `the admin sees "This is me", preselected (${JSON.stringify(reyReq)})`);
+  const mia1 = await club1Rec('M-1', 'Mia Lim', 'Lim Loft');
+  const miaHome = (await other.q('members', 'insert', { values: { member_no: 'M-2', full_name: 'Mia Lim', loft_name: 'Lim Loft', latitude: 13.9, longitude: 121.1 }, returning: 'id', single: 'single' })).data;
+  await other.rpc('admin_create_member_account', { p_member_id: miaHome?.id, p_username: 'mia2', p_password: 'askpass12' });
+  const mia = client(); await mia.login('mia2', 'askpass12');
+  check(!(await mia.rpc('member_join_club', { p_club_id: 1, p_loft_name: 'Lim Loft', p_claim_member_id: mia1?.id })).error, 'Mia says M-1 is her');
+  await admin.rpc('admin_create_member_account', { p_member_id: mia1?.id, p_username: 'mia1', p_password: 'askpass12' });
+  const miaReq = ((await admin.rpc('admin_join_requests')).data?.requests || []).find(r => r.loft_name === 'Lim Loft');
+  check(miaReq && miaReq.claim_member_id === null, `a claimed record that now has an account: no claim shown (${JSON.stringify(miaReq)})`);
+  check(/already has their own login/.test((await admin.rpc('admin_decide_join_requests', { p_ids: [miaReq?.id], p_approve: true, p_member_nos: [''], p_link_member_ids: [mia1?.id] })).error?.message || ''), 'merging into it still needs the login move');
+
   // Races close by themselves after their end date.
   const ended = (await admin.q('races', 'insert', { values: { name: 'Ended race', race_point_id: 1, release_location: 'Batangas', release_latitude: 13.9, release_longitude: 121.05, status: 'draft', open_date: '2025-01-10', end_date: '2025-01-11' }, returning: 'id', single: 'single' })).data;
   await admin.rpc('close_ended_races');

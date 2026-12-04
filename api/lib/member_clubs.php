@@ -301,14 +301,17 @@ function member_club_functions(): array
             $same = fn(string $col, ?string $text) => same_name_text($text) === '' ? [] : array_values(array_map(
                 fn($m) => ['id' => (int)$m['id'], 'member_no' => $m['member_no'], 'full_name' => $m['full_name'], 'loft_name' => $m['loft_name'], 'has_login' => (bool)(int)$m['has_login']],
                 array_filter($mine, fn($m) => same_name_text($m[$col]) === same_name_text($text))));
-            return ['next_member_no' => $next, 'requests' => array_map(function ($r) use ($same) {
+            return ['next_member_no' => $next, 'requests' => array_map(function ($r) use ($same, $club) {
                 $names = $same('full_name', $r['full_name']); $lofts = $same('loft_name', $r['loft_name']);
-                return ['id' => (int)$r['id'], 'loft_name' => $r['loft_name'], 'message' => $r['message'],
-                'name_matches' => $names, 'loft_matches' => $lofts, 'suggested_member_id' => join_suggested_member($names, $lofts),
+                // "This is me": kept only while that record is still in the club without an account.
+                $claim = $r['claim_member_id'] !== null && val('SELECT 1 FROM members WHERE id = ? AND club_id = ?', [(int)$r['claim_member_id'], $club])
+                    && !member_has_account((int)$r['claim_member_id']) ? (int)$r['claim_member_id'] : null;
+                return ['id' => (int)$r['id'], 'loft_name' => $r['loft_name'], 'message' => $r['message'], 'claim_member_id' => $claim,
+                'name_matches' => $names, 'loft_matches' => $lofts, 'suggested_member_id' => $claim ?? join_suggested_member($names, $lofts),
                 'created_at' => format_value($r['created_at'], 'timestamptz'), 'full_name' => $r['full_name'], 'phone' => $r['phone'], 'clubs' => $r['clubs'],
                 'same_loft' => $r['latitude'] === null, 'latitude' => $r['lat'] === null ? null : (float)$r['lat'], 'longitude' => $r['lng'] === null ? null : (float)$r['lng']];
             },
-                rows("SELECT r.id, r.loft_name, r.message, r.created_at, pm.full_name, pm.phone, r.latitude, COALESCE(r.latitude, pm.latitude) AS lat, COALESCE(r.longitude, pm.longitude) AS lng,
+                rows("SELECT r.id, r.loft_name, r.message, r.created_at, r.claim_member_id, pm.full_name, pm.phone, r.latitude, COALESCE(r.latitude, pm.latitude) AS lat, COALESCE(r.longitude, pm.longitude) AS lng,
                         (SELECT GROUP_CONCAT(c.name ORDER BY c.name SEPARATOR ', ') FROM member_links l JOIN clubs c ON c.id = l.club_id WHERE l.user_id = r.user_id) AS clubs
                       FROM club_join_requests r JOIN app_profiles p ON p.id = r.user_id LEFT JOIN members pm ON pm.id = p.member_id
                       WHERE r.club_id = ? AND r.status = 'pending' ORDER BY r.created_at", [$club]))];
