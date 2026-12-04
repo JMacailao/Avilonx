@@ -55,7 +55,8 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         if (fresh.trim() !== 'Name and loft name are new to your club.') failures.push(`${name}: "new to your club" line missing (${fresh})`);
         const merge = await page.locator('[data-join-merge]').first().innerText({ timeout: 5000 }).catch(() => '');
         const takenDisabled = await page.locator('.join-merge-option.is-taken input').first().isDisabled().catch(() => false);
-        if (!/Merge into Ana Cruz .*has their own login/.test(merge.replace(/\s+/g, ' ')) || !/A new member/.test(merge) || !takenDisabled) failures.push(`${name}: "Approve as" choice missing (${merge})`);
+        // Same name and loft as Ana Cruz (who has a login): no "A new member" choice (no duplicates).
+        if (!/Merge into Ana Cruz .*has their own login/.test(merge.replace(/\s+/g, ' ')) || /A new member/.test(merge) || !/cannot be made/.test(merge) || !takenDisabled) failures.push(`${name}: "Approve as" choice wrong (${merge})`);
       }
       // Member sticker clocking: only a 6-digit scratch code, typed or read inside the frame.
       if (name === 'member/clocking') {

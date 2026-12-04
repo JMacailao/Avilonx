@@ -110,6 +110,19 @@ function join_suggested_member(array $names, array $lofts): ?int
     return count($names) === 1 && !$names[0]['has_login'] ? $names[0]['id'] : null;
 }
 
+// Members of the club with the same full name AND the same loft name as a request
+// (capital letters and extra spaces ignored): the same person, so no second member
+// is ever made for them. has_login: the member already belongs to an account.
+function join_same_members(int $club, ?string $fullName, ?string $loft): array
+{
+    $name = same_name_text($fullName); $loftText = same_name_text($loft);
+    if ($name === '' || $loftText === '') return [];
+    $all = rows('SELECT m.id, m.member_no, m.full_name, m.loft_name,
+                        (EXISTS (SELECT 1 FROM member_links l WHERE l.member_id = m.id) OR EXISTS (SELECT 1 FROM app_profiles p WHERE p.member_id = m.id)) AS has_login
+                   FROM members m WHERE m.club_id = ? ORDER BY m.id', [$club]);
+    return array_values(array_filter($all, fn($m) => same_name_text($m['full_name']) === $name && same_name_text($m['loft_name']) === $loftText));
+}
+
 // Approves a request by linking the account to an existing member of the club:
 // the member keeps its Member ID, birds, entries and results; no new member is made.
 function join_link_member(array $req, int $memberId, int $club): void
@@ -238,10 +251,22 @@ function member_club_functions(): array
                         join_link_member($req, $link, (int)$club);
                         $done++; continue;
                     }
+                    $src = row('SELECT m.* FROM app_profiles p JOIN members m ON m.id = p.member_id WHERE p.id = ?', [$req['user_id']]) ?? [];
+                    // No duplicates: the same full name and loft name is already a member of the
+                    // club, so the account is merged into that member instead of a new one.
+                    $same = join_same_members((int)$club, $src['full_name'] ?? null, $req['loft_name']);
+                    $free = array_values(array_filter($same, fn($m) => !(int)$m['has_login']));
+                    if ($free) {
+                        join_link_member($req, (int)$free[0]['id'], (int)$club);
+                        $done++; continue;
+                    }
+                    if ($same) {
+                        $m = $same[0];
+                        fail("{$m['full_name']} (ID {$m['member_no']}, {$m['loft_name']}) is already a member of your club with their own login, so a second member with the same name and loft cannot be made. Decline this request and ask them to sign in with that login.", '23505', 409);
+                    }
                     $no = trim((string)($nos[$i] ?? ''));
                     if ($no === '') fail('Give each member a Member ID.');
                     if (val('SELECT 1 FROM members WHERE club_id = ? AND member_no = ?', [$club, $no])) fail("Member ID $no is already used in your club.", '23505', 409);
-                    $src = row('SELECT m.* FROM app_profiles p JOIN members m ON m.id = p.member_id WHERE p.id = ?', [$req['user_id']]) ?? [];
                     q('INSERT INTO members (member_no, full_name, first_name, middle_name, last_name, loft_name, address, phone, latitude, longitude, club_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                         [$no, $src['full_name'] ?? $req['loft_name'], $src['first_name'] ?? null, $src['middle_name'] ?? null, $src['last_name'] ?? null, $req['loft_name'],
                          $src['address'] ?? null, $src['phone'] ?? null, $req['latitude'] ?? $src['latitude'] ?? 0, $req['longitude'] ?? $src['longitude'] ?? 0, $club]);

@@ -9,14 +9,23 @@ import { dmsText } from '../../../assets/js/my-coordinates.js';
 const matchText = m => `${escapeHTML(m.full_name || '—')} (ID ${escapeHTML(m.member_no ?? '—')}, ${escapeHTML(m.loft_name || 'no loft name')})`;
 // Approve as: merge into an existing member of the club (keeps its Member ID, birds
 // and races) or a new member. Members with their own login cannot be merged into.
+// The same full name AND loft name as a member: no "A new member" choice (no duplicates).
+export function sameMembers(r) {
+  const lofts = new Set((r.loft_matches || []).map(m => m.id));
+  return (r.name_matches || []).filter(m => lofts.has(m.id));
+}
 export function mergeChoice(r) {
   const seen = new Set(), list = [...(r.name_matches || []), ...(r.loft_matches || [])].filter(m => !seen.has(m.id) && seen.add(m.id));
   if (!list.length) return '';
-  const pick = r.suggested_member_id ?? null;
+  const same = sameMembers(r), canMerge = list.some(m => !m.has_login);
+  const pick = r.suggested_member_id ?? (same.length && canMerge ? list.find(m => !m.has_login).id : null);
+  const noNew = same.length > 0;
+  const blocked = noNew && !canMerge
+    ? `<p class="small join-merge-blocked" data-join-blocked="${r.id}"><strong>Already a member with their own login:</strong> a second member with the same name and loft cannot be made. Decline this request and ask them to sign in with that login.</p>` : '';
   return `<fieldset class="join-merge" data-join-merge="${r.id}"><legend class="small">Approve as</legend>
     ${list.map(m => `<label class="join-merge-option${m.has_login ? ' is-taken' : ''}"><input type="radio" name="join-merge-${r.id}" value="${m.id}" data-member-no="${escapeHTML(m.member_no ?? '')}"${m.id === pick ? ' checked' : ''}${m.has_login ? ' disabled' : ''}>
       <span>Merge into <strong>${matchText(m)}</strong>${m.has_login ? ' <em>· has their own login</em>' : ''}</span></label>`).join('')}
-    <label class="join-merge-option"><input type="radio" name="join-merge-${r.id}" value=""${pick === null ? ' checked' : ''}><span>A new member</span></label></fieldset>`;
+    ${noNew ? '' : `<label class="join-merge-option"><input type="radio" name="join-merge-${r.id}" value=""${pick === null ? ' checked' : ''}><span>A new member</span></label>`}${blocked}</fieldset>`;
 }
 
 export function duplicateNote(r) {
