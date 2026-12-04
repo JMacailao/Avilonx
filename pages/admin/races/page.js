@@ -42,7 +42,7 @@ export async function render(view) {
       <section class="race-details" data-race-details aria-label="Race details" hidden></section>
       <form id="race-form" class="schedule-form">
         <label class="field">${lbl('trophy','Race name',true)}<input name="name" maxlength="180" required></label>
-        <label class="field schedule-point">${lbl('flag','Release point',true)}<select name="race_point_id" required><option value="">Choose a location</option>${points.map(p=>`<option value="${p.id}">${escapeHTML(p.location)}${p.sector?` · ${escapeHTML(p.sector)}`:''}</option>`).join('')}</select><small class="small" data-point-note hidden>Locked (pigeons registered). Edit it on Race points.</small></label>
+        <label class="field schedule-point">${lbl('flag','Release point',true)}<select name="race_point_id" required><option value="">Choose a location</option>${points.map(p=>`<option value="${p.id}">${escapeHTML(p.location)}${p.sector?` · ${escapeHTML(p.sector)}`:''}</option>`).join('')}</select><small class="small point-change-note" data-point-note hidden>Pigeons are entered or the release time is set: if you change it, the distance of every bird is recalculated, so speeds and results change.</small></label>
         <div class="schedule-form-pair"><label class="field">${lbl('calendar','Open date')}<input name="open_date" type="date" required></label><label class="field">${lbl('finish','End date')}<input name="end_date" type="date" required></label></div><label class="field schedule-endtime">${lbl('clock','End time')}<input name="end_time" type="time" aria-describedby="end-time-help"></label><small class="small schedule-autoclose" id="end-time-help">The race closes by itself at the end date and time (Philippine time), even if some pigeons were not clocked. No end time: at midnight after the end date.</small>
         <div class="schedule-form-row"><label class="field schedule-status" data-status-field>${lbl('bars','Status')}<span class="schedule-status-dot" aria-hidden="true"></span><select name="status">${STATUSES.map(([value,label])=>`<option value="${value}">${label}</option>`).join('')}</select></label><label class="field schedule-lap">${lbl('lap','Lap')}<input name="lap" type="number" min="1" max="99" step="1" inputmode="numeric" placeholder="e.g. 1"></label></div>
         <div class="field schedule-release">${lbl('clock','Official release')}<input name="release_date" type="hidden"><input name="release_time" type="hidden"><button class="schedule-release-box" type="button" data-apply-release aria-label="Apply release date &amp; time"><span>${icon('calendar')}<span data-release-date>Set date</span></span><span>${icon('clock')}<span data-release-time>Set time</span></span></button><small class="small" data-release-text>Not set · Philippine time. You can save without it; it is needed to open the race.</small></div>
@@ -104,7 +104,8 @@ export async function render(view) {
   function openEditor(race,{inDialog=false}={}){
     selectedId=race?.id??null;form.reset();
     title.textContent=race?'Race information':'Create schedule';saveButton.querySelector('[data-save-label]').textContent=race?'Save schedule':'Create schedule';view.querySelector('[data-delete-race]').hidden=!race;
-    const locked=Boolean(race&&pigeonCount(race.id));form.elements.race_point_id.disabled=locked;pointNote.hidden=!locked;
+    // A race with pigeons or a release time: the release point can still change, with a warning.
+    const warnPoint=Boolean(race&&(pigeonCount(race.id)||race.release_at_utc));form.elements.race_point_id.disabled=false;pointNote.hidden=!warnPoint;
     if(race){
       form.elements.name.value=race.name||'';
       form.elements.race_point_id.value=race.race_point_id??points.find(point=>point.location===race.release_location)?.id??'';
@@ -159,6 +160,7 @@ export async function render(view) {
     if(!form.elements.requires_bonding.disabled&&(!form.elements.requires_bonding.checked||race?.requires_bonding===false))record.requires_bonding=form.elements.requires_bonding.checked;
     if(!form.elements.race_point_id.disabled){
       const point=points.find(item=>item.id===Number(form.elements.race_point_id.value));if(!point){form.elements.race_point_id.reportValidity();return;}
+      if(race&&Number(race.race_point_id)!==point.id&&(pigeonCount(race.id)||race.release_at_utc)&&!confirm(`Change the release point of ${race.name} to ${point.location}?\n${pigeonCount(race.id)} pigeon${pigeonCount(race.id)===1?' is':'s are'} entered${race.release_at_utc?' and the release time is set':''}. The distance of every bird is recalculated, so speeds and results change.`))return;
       Object.assign(record,{race_point_id:point.id,release_location:point.location,release_latitude:point.latitude,release_longitude:point.longitude});
     }
     if(race&&status==='closed'&&race.status!=='closed'&&!(await confirmReadersSynced(race)))return;

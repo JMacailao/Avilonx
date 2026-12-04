@@ -89,6 +89,15 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         const table = await mine.locator('table').filter({ hasText: 'PH-ANA-9' }).first().innerText().catch(() => '');
         if (!/Mayma Club/i.test(table) || !/Other Club/i.test(table) || !/2 of 2/.test(table) || /Fast/.test(text)) failures.push(`${name}: my results side by side (${table || text})`);
       }
+      // Race schedule: a race with pigeons and a release time can still change its release point, with a warning.
+      if (name === 'admin/races') {
+        await page.locator('[data-race-row]').filter({ hasText: 'Derby' }).first().click().catch(() => {});
+        const pointBox = page.locator('#race-form [name=race_point_id]');
+        await pointBox.waitFor({ timeout: 5000 }).catch(() => {});
+        const enabled = await pointBox.isEnabled().catch(() => false);
+        const note = await page.locator('[data-point-note]').innerText().catch(() => '');
+        if (!enabled || !/distance of every bird is recalculated/.test(note)) failures.push(`${name}: release point not changeable with a warning (enabled ${enabled}, ${note})`);
+      }
       // My clubs: a club switches On by itself when the member is entered in its race.
       if (name === 'member/settings') {
         // Change password: the current password is asked for.

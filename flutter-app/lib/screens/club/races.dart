@@ -130,6 +130,7 @@ class _RaceFormPageState extends State<RaceFormPage> {
     final problems = raceProblems(name: _name.text, pointId: _pointId, openDate: _open, endDate: _end, status: _status, releaseAt: releaseAt, lap: _lap.text.trim(), expiryDays: _expiry.text.trim());
     if (problems.isNotEmpty) return showMessage(context, problems.first, error: true);
     final point = widget.points.firstWhere((p) => (p['id'] as num).toInt() == _pointId);
+    if (r != null && _pointId != (r?['race_point_id'] as num?)?.toInt() && !await _confirm('Change the release point of ${r!['name']}?', pointChangeWarning(r)!)) return;
     final values = <String, dynamic>{
       'name': _name.text.trim(),
       'open_date': _open,
@@ -218,6 +219,8 @@ class _RaceFormPageState extends State<RaceFormPage> {
               items: [for (final p in widget.points) DropdownMenuItem(value: (p['id'] as num).toInt(), child: Text('${p['location']} · ${p['sector'] ?? ''}', overflow: TextOverflow.ellipsis))],
               onChanged: (v) => setState(() => _pointId = v),
             ),
+            if (pointChangeWarning(r) != null && _pointId != (r?['race_point_id'] as num?)?.toInt())
+              Padding(padding: const EdgeInsets.only(top: 6), child: Note(pointChangeWarning(r)!, kind: NoteKind.warn, key: const Key('point-change-warn'))),
             const SizedBox(height: 12),
             TextField(key: const Key('race-lap'), controller: _lap, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Lap (optional)')),
           ]),

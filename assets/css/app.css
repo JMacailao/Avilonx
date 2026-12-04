@@ -2371,3 +2371,4 @@ body:is([data-view="clocking"],[data-view="member-clocking"]) .topbar::after{bac
 .member-race-birds li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
 .member-race-also{flex-basis:100%;color:var(--blue-deep,#1e40af)}
 .my-results-bird table caption{text-align:left;font-weight:800;padding:6px 0}
+.point-change-note{color:var(--warn);font-weight:600}

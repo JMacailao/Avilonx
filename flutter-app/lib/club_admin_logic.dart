@@ -125,3 +125,9 @@ List<String> historyChanges(Map<String, dynamic> row, {int max = 6}) {
   }
   return out;
 }
+
+/// Race schedule: changing the release point of a saved race (pigeons may be entered,
+/// the release time may be set) recalculates every bird's distance. null for a new race.
+String? pointChangeWarning(Map<String, dynamic>? race) => race == null
+    ? null
+    : 'If you change the release point, the distance of every bird is recalculated, so speeds and results change${race['release_at_utc'] != null ? ' (the release time is already set)' : ''}.';
