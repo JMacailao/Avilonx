@@ -81,6 +81,14 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
           if (!shown.length || shown.some(t => !/Other Club/.test(t))) failures.push(`${name}: club filter (${shown.length})`);
         } else failures.push(`${name}: club filter missing`);
       }
+      // Results: my result in each club, side by side (rank "2 of 2" in Sunday Race).
+      if (name === 'member/results') {
+        const mine = page.locator('[data-my-results]');
+        await mine.locator('table').first().waitFor({ timeout: 5000 }).catch(() => {});
+        const text = await mine.innerText().catch(() => '');
+        const table = await mine.locator('table').filter({ hasText: 'PH-ANA-9' }).first().innerText().catch(() => '');
+        if (!/Mayma Club/i.test(table) || !/Other Club/i.test(table) || !/2 of 2/.test(table) || /Fast/.test(text)) failures.push(`${name}: my results side by side (${table || text})`);
+      }
       // My clubs: a club switches On by itself when the member is entered in its race.
       if (name === 'member/settings') {
         // "This is me": the pending claim, and the choice when joining a club with my name.
