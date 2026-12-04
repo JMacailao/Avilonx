@@ -289,6 +289,39 @@ function client() {
   const samMove = await other.q('race_entries', 'update', { values: { barcode: '00000901' }, filters: [['id', 'eq', samEntry.data?.id]] });
   check(samEntry.data?.id && samMove.error?.code === '23514', `changing an entry to another person's sticker is refused (${JSON.stringify([samEntry.error, samMove])})`);
 
+  // One scan clocks the bird in every club's race, at the same time.
+  const pastAt = new Date(Date.now() - 2 * 3600e3).toISOString(), futureAt = new Date(Date.now() + 2 * 3600e3).toISOString();
+  const openRace = (club, race, at) => club.q('races', 'update', { values: { status: 'open', release_at_utc: at }, filters: [['id', 'eq', race?.id]] });
+  await openRace(admin, sunday, pastAt); await openRace(other, derby, pastAt);
+  const scan = code => member.rpc('submit_member_sticker_clock', { p_code: code }).then(r => r.data || r.error);
+  const both = await scan('901901');
+  const bothRaces = [`${both?.race} (${both?.club_name})`, ...(both?.also_clocked || []).map(c => `${c.race} (${c.club_name})`)].sort();
+  check(both?.status === 'accepted' && JSON.stringify(bothRaces) === JSON.stringify(['Lipa Derby (Other Club)', 'Sunday Race (Mayma Club)']) && Array.isArray(both.not_clocked) && !both.not_clocked.length,
+    `one scan clocks both clubs (${JSON.stringify(both)})`);
+  const clockOf = async (club, entryId) => (await club.q('clock_events', 'select', { filters: [['race_entry_id', 'eq', entryId]] })).data || [];
+  const [c1, c2] = [await clockOf(admin, anaSunday.data?.id), await clockOf(other, anaDerby.data?.id)];
+  check(c1.length === 1 && c2.length === 1 && c1[0].received_at_utc === c2[0].received_at_utc, `same arrival time in both races (${JSON.stringify([c1, c2])})`);
+  check((await scan('901901'))?.status === 'duplicate', 'second scan: already clocked');
+  // Not released yet in club 2: clocked in club 1 only, then in club 2 after its release.
+  for (const [code, num] of [['903903', '00000903'], ['904904', '00000904']]) await sup.rpc('superadmin_register_sticker', { p_barcode_number: num, p_scratch_code: code });
+  const sunday2 = await raceAt(admin, 'Sunday Race 2'), derby2 = await raceAt(other, 'Lipa Derby 2');
+  await enter(admin, sunday2, 1, 'PH-ANA-7', '00000903'); await enter(other, derby2, anaInClub2?.id, 'PH-ANA-7', '00000903');
+  await openRace(admin, sunday2, pastAt); await openRace(other, derby2, futureAt);
+  const early = await scan('903903');
+  check(early?.status === 'accepted' && early.race === 'Sunday Race 2' && !early.also_clocked?.length
+    && JSON.stringify(early.not_clocked) === JSON.stringify([{ race: 'Lipa Derby 2', club_name: 'Other Club', reason: 'not released yet' }]), `club 2 not released yet (${JSON.stringify(early)})`);
+  await other.q('races', 'update', { values: { release_at_utc: pastAt }, filters: [['id', 'eq', derby2?.id]] });
+  const later = await scan('903903');
+  check(later?.status === 'accepted' && later.race === 'Lipa Derby 2' && !later.also_clocked?.length, `after its release club 2 is clocked (${JSON.stringify(later)})`);
+  // A club switched Off is not clocked, and says why.
+  const sunday3 = await raceAt(admin, 'Sunday Race 3'), derby3 = await raceAt(other, 'Lipa Derby 3');
+  await enter(admin, sunday3, 1, 'PH-ANA-6', '00000904'); await enter(other, derby3, anaInClub2?.id, 'PH-ANA-6', '00000904');
+  await openRace(admin, sunday3, pastAt); await openRace(other, derby3, pastAt);
+  await member.rpc('member_set_club_on', { p_club_id: 2, p_on: false });
+  const offScan = await scan('904904');
+  check(offScan?.status === 'accepted' && offScan.race === 'Sunday Race 3' && offScan.not_clocked?.[0]?.reason === 'switched Off: turn it On in Settings → My clubs', `a club switched Off is not clocked (${JSON.stringify(offScan)})`);
+  await member.rpc('member_set_club_on', { p_club_id: 2, p_on: true });
+
   // Races close by themselves after their end date.
   const ended = (await admin.q('races', 'insert', { values: { name: 'Ended race', race_point_id: 1, release_location: 'Batangas', release_latitude: 13.9, release_longitude: 121.05, status: 'draft', open_date: '2025-01-10', end_date: '2025-01-11' }, returning: 'id', single: 'single' })).data;
   await admin.rpc('close_ended_races');

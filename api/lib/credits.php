@@ -195,10 +195,11 @@ function member_sticker_clock(string $raw): array
     if ($try && $try['locked_until'] !== null && $try['locked_until'] > now_utc()) {
         return ['status' => 'locked', 'message' => 'Too many wrong codes. Sticker clocking is paused until ' . ph_time($try['locked_until'], 'h:i A') . '. Ask your club to record this clocking.'];
     }
-    $entry = row('SELECT e.* FROM race_entries e JOIN races r ON r.id = e.race_id LEFT JOIN barcode_stickers s ON s.barcode_number = e.barcode
+    // Every entry of the member with this sticker (one bird can race in several clubs).
+    $matches = rows('SELECT e.* FROM race_entries e JOIN races r ON r.id = e.race_id LEFT JOIN barcode_stickers s ON s.barcode_number = e.barcode
                    WHERE e.member_id IN (' . $in($all) . ') AND (s.scratch_code = ? OR (s.barcode_number IS NOT NULL AND s.scratch_code IS NULL AND e.barcode = ?))
-                   ORDER BY r.status = \'open\' DESC, e.member_id IN (' . $in($on) . ') DESC, r.release_at_utc IS NULL, r.release_at_utc DESC, e.id DESC LIMIT 1 FOR UPDATE', [$code, $code]);
-    if (!$entry) {
+                   ORDER BY r.status = \'open\' DESC, e.member_id IN (' . $in($on) . ') DESC, r.release_at_utc IS NULL, r.release_at_utc DESC, e.id DESC FOR UPDATE', [$code, $code]);
+    if (!$matches) {
         if (val("SELECT 1 FROM race_entries e JOIN races r ON r.id = e.race_id JOIN barcode_stickers s ON s.barcode_number = e.barcode
                  WHERE e.member_id IN (" . $in($all) . ") AND e.barcode = ? AND s.scratch_code IS NOT NULL AND r.status = 'open'", [$code])) {
             return ['status' => 'rejected', 'message' => 'That is the reference barcode. Scan the clocking barcode on the right-hand piece of the sticker.'];
@@ -216,23 +217,53 @@ function member_sticker_clock(string $raw): array
         }
         return ['status' => 'rejected', 'message' => $message, 'tries_left' => max($limit - $failed, 0)];
     }
-    $race = row('SELECT * FROM races WHERE id = ?', [$entry['race_id']]);
-    $club = (string)val('SELECT name FROM clubs WHERE id = ?', [$race['club_id']]);
+    // One arrival time for every race the bird is clocked in.
+    $now = now_utc();
+    $races = []; $clubs = [];
+    $raceOf = function (array $e) use (&$races) { return $races[$e['race_id']] ??= row('SELECT * FROM races WHERE id = ?', [$e['race_id']]); };
+    $clubOf = function (array $race) use (&$clubs) { return $clubs[$race['club_id']] ??= (string)val('SELECT name FROM clubs WHERE id = ?', [$race['club_id']]); };
+    $phDay = fn($at) => $at === null ? null : gmdate('Y-m-d', strtotime($at . ' UTC') + 8 * 3600);
+    $firstOpen = null;
+    foreach ($matches as $e) { $r = $raceOf($e); if ($r['status'] === 'open') { $firstOpen = $r; break; } }
+    $day = $phDay($firstOpen['release_at_utc'] ?? null) ?? $phDay($now);
+    $clocked = []; $skipped = [];   // skipped: [entry, reason]
+    foreach ($matches as $e) {
+        if (row('SELECT 1 FROM clock_events WHERE race_entry_id = ?', [$e['id']])) continue;
+        $r = $raceOf($e);
+        if (!in_array((int)$e['member_id'], $on, true)) { $skipped[] = [$e, 'switched Off: turn it On in Settings → My clubs']; continue; }
+        if ($r['status'] !== 'open') { if ($phDay($r['release_at_utc']) === $day) $skipped[] = [$e, 'not open for clocking']; continue; }
+        if ($r['release_at_utc'] === null || $now <= $r['release_at_utc']) { $skipped[] = [$e, 'not released yet']; continue; }
+        $clocked[] = [$e, new_clock($e, $now, 'barcode')];
+    }
+    $line = function (array $e, string $reason = null) use ($raceOf, $clubOf) {
+        $r = $raceOf($e);
+        return ['race' => $r['name'], 'club_name' => $clubOf($r)] + ($reason === null ? [] : ['reason' => $reason]);
+    };
+    if ($clocked) {
+        [$entry, $clock] = $clocked[0];
+        $race = $raceOf($entry); $club = $clubOf($race);
+        return ['status' => 'accepted', 'race_id' => (int)$race['id'], 'race' => $race['name'], 'pigeon_ring' => $entry['pigeon_ring'],
+            'message' => "Clocked in {$race['name']} ($club). Server time recorded, provisional until the club verifies it.", 'receipt_id' => (int)$clock['id'],
+            'received_at_utc' => format_value($clock['received_at_utc'], 'timestamp'), 'barcode' => $entry['barcode'], 'club_name' => $club]
+            + clock_receipt_details($entry, $clock)
+            + ['also_clocked' => array_map(fn($c) => $line($c[0]) + ['receipt_id' => (int)$c[1]['id']], array_slice($clocked, 1)),
+               'not_clocked' => array_map(fn($x) => $line($x[0], $x[1]), $skipped)];
+    }
+    // Nothing clocked: the answer for the first match, as before.
+    $entry = $matches[0];
+    $more = ['also_clocked' => [], 'not_clocked' => array_values(array_map(fn($x) => $line($x[0], $x[1]), array_filter($skipped, fn($x) => $x[0]['id'] !== $entry['id'])))];
+    $race = $raceOf($entry); $club = $clubOf($race);
     $base = ['race_id' => (int)$race['id'], 'race' => $race['name'], 'pigeon_ring' => $entry['pigeon_ring']];
     if (!in_array((int)$entry['member_id'], $on, true)) {
-        return ['status' => 'rejected'] + $base + ['message' => "This sticker is entered in {$race['name']} ($club), which is switched Off. Turn it On in Settings → My clubs, then try again."];
+        return ['status' => 'rejected'] + $base + ['message' => "This sticker is entered in {$race['name']} ($club), which is switched Off. Turn it On in Settings → My clubs, then try again."] + $more;
     }
     $clock = row('SELECT * FROM clock_events WHERE race_entry_id = ?', [$entry['id']]);
     if ($clock) {
         return ['status' => 'duplicate'] + $base + ['message' => 'This pigeon already has a receipt.', 'receipt_id' => (int)$clock['id'],
-            'received_at_utc' => format_value($clock['received_at_utc'], 'timestamp'), 'barcode' => $entry['barcode'], 'club_name' => $club] + clock_receipt_details($entry, $clock);
+            'received_at_utc' => format_value($clock['received_at_utc'], 'timestamp'), 'barcode' => $entry['barcode'], 'club_name' => $club] + clock_receipt_details($entry, $clock) + $more;
     }
-    if ($race['status'] !== 'open') return ['status' => 'rejected'] + $base + ['message' => "This sticker is entered in {$race['name']} ($club), which is not open for clocking."];
-    $now = now_utc();
-    if ($race['release_at_utc'] === null || $now <= $race['release_at_utc']) return ['status' => 'rejected'] + $base + ['message' => "{$race['name']} ($club) has not been released yet."];
-    $clock = new_clock($entry, $now, 'barcode');
-    return ['status' => 'accepted'] + $base + ['message' => "Clocked in {$race['name']} ($club). Server time recorded, provisional until the club verifies it.", 'receipt_id' => (int)$clock['id'],
-        'received_at_utc' => format_value($clock['received_at_utc'], 'timestamp'), 'barcode' => $entry['barcode'], 'club_name' => $club] + clock_receipt_details($entry, $clock);
+    if ($race['status'] !== 'open') return ['status' => 'rejected'] + $base + ['message' => "This sticker is entered in {$race['name']} ($club), which is not open for clocking."] + $more;
+    return ['status' => 'rejected'] + $base + ['message' => "{$race['name']} ($club) has not been released yet."] + $more;
 }
 
 // ---- Rules on saved rows (called from hooks.php) ---------------------------------------------------

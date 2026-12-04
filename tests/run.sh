@@ -23,7 +23,9 @@ BASE=http://127.0.0.1:$PORT node tests/api.cjs
 # Notifications: queued for the race opening and the test, then tried (the test
 # address cannot be reached, so each is marked sent with an error).
 PUSH=$("${MYSQL[@]}" -N "$DB_NAME" -e "SELECT CONCAT(COUNT(*), '/', SUM(sent_at IS NOT NULL), '/', SUM(error LIKE 'Push service:%')) FROM push_outbox WHERE tag IN ('test') OR tag LIKE 'race-%'")
-[ "$PUSH" = "2/2/2" ] || { echo "push outbox: expected 2/2/2 (queued/tried/error), got $PUSH"; exit 1; }
+# Every one queued was tried (the race tests open more races, so at least 2).
+IFS=/ read -r PQ PT PE <<<"$PUSH"
+[ "$PQ" -ge 2 ] && [ "$PQ" = "$PT" ] && [ "$PT" = "$PE" ] || { echo "push outbox: expected n/n/n with n >= 2 (queued/tried/error), got $PUSH"; exit 1; }
 echo "Notifications queued and sent after the answer: OK ($PUSH)"
 # The every-minute job (tools/cron.php) runs without errors and leaves its mark.
 CRON=$(AVILONX_CONFIG="$TMP/config.php" php tools/cron.php)
