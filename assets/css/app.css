@@ -2386,3 +2386,5 @@ body:is([data-view="clocking"],[data-view="member-clocking"]) .topbar::after{bac
   .table-scroll.scroll-x table td::before{content:none}
   .table-scroll.scroll-x table th:first-child,.table-scroll.scroll-x table td:first-child{position:sticky;left:0;z-index:1;background:#fff}
 }
+.result-filters{display:flex;flex-wrap:wrap;gap:8px 12px;margin:0 0 12px}
+.result-filters .result-filter{min-width:160px;flex:1 1 160px;max-width:240px}

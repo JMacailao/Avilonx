@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../format.dart';
 import '../widgets/common.dart';
+import '../widgets/result_filters.dart';
 import '../widgets/results_table.dart';
 import '../widgets/share_results.dart';
 
@@ -22,6 +23,8 @@ class _ResultsScreenState extends State<ResultsScreen> {
   String _date = phToday();
   Future<List<Map<String, dynamic>>>? _rows;
   String? _error;
+  Map<String, dynamic> _choices = const {};
+  Map<String, String> _filters = {};
 
   @override
   void initState() {
@@ -46,7 +49,13 @@ class _ResultsScreenState extends State<ResultsScreen> {
 
   void _show() {
     if (_clubId == null) return;
-    setState(() => _rows = Api.results(_clubId!, _date).then((rows) {
+    // Category, race type, pooling, remark: the ranks start again at 1 within the filter.
+    Api.resultFilters(_clubId!, _date).then((c) {
+      if (mounted) setState(() => _choices = c);
+    }).catchError((_) {
+      if (mounted) setState(() => _choices = const {});
+    });
+    setState(() => _rows = Api.results(_clubId!, _date, filterParams(_filters)).then((rows) {
           rows.sort((a, b) {
             if ((a['disqualified'] == true) != (b['disqualified'] == true)) return a['disqualified'] == true ? 1 : -1;
             final sa = (a['speed_m_per_min'] as num?)?.toDouble() ?? -1, sb = (b['speed_m_per_min'] as num?)?.toDouble() ?? -1;
@@ -92,6 +101,17 @@ class _ResultsScreenState extends State<ResultsScreen> {
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(onPressed: _pickDate, icon: const Icon(Icons.calendar_today_outlined), label: Text('Race date: $_date')),
+                  if (_choices.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    ResultFilters(
+                      choices: _choices,
+                      value: _filters,
+                      onChanged: (f) {
+                        _filters = f;
+                        _show();
+                      },
+                    ),
+                  ],
                 ]),
               ),
               const SizedBox(height: 12),
