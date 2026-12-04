@@ -44,6 +44,7 @@ class _ClockScreenState extends State<ClockScreen> {
   Future<void> _sendSticker() async {
     final code = _code.text.trim();
     if (code.isEmpty) return showMessage(context, 'Type or scan the scratch code.', error: true);
+    if (sixDigitCode(code) == null) return showMessage(context, 'The scratch code is 6 digits.', error: true);
     setState(() {
       _sending = true;
       _last = null;
@@ -140,7 +141,7 @@ class _ClockScreenState extends State<ClockScreen> {
         title: 'Clock with sticker scratch code',
         icon: Icons.qr_code_2,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          StickerScanBox(onCode: _codeRead),
+          StickerScanBox(onCode: _codeRead, accept: sixDigitCode, frameOnly: true, skippedHint: 'Only the 6-digit scratch code is read. Aim the frame at it.'),
           const SizedBox(height: 16),
           const Text('Scratch code', style: TextStyle(fontWeight: FontWeight.w700)),
           CodeSendRow(
@@ -148,6 +149,8 @@ class _ClockScreenState extends State<ClockScreen> {
             onSend: _sendSticker,
             busy: _sending,
             fieldKey: const Key('sticker-code'),
+            sixDigits: true,
+            hint: '6-digit scratch code',
             sendKey: const Key('sticker-send'),
             onChanged: (_) => _last == null ? null : setState(() => _last = null),
           ),

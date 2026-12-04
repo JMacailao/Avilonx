@@ -61,3 +61,67 @@ List<Map<String, dynamic>> searchMembers(List<Map<String, dynamic>> members, Str
 }
 
 const raceStatuses = [('draft', 'Draft'), ('open', 'Open'), ('closed', 'Closed')];
+
+// ---- Member requests: possible duplicates -------------------------------------------------
+String _matchText(Map m) => '${m['full_name'] ?? '—'} (ID ${m['member_no'] ?? '—'}, ${(m['loft_name'] ?? '').toString().isEmpty ? 'no loft name' : m['loft_name']})';
+
+/// The warning lines for a member request (empty: the name and loft name are new to
+/// the club). The server finds the matches, ignoring capitals and extra spaces.
+List<String> duplicateLines(Map<String, dynamic> request) {
+  final names = List<Map>.from(request['name_matches'] ?? const []), lofts = List<Map>.from(request['loft_matches'] ?? const []);
+  return [
+    if (names.isNotEmpty) 'Name already in your club: ${names.map(_matchText).join('; ')}',
+    if (lofts.isNotEmpty) 'Loft name already in your club: ${lofts.map(_matchText).join('; ')}',
+  ];
+}
+const newToClubText = 'Name and loft name are new to your club.';
+
+/// The members a request can be merged into (name or loft matches, each once).
+List<Map<String, dynamic>> mergeCandidates(Map<String, dynamic> request) {
+  final seen = <Object?>{};
+  return [
+    for (final m in [...?request['name_matches'] as List?, ...?request['loft_matches'] as List?])
+      if (seen.add((m as Map)['id'])) Map<String, dynamic>.from(m),
+  ];
+}
+String mergeLabel(Map<String, dynamic> m) => 'Merge into ${_matchText(m)}${m['has_login'] == true ? ' · has their own login' : ''}';
+
+// ---- Change history ------------------------------------------------------------------------
+const _historyTables = {'races': 'Race', 'race_entries': 'Race entry', 'clock_events': 'Clocking', 'pigeons': 'Bird', 'password_reset': 'Password', 'member_link': 'Account merged'};
+const _historyActions = {'insert': 'added', 'update': 'changed', 'delete': 'deleted'};
+const _historyHidden = {'id', 'created_at', 'updated_at', 'club_id'};
+
+Map<String, dynamic> _json(Object? value) {
+  if (value is Map) return Map<String, dynamic>.from(value);
+  return {};
+}
+
+/// "Race entry changed", "Clocking added"… for one Change history row.
+String historyTitle(Map<String, dynamic> row) {
+  final event = _json(row['new_data'])['event'];
+  if (event != null) return '$event';
+  return '${_historyTables[row['table_name']] ?? row['table_name']} ${_historyActions[row['action']] ?? row['action']}';
+}
+
+/// What the row is about (race name, ring number…), from its new or old data.
+String historyWhat(Map<String, dynamic> row) {
+  final d = {..._json(row['old_data']), ..._json(row['new_data'])};
+  for (final k in ['name', 'pigeon_ring', 'ring_number', 'member', 'event']) {
+    final v = d[k];
+    if (v != null && '$v'.trim().isNotEmpty) return '$v';
+  }
+  return row['row_id'] == null ? '' : '#${row['row_id']}';
+}
+
+/// The fields a change touched: "status: draft → open" (at most [max]).
+List<String> historyChanges(Map<String, dynamic> row, {int max = 6}) {
+  if (row['action'] != 'update') return const [];
+  final before = _json(row['old_data']), after = _json(row['new_data']);
+  final out = <String>[];
+  for (final k in after.keys) {
+    if (_historyHidden.contains(k) || '${before[k]}' == '${after[k]}') continue;
+    out.add('${k.replaceAll('_', ' ')}: ${before[k] ?? '—'} → ${after[k] ?? '—'}');
+    if (out.length == max) break;
+  }
+  return out;
+}

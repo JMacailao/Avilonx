@@ -1,0 +1,217 @@
+<?php
+// Overall results (club administrators and staff): a category such as SUPERSET
+// (entry code SS) or KNOCKOUT1 (K1) over one or more laps (races), each lap with
+// its own speed cutoff and points, computed like the club's Excel workflow
+// (MCHPFC race results guide):
+//   1. Entries of each lap whose entry remarks include the exact code (CR/SS:
+//      tokens split on "/", so OC is not OCP and K1 is not K12).
+//   2. One bird = the member's loft name + the ring number (capitals and extra
+//      spaces ignored), across laps.
+//   3. A clocking at or above the lap's cutoff (m/min) earns the lap's points and
+//      its speed; below the cutoff (or not clocked) the bird stays listed with a
+//      blank speed and points. Knockout: from that lap the bird is K.O. (red, at
+//      the bottom) and later laps do not count.
+//   4. Rank by total points, then total speed (highest first). Birds without
+//      points are listed without a rank.
+//   5. Checks: the same bird twice in a lap, and one ring under two lofts, are
+//      flagged for review (the first entry is used, nothing is guessed).
+declare(strict_types=1);
+
+const OVERALL_TABLE = "CREATE TABLE IF NOT EXISTS overall_categories (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  club_id BIGINT NOT NULL,
+  name VARCHAR(80) NOT NULL,
+  entry_code VARCHAR(20) NOT NULL,
+  kind VARCHAR(10) NOT NULL DEFAULT 'standard',
+  laps LONGTEXT NOT NULL,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  UNIQUE KEY overall_categories_name (club_id, name),
+  CONSTRAINT overall_categories_kind CHECK (kind IN ('standard', 'knockout')),
+  CONSTRAINT overall_categories_club FOREIGN KEY (club_id) REFERENCES clubs(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci";
+
+function ensure_overall_schema(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    db()->exec(OVERALL_TABLE);
+}
+
+function overall_club(): int
+{
+    if (!can_manage_club_data() || current_club_id() === null) deny('Club administrator or staff account required.');
+    ensure_overall_schema();
+    return (int)current_club_id();
+}
+
+// "SS", " ss " → "SS"; a code is one token (no slash or spaces).
+function overall_code(?string $code): string
+{
+    $c = strtoupper(trim((string)$code));
+    if ($c === '' || strlen($c) > 20 || !preg_match('/^[A-Z0-9_.+-]+$/', $c)) fail('Entry code: one code such as SS, CR, K1 or 3L (letters and numbers, no spaces or slashes).');
+    return $c;
+}
+// The entry codes of an entry: its remarks, each split on "/" (exact tokens).
+function overall_tokens($remarks): array
+{
+    $list = is_array($remarks) ? $remarks : (json_decode((string)$remarks, true) ?: []);
+    $out = [];
+    foreach ($list as $r) foreach (explode('/', (string)$r) as $t) { $t = strtoupper(trim($t)); if ($t !== '') $out[$t] = true; }
+    return array_keys($out);
+}
+function overall_key_text(?string $text): string { return strtoupper(trim((string)preg_replace('/\s+/u', ' ', (string)$text))); }
+
+// Checks and cleans a category's laps: [{race_id, cutoff, points}], races of this club, each once.
+function overall_laps($laps, int $club): array
+{
+    if (!is_array($laps) || !$laps) fail('Add at least one lap (a race).');
+    if (count($laps) > 20) fail('At most 20 laps.');
+    $out = []; $seen = [];
+    foreach (array_values($laps) as $i => $l) {
+        $race = (int)($l['race_id'] ?? 0); $n = $i + 1;
+        if (!val('SELECT 1 FROM races WHERE id = ? AND club_id = ?', [$race, $club])) fail("Lap $n: choose a race of your club.");
+        if (isset($seen[$race])) fail("Lap $n: that race is already lap {$seen[$race]}.");
+        $seen[$race] = $n;
+        $cutoff = $l['cutoff'] ?? null; $points = $l['points'] ?? null;
+        if (!is_numeric($cutoff) || (float)$cutoff < 0 || (float)$cutoff > 5000) fail("Lap $n: the cutoff is a speed in m/min, for example 700 or 800.");
+        if (!is_numeric($points) || (float)$points <= 0 || (float)$points > 100) fail("Lap $n: points per valid clock, for example 1.0 or 1.3.");
+        $out[] = ['race_id' => $race, 'cutoff' => round((float)$cutoff, 3), 'points' => round((float)$points, 3)];
+    }
+    return $out;
+}
+
+function overall_category_out(array $r): array
+{
+    return ['id' => (int)$r['id'], 'name' => $r['name'], 'entry_code' => $r['entry_code'], 'kind' => $r['kind'],
+        'laps' => json_decode((string)$r['laps'], true) ?: [], 'updated_at' => format_value($r['updated_at'], 'timestamptz')];
+}
+
+// ---- The computation ---------------------------------------------------------------------
+function overall_compute(int $club, string $code, string $kind, array $laps): array
+{
+    $knockout = $kind === 'knockout';
+    $lapInfo = []; $birds = []; $flags = []; $ringLofts = [];
+    foreach ($laps as $i => $l) {
+        $race = row('SELECT id, name, lap, release_at_utc, status, requires_show_up FROM races WHERE id = ? AND club_id = ?', [$l['race_id'], $club]);
+        $info = ['lap' => $i + 1, 'race_id' => (int)$l['race_id'], 'race_name' => $race['name'] ?? '(deleted race)', 'race_lap' => $race && $race['lap'] !== null ? (int)$race['lap'] : null,
+            'cutoff' => (float)$l['cutoff'], 'points' => (float)$l['points'], 'released' => $race !== null && $race['release_at_utc'] !== null,
+            'release_at_utc' => $race ? format_value($race['release_at_utc'], 'timestamp') : null, 'found' => 0, 'valid' => 0, 'below' => 0, 'not_clocked' => 0];
+        if ($race) {
+            $entries = rows("SELECT e.id, e.pigeon_ring, e.remarks, e.distance_m, m.loft_name, c.received_at_utc, c.verification
+                               FROM race_entries e JOIN members m ON m.id = e.member_id
+                               LEFT JOIN clock_events c ON c.race_entry_id = e.id
+                              WHERE e.race_id = ? ORDER BY e.id", [$race['id']]);
+            $inLap = [];
+            foreach ($entries as $e) {
+                if (!in_array($code, overall_tokens($e['remarks']), true)) continue;
+                $loft = trim((string)$e['loft_name']); $ring = trim((string)$e['pigeon_ring']);
+                $key = overall_key_text($loft) . '|' . overall_key_text($ring);
+                if (isset($inLap[$key])) { $flags[] = "Lap {$info['lap']}: ring $ring ($loft) is entered twice with $code. The first entry is used; check the entries."; continue; }
+                $inLap[$key] = true;
+                $ringLofts[overall_key_text($ring)][overall_key_text($loft)] = "$ring ($loft)";
+                $info['found']++;
+                // Speed from the release to the clocking (a rejected clocking, or a provisional one in a
+                // closed race that needed Show up, is no clocking), as on the public results.
+                $speed = null;
+                $dq = $e['verification'] === 'provisional' && $race['status'] === 'closed' && (int)$race['requires_show_up'] === 1;
+                if ($race['release_at_utc'] !== null && $e['received_at_utc'] !== null && $e['verification'] !== 'rejected' && !$dq) {
+                    $seconds = seconds_between($race['release_at_utc'], $e['received_at_utc']);
+                    if ($seconds > 0) $speed = round((float)$e['distance_m'] * 60 / $seconds, 3);
+                }
+                $ok = $speed !== null && $speed >= $info['cutoff'];
+                if ($info['released']) {
+                    if ($ok) $info['valid']++; elseif ($speed !== null) $info['below']++; else $info['not_clocked']++;
+                }
+                $birds[$key] ??= ['loft_name' => $loft, 'ring' => $ring, 'laps' => []];
+                $birds[$key]['laps'][$i] = ['entered' => true, 'clocked_speed' => $speed, 'ok' => $ok];
+            }
+        }
+        $lapInfo[] = $info;
+    }
+    foreach ($ringLofts as $lofts) if (count($lofts) > 1) $flags[] = 'Ring ' . implode(' and ', array_values($lofts)) . ': the same ring under different lofts. Check the loft names.';
+
+    $rows = [];
+    foreach ($birds as $b) {
+        $cells = []; $points = 0.0; $speedSum = 0.0; $ko = null; $started = false;
+        foreach ($lapInfo as $i => $info) {
+            $lap = $b['laps'][$i] ?? null;
+            $cell = ['speed' => null, 'points' => null, 'entered' => $lap !== null, 'note' => null];
+            if ($lap !== null) $started = true;
+            if (!$info['released']) { $cell['note'] = $lap ? 'not raced yet' : null; $cells[] = $cell; continue; }
+            if ($knockout && $ko !== null) { $cell['note'] = 'K.O.'; $cells[] = $cell; continue; }
+            if ($lap && $lap['ok']) {
+                $cell['speed'] = $lap['clocked_speed']; $cell['points'] = $info['points'];
+                $points += $info['points']; $speedSum += $lap['clocked_speed'];
+            } else {
+                $cell['note'] = !$lap ? 'not entered' : ($lap['clocked_speed'] === null ? 'no clocking' : 'below cutoff');
+                // Knockout: from the bird's first lap, a lap without a valid clocking puts it out.
+                if ($knockout && $started) { $ko = $info['lap']; $cell['note'] = 'K.O.'; }
+            }
+            $cells[] = $cell;
+        }
+        $rows[] = ['rank' => null, 'status' => $knockout ? ($ko === null ? 'live' : 'ko') : null, 'ko_lap' => $ko,
+            'loft_name' => $b['loft_name'], 'ring' => $b['ring'], 'laps' => $cells,
+            'total_points' => round($points, 3), 'total_speed' => round($speedSum, 3)];
+    }
+    // Total points, then total speed (highest first); knockout: LIVE before K.O.
+    usort($rows, fn($a, $b) => [$a['status'] === 'ko', -$a['total_points'], -$a['total_speed'], overall_key_text($a['loft_name']), overall_key_text($a['ring'])]
+                            <=> [$b['status'] === 'ko', -$b['total_points'], -$b['total_speed'], overall_key_text($b['loft_name']), overall_key_text($b['ring'])]);
+    $rank = 0; $prev = null;
+    foreach ($rows as $pos => &$r) {
+        if ($r['status'] === 'ko' || $r['total_points'] <= 0) continue;
+        $tie = [$r['total_points'], $r['total_speed']];
+        if ($tie !== $prev) $rank = $pos + 1;
+        $r['rank'] = $rank; $prev = $tie;
+    }
+    unset($r);
+    return ['entry_code' => $code, 'kind' => $kind, 'laps' => $lapInfo, 'rows' => $rows, 'flags' => array_values(array_unique($flags)),
+        'counts' => ['birds' => count($rows), 'ranked' => count(array_filter($rows, fn($r) => $r['rank'] !== null)),
+                     'ko' => count(array_filter($rows, fn($r) => $r['status'] === 'ko'))]];
+}
+
+function overall_functions(): array
+{
+    return [
+        'admin_overall_categories' => function ($a) {
+            $club = overall_club();
+            return array_map('overall_category_out', rows('SELECT * FROM overall_categories WHERE club_id = ? ORDER BY name', [$club]));
+        },
+        'admin_save_overall_category' => function ($a) {
+            $club = overall_club();
+            $name = trim((string)($a['p_name'] ?? ''));
+            if (mb_strlen($name) < 1 || mb_strlen($name) > 80) fail('Give the category a name, for example SUPERSET or KNOCKOUT1.');
+            $code = overall_code($a['p_entry_code'] ?? null);
+            $kind = ($a['p_kind'] ?? 'standard') === 'knockout' ? 'knockout' : 'standard';
+            $laps = json_encode(overall_laps($a['p_laps'] ?? null, $club));
+            $id = isset($a['p_id']) && $a['p_id'] !== null ? (int)$a['p_id'] : null;
+            if (val('SELECT 1 FROM overall_categories WHERE club_id = ? AND name = ? AND NOT (id <=> ?)', [$club, $name, $id])) fail("There is already a category named $name.", '23505', 409);
+            if ($id !== null) {
+                if (!val('SELECT 1 FROM overall_categories WHERE id = ? AND club_id = ?', [$id, $club])) fail('Category not found.', '22023', 404);
+                q('UPDATE overall_categories SET name = ?, entry_code = ?, kind = ?, laps = ?, updated_at = UTC_TIMESTAMP(6) WHERE id = ?', [$name, $code, $kind, $laps, $id]);
+            } else {
+                q('INSERT INTO overall_categories (club_id, name, entry_code, kind, laps) VALUES (?, ?, ?, ?, ?)', [$club, $name, $code, $kind, $laps]);
+                $id = (int)db()->lastInsertId();
+            }
+            return overall_category_out(row('SELECT * FROM overall_categories WHERE id = ?', [$id]));
+        },
+        'admin_delete_overall_category' => function ($a) {
+            $club = overall_club();
+            q('DELETE FROM overall_categories WHERE id = ? AND club_id = ?', [(int)($a['p_id'] ?? 0), $club]);
+            return null;
+        },
+        // A saved category (p_id), or one not saved yet (p_entry_code, p_kind, p_laps).
+        'admin_overall_results' => function ($a) {
+            $club = overall_club();
+            if (isset($a['p_id']) && $a['p_id'] !== null) {
+                $c = row('SELECT * FROM overall_categories WHERE id = ? AND club_id = ?', [(int)$a['p_id'], $club]);
+                if (!$c) fail('Category not found.', '22023', 404);
+                $laps = array_values(array_filter(json_decode((string)$c['laps'], true) ?: [], fn($l) => val('SELECT 1 FROM races WHERE id = ? AND club_id = ?', [$l['race_id'] ?? 0, $club])));
+                return ['category' => overall_category_out($c)] + overall_compute($club, $c['entry_code'], $c['kind'], $laps);
+            }
+            $code = overall_code($a['p_entry_code'] ?? null);
+            return ['category' => null] + overall_compute($club, $code, ($a['p_kind'] ?? '') === 'knockout' ? 'knockout' : 'standard', overall_laps($a['p_laps'] ?? null, $club));
+        },
+    ];
+}

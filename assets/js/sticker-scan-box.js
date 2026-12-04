@@ -1,12 +1,14 @@
 // Sticker scanning on the page itself (member Clocking → Sticker, club Clocking):
 // a camera box on top (tap to start; it reads the code, fills it in and stops by
 // itself), the code line with SEND beside it, and the answer under it.
+// Members: only what is inside the orange frame is read, and only a 6-digit
+// scratch code is taken (other barcodes, such as the reference number, are skipped).
 import { escapeHTML } from './shared.js';
 
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/+esm';
 
 // The box, the code line with SEND, and the answer. name: the input's name.
-export function scanBoxHtml({ name = 'barcode', id = 'scan-code', label = 'Scratch code', placeholder = 'Scan or type the code', attrs = '' } = {}) {
+export function scanBoxHtml({ name = 'barcode', id = 'scan-code', label = 'Scratch code', placeholder = 'Scan or type the code', attrs = '', maxlength = 120 } = {}) {
   return `<div class="scan-box" data-scan-box>
       <button type="button" class="scan-box-start" data-scan-start aria-label="Start the camera to scan the sticker">
         <span class="scan-box-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 12h8M10 9v6M14 9v6"/></svg></span>
@@ -18,7 +20,7 @@ export function scanBoxHtml({ name = 'barcode', id = 'scan-code', label = 'Scrat
       <p class="scan-box-hint" data-scan-hint aria-live="polite">Tap to scan the sticker</p>
     </div>
     <div class="scan-send">
-      <label class="scan-send-field"><span>${escapeHTML(label)}</span><input id="${escapeHTML(id)}" name="${escapeHTML(name)}" required maxlength="120" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="${escapeHTML(placeholder)}" ${attrs}></label>
+      <label class="scan-send-field"><span>${escapeHTML(label)}</span><input id="${escapeHTML(id)}" name="${escapeHTML(name)}" required maxlength="${Number(maxlength)}" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="${escapeHTML(placeholder)}" ${attrs}></label>
       <button class="scan-send-button" type="submit" data-scan-send>SEND</button>
     </div>
     <div class="scan-result" data-scan-result hidden></div>`;
@@ -34,8 +36,22 @@ const cameraMessage = error => {
   return 'Could not start the camera. Tap to try again, or type the code.';
 };
 
+// The member's scratch code: exactly 6 digits, else null.
+export const sixDigitCode = text => { const code = String(text ?? '').trim(); return /^[0-9]{6}$/.test(code) ? code : null; };
+
+// The part of the video inside the orange frame, in video pixels (the video fills
+// the box with object-fit: cover).
+export function frameCrop({ boxWidth, boxHeight, videoWidth, videoHeight, frame }) {
+  const scale = Math.max(boxWidth / videoWidth, boxHeight / videoHeight);
+  const ox = (boxWidth - videoWidth * scale) / 2, oy = (boxHeight - videoHeight * scale) / 2;
+  const x = Math.max(0, (frame.left - ox) / scale), y = Math.max(0, (frame.top - oy) / scale);
+  return { x, y, width: Math.min(videoWidth - x, frame.width / scale), height: Math.min(videoHeight - y, frame.height / scale) };
+}
+
 // Starts the camera on tap; onCode(code) gets the code read. Returns stop().
-export function bindScanBox(root, { onCode }) {
+// accept(text): the code to take, or null to skip it and keep scanning.
+// frameOnly: read only what is inside the orange frame.
+export function bindScanBox(root, { onCode, accept = text => String(text || '').trim() || null, frameOnly = false, skipped = 'Only the code is read. Aim the frame at it.' }) {
   const box = root.querySelector('[data-scan-box]');
   if (!box) return () => {};
   const video = box.querySelector('[data-scan-video]'), start = box.querySelector('[data-scan-start]'), hint = box.querySelector('[data-scan-hint]');
@@ -63,12 +79,33 @@ export function bindScanBox(root, { onCode }) {
       box.dataset.state = 'scanning'; say("Point the camera at the sticker's code");
       const { BrowserMultiFormatReader } = await import(ZXING);
       if (current !== session) return;
-      controls = await new BrowserMultiFormatReader().decodeFromStream(stream, video, result => {
-        const code = String(result?.getText?.() || '').trim();
-        if (!code || current !== session) return;
+      const reader = new BrowserMultiFormatReader();
+      const take = text => {
+        if (current !== session) return;
+        const code = accept(text);
+        if (!code) { if (String(text || '').trim()) say(skipped); return; }
         off('Code read ✓ · Tap to scan again', 'read');
         onCode(code);
-      });
+      };
+      if (frameOnly && typeof reader.decodeFromCanvas === 'function') {
+        // Only the part inside the frame is decoded, a few times a second.
+        const frameBox = box.querySelector('.scan-box-frame'), canvas = document.createElement('canvas'), context = canvas.getContext('2d', { willReadFrequently: true });
+        const timer = setInterval(() => {
+          if (current !== session || !video.videoWidth) return;
+          const outer = box.getBoundingClientRect(), inner = frameBox.getBoundingClientRect();
+          const crop = frameCrop({ boxWidth: outer.width, boxHeight: outer.height, videoWidth: video.videoWidth, videoHeight: video.videoHeight,
+            frame: { left: inner.left - outer.left, top: inner.top - outer.top, width: inner.width, height: inner.height } });
+          if (crop.width < 8 || crop.height < 8) return;
+          canvas.width = Math.round(crop.width); canvas.height = Math.round(crop.height);
+          context.drawImage(video, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height);
+          let result = null;
+          try { result = reader.decodeFromCanvas(canvas); } catch { /* nothing in the frame yet */ }
+          if (result) take(result.getText());
+        }, 200);
+        controls = { stop: () => clearInterval(timer) };
+      } else {
+        controls = await reader.decodeFromStream(stream, video, result => { if (result) take(result.getText?.()); });
+      }
       if (current !== session) controls?.stop();
     } catch (error) {
       if (current !== session) return;

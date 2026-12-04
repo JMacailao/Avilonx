@@ -1,6 +1,10 @@
 // The camera box above the scratch code (Clocking → Sticker): tap it to start
 // the camera; it reads the sticker's code, fills it in and stops by itself
 // (the camera is never left running in the background).
+// Members: only what is inside the orange frame is read (frameOnly), and only a
+// 6-digit scratch code is taken (accept: sixDigitCode); other barcodes, such as
+// the sticker's reference number, are skipped and the camera keeps looking.
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -8,10 +12,28 @@ import '../theme.dart';
 
 enum ScanBoxState { idle, scanning, read }
 
+/// The member's scratch code: exactly 6 digits, else null.
+String? sixDigitCode(String? text) {
+  final code = (text ?? '').trim();
+  return RegExp(r'^[0-9]{6}$').hasMatch(code) ? code : null;
+}
+
+String? _anyCode(String? text) {
+  final code = (text ?? '').trim();
+  return code.isEmpty ? null : code;
+}
+
+/// The orange frame inside the box (also the scan window when frameOnly).
+const scanFrameInsets = EdgeInsets.fromLTRB(46, 30, 46, 40);
+
 class StickerScanBox extends StatefulWidget {
-  const StickerScanBox({super.key, required this.onCode, this.height = 210});
+  const StickerScanBox({super.key, required this.onCode, this.height = 210, this.accept = _anyCode, this.frameOnly = false, this.skippedHint = 'Only the code is read. Aim the frame at it.'});
   final ValueChanged<String> onCode;
   final double height;
+  /// The code to take from what the camera read, or null to skip it and keep scanning.
+  final String? Function(String? text) accept;
+  final bool frameOnly;
+  final String skippedHint;
 
   @override
   State<StickerScanBox> createState() => StickerScanBoxState();
@@ -21,12 +43,14 @@ class StickerScanBoxState extends State<StickerScanBox> {
   ScanBoxState state = ScanBoxState.idle;
   MobileScannerController? _camera;
   bool _light = false;
+  bool _skipped = false;
 
   void start() {
     _camera?.dispose();
     setState(() {
       _camera = MobileScannerController(detectionSpeed: DetectionSpeed.noDuplicates);
       _light = false;
+      _skipped = false;
       state = ScanBoxState.scanning;
     });
   }
@@ -40,12 +64,19 @@ class StickerScanBoxState extends State<StickerScanBox> {
     camera?.dispose();
   }
 
-  void _found(BarcodeCapture capture) {
-    final value = capture.barcodes.map((b) => b.rawValue).whereType<String>().where((v) => v.trim().isNotEmpty).firstOrNull;
-    if (value == null || state != ScanBoxState.scanning) return;
+  void found(Iterable<String?> values) {
+    if (state != ScanBoxState.scanning) return;
+    final seen = values.where((v) => (v ?? '').trim().isNotEmpty).toList();
+    final value = seen.map(widget.accept).whereType<String>().firstOrNull;
+    if (value == null) {
+      if (seen.isNotEmpty && !_skipped) setState(() => _skipped = true);
+      return;
+    }
     _stop(ScanBoxState.read);
-    widget.onCode(value.trim());
+    widget.onCode(value);
   }
+
+  void _found(BarcodeCapture capture) => found(capture.barcodes.map((b) => b.rawValue));
 
   @override
   void dispose() {
@@ -59,7 +90,7 @@ class StickerScanBoxState extends State<StickerScanBox> {
     final scanning = state == ScanBoxState.scanning && camera != null;
     final hint = switch (state) {
       ScanBoxState.idle => 'Tap to scan the sticker',
-      ScanBoxState.scanning => "Point the camera at the sticker's clocking code",
+      ScanBoxState.scanning => _skipped ? widget.skippedHint : "Point the camera at the sticker's clocking code",
       ScanBoxState.read => 'Code read ✓  ·  Tap to scan again',
     };
     return Semantics(
@@ -74,8 +105,15 @@ class StickerScanBoxState extends State<StickerScanBox> {
             height: widget.height,
             decoration: const BoxDecoration(gradient: RadialGradient(colors: [Color(0xFF3A4552), Color(0xFF11161C)], radius: 1.1)),
             child: Stack(fit: StackFit.expand, children: [
-              if (scanning) MobileScanner(controller: camera, onDetect: _found),
-              const Padding(padding: EdgeInsets.fromLTRB(46, 30, 46, 40), child: CustomPaint(painter: _CornersPainter())),
+              if (scanning)
+                LayoutBuilder(
+                  builder: (context, box) => MobileScanner(
+                    controller: camera,
+                    onDetect: _found,
+                    scanWindow: widget.frameOnly ? scanFrameInsets.deflateRect(Offset.zero & box.biggest) : null,
+                  ),
+                ),
+              const Padding(padding: scanFrameInsets, child: CustomPaint(painter: _CornersPainter())),
               if (!scanning)
                 Center(
                   child: Icon(state == ScanBoxState.read ? Icons.check_circle_outline : Icons.qr_code_scanner,
@@ -156,10 +194,12 @@ class _CornersPainter extends CustomPainter {
 /// The code line with SEND beside it (under the camera box).
 class CodeSendRow extends StatelessWidget {
   const CodeSendRow({super.key, required this.controller, required this.onSend, this.busy = false, this.hint = 'Scan or type the code',
-      this.fieldKey, this.sendKey, this.onChanged, this.capitals = false});
+      this.fieldKey, this.sendKey, this.onChanged, this.capitals = false, this.sixDigits = false});
   final TextEditingController controller;
   final VoidCallback onSend;
   final bool busy, capitals;
+  /// Digits only, at most 6 (the member's scratch code).
+  final bool sixDigits;
   final String hint;
   final Key? fieldKey, sendKey;
   final ValueChanged<String>? onChanged;
@@ -173,6 +213,8 @@ class CodeSendRow extends StatelessWidget {
             autocorrect: false,
             enableSuggestions: false,
             textCapitalization: capitals ? TextCapitalization.characters : TextCapitalization.none,
+            keyboardType: sixDigits ? TextInputType.number : null,
+            inputFormatters: sixDigits ? [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)] : null,
             textInputAction: TextInputAction.send,
             onSubmitted: (_) => onSend(),
             onChanged: onChanged,

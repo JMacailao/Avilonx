@@ -15,12 +15,24 @@ class AvHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
+    // A screen opened from a menu gets a back arrow (the phone's back button works too).
+    final canGoBack = ModalRoute.of(context)?.canPop ?? false;
     return Container(
       decoration: const BoxDecoration(gradient: headerGradient),
-      padding: EdgeInsets.fromLTRB(20, top + 14, 120, 16),
+      padding: EdgeInsets.fromLTRB(canGoBack ? 6 : 20, top + (canGoBack ? 4 : 14), 120, 16),
       constraints: BoxConstraints(minHeight: top + 96),
       child: Stack(clipBehavior: Clip.none, children: [
-        Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (canGoBack)
+            IconButton(
+              key: const Key('header-back'),
+              tooltip: 'Back',
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: const Icon(Icons.arrow_back, color: Colors.white),
+            ),
+          Expanded(child: Padding(
+            padding: EdgeInsets.only(top: canGoBack ? 10 : 0),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           if (club != null && club!.isNotEmpty)
             Text(club!.toUpperCase(), style: const TextStyle(color: Color(0xCCFFFFFF), fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
           const SizedBox(height: 2),
@@ -29,6 +41,8 @@ class AvHeader extends StatelessWidget {
             const SizedBox(height: 4),
             Text(subtitle!, style: const TextStyle(color: Color(0xE6FFFFFF), fontSize: 14)),
           ],
+            ]),
+          )),
         ]),
         Positioned(
           right: -112,

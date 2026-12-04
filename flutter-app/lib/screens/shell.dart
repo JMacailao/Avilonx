@@ -1,4 +1,5 @@
 // The member app: five screens with a bottom bar, like the website on phones.
+// More holds My birds, My coordinates, Join a club and the settings.
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
@@ -41,7 +42,7 @@ class _HomeShellState extends State<HomeShell> {
           NavigationDestination(icon: Icon(Icons.radio_button_checked_outlined), selectedIcon: Icon(Icons.radio_button_checked), label: 'Clocking'),
           NavigationDestination(icon: Icon(Icons.history), label: 'History'),
           NavigationDestination(icon: Icon(Icons.trending_up), label: 'Results'),
-          NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings), label: 'Settings'),
+          NavigationDestination(icon: Icon(Icons.menu), label: 'More'),
         ],
       ),
     );

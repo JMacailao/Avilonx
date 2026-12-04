@@ -1,6 +1,6 @@
-// Club → More: Race entries, Show up, Bird bonding, Race points, Results, My
-// coordinates; administrators also Billing, Club settings and Entry remarks;
-// fingerprint sign-in, the website and sign out.
+// Club → More: every club screen as big tiles in groups (Race day, Members &
+// birds, Places, Club; administrator-only tiles hidden for staff), then the
+// account (fingerprint, reset email), the website and sign out.
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -9,128 +9,138 @@ import '../../config.dart';
 import '../../theme.dart';
 import '../../widgets/biometric_switch.dart';
 import '../../widgets/common.dart';
+import '../../widgets/email_card.dart';
+import '../../widgets/menu_grid.dart';
 import '../my_coordinates.dart';
 import '../results.dart';
 import 'billing.dart';
 import 'birds.dart';
+import 'change_history.dart';
 import 'club_settings.dart';
 import 'entries.dart';
+import 'join_requests.dart';
+import 'overall.dart';
 import 'points.dart';
+import 'readers.dart';
 import 'remarks.dart';
 import 'results_admin.dart';
 import 'showup.dart';
+import 'team.dart';
 
-class ClubMoreScreen extends StatelessWidget {
+class ClubMoreScreen extends StatefulWidget {
   const ClubMoreScreen({super.key, required this.profile, this.club, required this.onSignedOut});
   final Profile profile;
   final String? club;
   final VoidCallback onSignedOut;
 
-  Widget _link(BuildContext context, String key, IconData icon, String title, String subtitle, Widget Function() page) => ListTile(
-        key: Key(key),
-        contentPadding: EdgeInsets.zero,
-        leading: Icon(icon, color: AvColors.blue),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text(subtitle),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page())),
-      );
+  @override
+  State<ClubMoreScreen> createState() => _ClubMoreScreenState();
+}
 
-  void _open(String path) => launchUrl(Uri.parse('$websiteUrl/$path'), mode: LaunchMode.externalApplication);
+class _ClubMoreScreenState extends State<ClubMoreScreen> {
+  int _waiting = 0;
 
   @override
-  Widget build(BuildContext context) => ListView(padding: EdgeInsets.zero, children: [
-        AvHeader(title: 'More', club: club, pigeon: 'pigeon-side'),
+  void initState() {
+    super.initState();
+    _countRequests();
+  }
+
+  /// Member requests waiting: a number on their tile (administrators).
+  Future<void> _countRequests() async {
+    if (!widget.profile.isAdmin) return;
+    try {
+      final n = ((await Api.joinRequests())['requests'] as List? ?? const []).length;
+      if (mounted) setState(() => _waiting = n);
+    } catch (_) {/* older server: no requests */}
+  }
+
+  Future<void> _scanSheet() async {
+    try {
+      final url = await Api.loginLink('pages/admin/entries/index.html?tab=sheet');
+      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    } catch (error) {
+      if (mounted) showMessage(context, errorText(error), error: true);
+    }
+  }
+
+  Future<void> _open(String key) async {
+    final p = widget.profile, club = widget.club;
+    if (key == 'club-scan-sheet') return _scanSheet();
+    final Widget page = switch (key) {
+      'club-entries' => EntriesScreen(club: club),
+      'club-showup' => Scaffold(body: ShowUpScreen(club: club)),
+      'club-race-results' => Scaffold(body: ClubResultsScreen(club: club)),
+      'club-join-requests' => JoinRequestsScreen(club: club),
+      'club-birds' => BirdsScreen(club: club, clubId: p.clubId),
+      'club-readers' => ReadersScreen(club: club),
+      'club-points' => PointsScreen(club: club),
+      'club-coordinates' => Scaffold(body: MyCoordinatesScreen(club: club)),
+      'club-history' => ChangeHistoryScreen(club: club),
+      'club-overall' => OverallResultsScreen(club: club),
+      'club-team' => TeamScreen(profile: p, club: club),
+      'club-billing' => BillingScreen(club: club),
+      'club-settings' => Scaffold(body: ClubSettingsScreen(profile: p, club: club)),
+      'club-remarks' => Scaffold(body: RemarksScreen(club: club)),
+      _ => Scaffold(body: ResultsScreen(club: club, clubId: p.clubId)), // club-results
+    };
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+    if (key == 'club-join-requests') _countRequests();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.profile;
+    return RefreshIndicator(
+      onRefresh: _countRequests,
+      child: ListView(padding: EdgeInsets.zero, children: [
+        AvHeader(title: 'More', club: widget.club, pigeon: 'pigeon-side'),
         Padding(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SectionCard(
-              title: 'Signed in as ${profile.username}',
-              subtitle: profile.isAdmin ? 'Club administrator' : 'Club staff',
-              icon: Icons.badge_outlined,
-              child: BiometricSwitch(username: profile.username),
-            ),
-            const SizedBox(height: 12),
-            SectionCard(
-              title: 'Club',
-              icon: Icons.apps,
-              child: Column(children: [
-                ListTile(
-                  key: const Key('club-scan-sheet'),
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.document_scanner_outlined, color: AvColors.blue),
-                  title: const Text('Scan race sheet', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('Photograph the loading form: opens in the browser, already signed in'),
-                  trailing: const Icon(Icons.open_in_new),
-                  onTap: () async {
-                    try {
-                      final url = await Api.loginLink('pages/admin/entries/index.html?tab=sheet');
-                      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-                    } catch (error) {
-                      if (context.mounted) showMessage(context, errorText(error), error: true);
-                    }
-                  },
-                ),
-                const Divider(),
-                _link(context, 'club-entries', Icons.playlist_add_check, 'Race entries', 'Enter birds in a race, remove entries', () => EntriesScreen(club: club)),
-                const Divider(),
-                _link(context, 'club-showup', Icons.verified_outlined, 'Show up', 'Verify clocked birds at the club with their tag', () => Scaffold(body: ShowUpScreen(club: club))),
-                const Divider(),
-                _link(context, 'club-birds', Icons.flutter_dash, 'Bird bonding', 'Ring, photo and RFID tag of each bird', () => BirdsScreen(club: club, clubId: profile.clubId)),
-                const Divider(),
-                _link(context, 'club-points', Icons.place_outlined, 'Race points', 'Release points and their coordinates', () => PointsScreen(club: club)),
-                const Divider(),
-                _link(context, 'club-race-results', Icons.leaderboard_outlined, 'Results', 'Ranking of each race of the club', () => Scaffold(body: ClubResultsScreen(club: club))),
-                const Divider(),
-                _link(context, 'club-coordinates', Icons.my_location, 'My coordinates', 'Your exact spot from the phone GPS', () => Scaffold(body: MyCoordinatesScreen(club: club))),
-              ]),
-            ),
-            if (profile.isAdmin) ...[
+            if (_waiting > 0) ...[
               const SizedBox(height: 12),
-              SectionCard(
-                title: 'Administrator',
-                icon: Icons.admin_panel_settings_outlined,
-                child: Column(children: [
-                  _link(context, 'club-billing', Icons.account_balance_wallet_outlined, 'Billing', 'Credits, buy credits, credit history', () => BillingScreen(club: club)),
-                  const Divider(),
-                  _link(context, 'club-settings', Icons.settings_outlined, 'Club settings', 'Sticker rule, devices, clocking by chat', () => Scaffold(body: ClubSettingsScreen(profile: profile, club: club))),
-                  const Divider(),
-                  _link(context, 'club-remarks', Icons.label_outline, 'Entry remarks', 'Remarks ticked on race entries', () => Scaffold(body: RemarksScreen(club: club))),
-                ]),
+              Material(
+                color: AvColors.warnBg,
+                borderRadius: BorderRadius.circular(16),
+                child: ListTile(
+                  key: const Key('club-requests-banner'),
+                  leading: const Icon(Icons.person_add_alt_1, color: AvColors.warn),
+                  title: Text('$_waiting member request${_waiting == 1 ? '' : 's'} waiting', style: const TextStyle(fontWeight: FontWeight.w800, color: AvColors.warn)),
+                  trailing: const Icon(Icons.chevron_right, color: AvColors.warn),
+                  onTap: () => _open('club-join-requests'),
+                ),
               ),
             ],
-            const SizedBox(height: 12),
+            MenuGrid(groups: menuFor(clubMenu, admin: p.isAdmin), badges: {'club-join-requests': _waiting}, onOpen: _open),
+            const SizedBox(height: 18),
             SectionCard(
-              child: Column(children: [
-                ListTile(
-                  key: const Key('club-results'),
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.trending_up, color: AvColors.blue),
-                  title: const Text('Race results', style: TextStyle(fontWeight: FontWeight.w700)),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => Scaffold(body: ResultsScreen(club: club, clubId: profile.clubId)))),
-                ),
-                const Divider(),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.open_in_new, color: AvColors.blue),
-                  title: const Text('Open the website', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('Excel imports, printing and the other club tools'),
-                  onTap: () => _open('pages/login/index.html'),
-                ),
-              ]),
+              title: 'Signed in as ${p.username}',
+              subtitle: p.isAdmin ? 'Club administrator' : 'Club staff',
+              icon: Icons.badge_outlined,
+              child: BiometricSwitch(username: p.username),
             ),
             const SizedBox(height: 12),
+            const EmailCard(),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => launchUrl(Uri.parse('$websiteUrl/pages/login/index.html'), mode: LaunchMode.externalApplication),
+              icon: const Icon(Icons.open_in_new),
+              label: const Text('Open the website (Excel import, printing)'),
+            ),
+            const SizedBox(height: 10),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(foregroundColor: AvColors.bad),
               onPressed: () async {
                 await Api.signOut();
-                onSignedOut();
+                widget.onSignedOut();
               },
               icon: const Icon(Icons.logout),
               label: const Text('Sign out'),
             ),
           ]),
         ),
-      ]);
+      ]),
+    );
+  }
 }

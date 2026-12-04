@@ -398,4 +398,36 @@ class Api {
   static Future<Map<String, dynamic>> myClubs() async => Map<String, dynamic>.from(await Backend.rpc('member_my_clubs') as Map);
 
   static Future<void> setClubOn(int clubId, bool on) => Backend.rpc('member_set_club_on', {'p_club_id': clubId, 'p_on': on});
+  /// Every club, to ask to join one (the public results list).
+  static Future<List<Map<String, dynamic>>> allClubs() => resultClubs();
+  static Future<void> joinClub(int clubId, String loftName, String message) =>
+      Backend.rpc('member_join_club', {'p_club_id': clubId, 'p_loft_name': loftName.trim(), 'p_message': message.trim()});
+  static Future<void> cancelJoin(int requestId) => Backend.rpc('member_cancel_join', {'p_request_id': requestId});
+
+  // ---- Member requests (club administrator) -------------------------------------------
+  // Overall results: categories (entry code over laps) and their standings, computed by the server.
+  static Future<List<Map<String, dynamic>>> overallCategories() async =>
+      [for (final c in (await Backend.rpc('admin_overall_categories') as List? ?? const [])) Map<String, dynamic>.from(c as Map)];
+  static Future<Map<String, dynamic>> saveOverallCategory({int? id, required String name, required String code, required String kind, required List<Map<String, dynamic>> laps}) async =>
+      Map<String, dynamic>.from(await Backend.rpc('admin_save_overall_category', {'p_id': id, 'p_name': name.trim(), 'p_entry_code': code.trim(), 'p_kind': kind, 'p_laps': laps}) as Map);
+  static Future<void> deleteOverallCategory(int id) => Backend.rpc('admin_delete_overall_category', {'p_id': id});
+  static Future<Map<String, dynamic>> overallResults(int id) async => Map<String, dynamic>.from(await Backend.rpc('admin_overall_results', {'p_id': id}) as Map);
+  static Future<Map<String, dynamic>> joinRequests() async => Map<String, dynamic>.from(await Backend.rpc('admin_join_requests') as Map);
+  /// [linkMemberIds]: per request, an existing member to merge the account into (null: a new member).
+  static Future<int> decideJoinRequests(List<int> ids, bool approve, List<String>? memberNos, [List<int?>? linkMemberIds]) async {
+    final data = await Backend.rpc('admin_decide_join_requests', {'p_ids': ids, 'p_approve': approve, 'p_member_nos': memberNos, 'p_link_member_ids': linkMemberIds});
+    return data is Map ? ((data['done'] as num?)?.toInt() ?? 0) : 0;
+  }
+
+  // ---- My birds (member) ------------------------------------------------------------------
+  static Future<List<Map<String, dynamic>>> myBirds(List<int> memberIds) async => memberIds.isEmpty
+      ? []
+      : Backend.select('pigeons', '*', filters: [['member_id', 'in', memberIds]], order: [['status', true], ['ring_number', true]]);
+
+  // ---- Email for password resets ----------------------------------------------------------
+  static Future<Map<String, dynamic>> emailStatus() async => Map<String, dynamic>.from(await Backend.rpc('account_email_status') as Map);
+  static Future<Map<String, dynamic>> setEmail(String? email) async =>
+      Map<String, dynamic>.from(await Backend.rpc('account_set_email', {'p_email': (email ?? '').trim().isEmpty ? null : email!.trim()}) as Map);
+  static Future<Map<String, dynamic>> sendEmailConfirmation() async =>
+      Map<String, dynamic>.from(await Backend.call('functions/avilonx-password-reset', {'action': 'confirm'}) as Map);
 }

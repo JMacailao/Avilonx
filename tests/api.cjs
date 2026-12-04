@@ -340,21 +340,70 @@ function client() {
     `same name found despite capitals and spaces (${JSON.stringify(dupe?.name_matches)})`);
   check(dupe?.loft_matches?.length === 1 && dupe.loft_matches[0].full_name === 'Ana Cruz', `same loft name found despite capitals and spaces (${JSON.stringify(dupe?.loft_matches)})`);
   check(fresh && !fresh.name_matches.length && !fresh.loft_matches.length, `a new name and loft: no matches (${JSON.stringify(fresh)})`);
-  // Same full name AND loft name as a member already in the club: approving joins the
-  // account to that member (no duplicate member). Ana Cruz already has her own login,
-  // so that request cannot be merged and stays waiting.
-  check(dupe?.merge_into?.status === 'taken' && fresh?.merge_into === null, `merge target shown (${JSON.stringify([dupe?.merge_into, fresh?.merge_into])})`);
-  check(/already in your club with another login/.test((await admin.rpc('admin_decide_join_requests', { p_ids: [dupe?.id], p_approve: true, p_member_nos: ['999'] })).error?.message || ''), 'merge refused: that member already has a login');
-  const carlo = (await admin.q('members', 'insert', { values: { member_no: 'C-7', full_name: 'Carlo Diaz', loft_name: 'Sun Loft', latitude: 14, longitude: 121 }, returning: 'id', single: 'single' })).data;
+
+  // Approve by merging the account into an existing member of the club (no login of
+  // its own): same Member ID, no new member. A member with a login cannot be merged into.
+  check(dupe?.suggested_member_id === null && dupe?.name_matches?.[0]?.has_login === true, `member with a login is not suggested (${JSON.stringify(dupe)})`);
+  const refused = await admin.rpc('admin_decide_join_requests', { p_ids: [dupe?.id], p_approve: true, p_member_nos: [''], p_link_member_ids: [dupe?.name_matches?.[0]?.id] });
+  check(/already has their own login/.test(refused.error?.message || ''), `merge into a member with a login refused (${JSON.stringify(refused)})`);
+  const carlo = (await admin.q('members', 'insert', { values: { member_no: 'CS-1', full_name: 'Carlo Santos', loft_name: 'Santos Loft', latitude: 14, longitude: 121 }, returning: 'id', single: 'single' })).data;
+  const carloAsk = client();
+  check(!(await asker('D-3', 'carlo  SANTOS', 'santos loft', 'carlo1')).error && !(await carloAsk.login('carlo1', 'askpass12')).error, 'Carlo asks to join club 1');
+  const carloReq = ((await admin.rpc('admin_join_requests')).data?.requests || []).find(r => r.full_name === 'carlo  SANTOS');
+  check(carloReq?.suggested_member_id === carlo?.id && carloReq.name_matches[0].has_login === false, `same name and loft without a login is suggested (${JSON.stringify(carloReq)})`);
   const membersBefore = (await admin.q('members', 'select', { count: 'exact', head: true })).count;
-  const carloAsk = await asker('D-3', 'carlo   DIAZ', ' sun LOFT ', 'carlo1');
-  const carloReq = ((await admin.rpc('admin_join_requests')).data?.requests || []).find(r => r.full_name === 'carlo   DIAZ');
-  check(!carloAsk.error && carloReq?.merge_into?.status === 'ok' && carloReq.merge_into.id === carlo?.id && carloReq.merge_into.member_no === 'C-7', `merge target found (${JSON.stringify(carloReq?.merge_into)})`);
-  check((await admin.rpc('admin_decide_join_requests', { p_ids: [carloReq?.id], p_approve: true, p_member_nos: ['C-7'] })).data?.done === 1, 'request with the same name and loft approved');
-  check((await admin.q('members', 'select', { count: 'exact', head: true })).count === membersBefore, 'no duplicate member made');
-  const carloUser = client(); await carloUser.login('carlo1', 'askpass12');
-  const carloClubs = (await carloUser.rpc('member_my_clubs')).data?.clubs || [];
-  check(carloClubs.some(c => c.club_id === 1 && c.member_id === carlo?.id && c.member_no === 'C-7'), `account joined to the existing member (${JSON.stringify(carloClubs)})`);
+  const merged = await admin.rpc('admin_decide_join_requests', { p_ids: [carloReq?.id], p_approve: true, p_member_nos: [''], p_link_member_ids: [carlo?.id] });
+  check(merged.data?.done === 1 && (await admin.q('members', 'select', { count: 'exact', head: true })).count === membersBefore, `merged: no new member (${JSON.stringify(merged)})`);
+  const carloClubs = (await carloAsk.rpc('member_my_clubs')).data?.clubs || [];
+  check(carloClubs.some(c => c.club_id === 1 && c.member_id === carlo?.id && c.member_no === 'CS-1'), `the account now has member CS-1 in club 1 (${JSON.stringify(carloClubs)})`);
+  check((await carloAsk.q('members', 'select', { filters: [['id', 'eq', carlo?.id]] })).data?.length === 1, 'the account sees the merged member record');
+  check(/already has their own login/.test((await admin.rpc('admin_decide_join_requests', { p_ids: [fresh?.id], p_approve: true, p_member_nos: [''], p_link_member_ids: [carlo?.id] })).error?.message || ''), 'a merged member cannot be merged into again');
+
+  // Overall results: laps with a cutoff and points, birds = loft name + ring, the
+  // exact entry code (CR/SS counts for SS, OC does not), rank by points then speed.
+  const ov = {};
+  for (const [k, loft] of [['A', 'Alpha Loft'], ['B', 'Beta Loft'], ['D', 'Delta Loft']]) ov[k] = (await admin.q('members', 'insert', { values: { member_no: `OV-${k}`, full_name: `Overall ${k}`, loft_name: loft, latitude: 14, longitude: 121 }, returning: 'id', single: 'single' })).data?.id;
+  for (const n of [701, 702, 703]) await sup.rpc('superadmin_register_sticker', { p_barcode_number: `00000${n}`, p_scratch_code: `${n}${n}` });
+  const lapRace = async name => (await admin.q('races', 'insert', { values: { name, race_point_id: 1, release_location: 'Batangas', release_latitude: 13.9, release_longitude: 121.05, status: 'draft', is_practice: true, requires_bonding: false }, returning: 'id', single: 'single' })).data?.id;
+  const L1 = await lapRace('Overall lap 1'), L2 = await lapRace('Overall lap 2'), L3 = await lapRace('Overall lap 3');
+  const ovEntry = async (race, member, ring, sticker, remarks, minutes) => {
+    const e = (await admin.q('race_entries', 'insert', { values: { race_id: race, member_id: member, pigeon_ring: ring, barcode: `00000${sticker}`, distance_m: 60000, remarks }, returning: 'id', single: 'single' }));
+    if (e.error) failures.push(`overall entry ${ring}: ${e.error.message}`);
+    return { id: e.data?.id, ring, minutes };
+  };
+  const lap1 = [await ovEntry(L1, ov.A, 'OV-1', 701, ['SS'], 60), await ovEntry(L1, ov.B, 'OV-2', 702, ['CR/SS'], 80), await ovEntry(L1, ov.D, 'OV-9', 703, ['OC'], 50)];
+  const lap2 = [await ovEntry(L2, ov.A, 'OV-1', 701, ['SS'], 66.6666667), await ovEntry(L2, ov.B, 'OV-2', 702, ['SS'], 70.5882353)];
+  await ovEntry(L3, ov.D, 'ov-1 ', 703, ['ss'], 1);   // the same ring under another loft
+  const ovRelease = Date.UTC(2026, 0, 4, 0, 0, 0);
+  for (const [race, list] of [[L1, lap1], [L2, lap2]]) {
+    for (const e of list) {
+      const c = await admin.q('clock_events', 'insert', { values: { race_entry_id: e.id, pigeon_ring: e.ring.trim().toUpperCase(), received_at_utc: new Date(ovRelease + e.minutes * 60000).toISOString(), verification: 'verified' } });
+      if (c.error) failures.push(`overall clock ${e.ring}: ${c.error.message}`);
+    }
+    const r = await admin.q('races', 'update', { values: { release_at_utc: new Date(ovRelease).toISOString() }, filters: [['id', 'eq', race]] });
+    if (r.error) failures.push(`overall release: ${r.error.message}`);
+  }
+  const ovLaps = [{ race_id: L1, cutoff: 800, points: 1 }, { race_id: L2, cutoff: 800, points: 1.3 }, { race_id: L3, cutoff: 800, points: 1 }];
+  check((await member.rpc('admin_overall_categories')).error?.code === '42501', 'overall results: club admins and staff only');
+  check(/one code/.test((await admin.rpc('admin_save_overall_category', { p_name: 'Bad', p_entry_code: 'CR/SS', p_laps: ovLaps })).error?.message || ''), 'overall: entry code is one code');
+  check(/choose a race/.test((await admin.rpc('admin_save_overall_category', { p_name: 'Bad', p_entry_code: 'SS', p_laps: [{ race_id: otherRace?.id, cutoff: 800, points: 1 }] })).error?.message || ''), "overall: another club's race refused");
+  const ss = (await admin.rpc('admin_save_overall_category', { p_name: 'SUPERSET', p_entry_code: ' ss ', p_kind: 'standard', p_laps: ovLaps })).data;
+  check(ss?.entry_code === 'SS' && ss.laps.length === 3, `overall category saved (${JSON.stringify(ss)})`);
+  check((await admin.rpc('admin_save_overall_category', { p_name: 'SUPERSET', p_entry_code: 'SS', p_laps: ovLaps })).error?.code === '23505', 'overall: category names are unique');
+  const res = (await staff.rpc('admin_overall_results', { p_id: ss?.id })).data;
+  const byRing = (rows, ring, loft) => rows?.find(r => r.ring === ring && r.loft_name === loft);
+  const a = byRing(res?.rows, 'OV-1', 'Alpha Loft'), b = byRing(res?.rows, 'OV-2', 'Beta Loft'), d = byRing(res?.rows, 'OV-1', 'Delta Loft');
+  check(res?.rows?.length === 3 && !res.rows.some(r => r.ring === 'OV-9'), `overall: only entries with the code SS (CR/SS yes, OC no) (${res?.rows?.map(r => r.ring + '/' + r.loft_name)})`);
+  check(a?.rank === 1 && a.total_points === 2.3 && Math.abs(a.total_speed - 1900) < 0.01 && a.laps[0].speed === 1000 && a.laps[1].points === 1.3, `overall: valid laps add points and speed (${JSON.stringify(a)})`);
+  check(b?.rank === 2 && b.total_points === 1.3 && b.laps[0].speed === null && b.laps[0].note === 'below cutoff' && Math.abs(b.total_speed - 850) < 0.01, `overall: below the cutoff stays blank (${JSON.stringify(b)})`);
+  check(d && d.rank === null && d.total_points === 0 && d.laps[2].note === 'not raced yet' && d.laps[0].note === 'not entered', `overall: no points, no rank (${JSON.stringify(d)})`);
+  check(a?.laps[2].note === null && res?.laps[2].found === 1 && res?.laps[2].released === false && res.laps[0].found === 2 && res.laps[0].valid === 1 && res.laps[0].below === 1, `overall: lap summary, an unreleased lap does not count (${JSON.stringify(res?.laps)})`);
+  check(res?.flags?.length === 1 && /OV-1 \(Alpha Loft\) and OV-1 \(Delta Loft\)/.test(res.flags[0]), `overall: one ring under two lofts is flagged (${JSON.stringify(res?.flags)})`);
+  const ko = (await admin.rpc('admin_overall_results', { p_entry_code: 'SS', p_kind: 'knockout', p_laps: ovLaps })).data;
+  const koB = byRing(ko?.rows, 'OV-2', 'Beta Loft'), koA = byRing(ko?.rows, 'OV-1', 'Alpha Loft');
+  check(koA?.status === 'live' && koA.rank === 1 && koB?.status === 'ko' && koB.ko_lap === 1 && koB.rank === null && koB.laps[1].note === 'K.O.' && koB.total_points === 0 && ko.rows[ko.rows.length - 1].status === 'ko', `overall knockout: below cutoff = K.O. from that lap, at the bottom (${JSON.stringify(ko?.rows)})`);
+  check(!(await admin.rpc('admin_delete_overall_category', { p_id: ss?.id })).error && !(await admin.rpc('admin_overall_categories')).data?.length, 'overall category deleted');
+  await admin.rpc('admin_save_overall_category', { p_name: 'SUPERSET', p_entry_code: 'SS', p_laps: ovLaps });   // for the browser test
 
   // Login lockout: 5 wrong passwords lock the username for 15 minutes.
   const guesser = client();
