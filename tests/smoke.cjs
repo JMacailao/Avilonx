@@ -47,16 +47,65 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
       // Member requests (left by tests/api.cjs): the yellow duplicate note and the green line.
       if (name === 'admin/members') {
         await page.click('[data-member-tab="requests"]').catch(() => {});
-        const match = await page.locator('[data-join-dup="match"]').first().innerText({ timeout: 5000 }).catch(() => '');
+        // Ana's request (left by tests/api.cjs): the card whose note names Ana Cruz.
+        const ana = page.locator('[data-join-row]').filter({ hasText: 'Ana Cruz' }).first();
+        const match = await ana.locator('[data-join-dup="match"]').innerText({ timeout: 5000 }).catch(() => '');
         const fresh = await page.locator('[data-join-dup="new"]').first().innerText({ timeout: 5000 }).catch(() => '');
-        const color = await page.locator('[data-join-dup="match"]').first().evaluate(e => getComputedStyle(e).backgroundColor).catch(() => '');
+        const color = await ana.locator('[data-join-dup="match"]').evaluate(e => getComputedStyle(e).backgroundColor).catch(() => '');
         if (!/Name already in your club: Ana Cruz \(ID .+, Sky Loft\)/.test(match) || !/Loft name already in your club: Ana Cruz/.test(match)) failures.push(`${name}: duplicate note missing (${match})`);
         if (color !== 'rgb(254, 249, 195)') failures.push(`${name}: duplicate note is not yellow (${color})`);
         if (fresh.trim() !== 'Name and loft name are new to your club.') failures.push(`${name}: "new to your club" line missing (${fresh})`);
-        const merge = await page.locator('[data-join-merge]').first().innerText({ timeout: 5000 }).catch(() => '');
-        const takenDisabled = await page.locator('.join-merge-option.is-taken input').first().isDisabled().catch(() => false);
-        // Same name and loft as Ana Cruz (who has a login): no "A new member" choice (no duplicates).
-        if (!/Merge into Ana Cruz .*has their own login/.test(merge.replace(/\s+/g, ' ')) || /A new member/.test(merge) || !/cannot be made/.test(merge) || !takenDisabled) failures.push(`${name}: "Approve as" choice wrong (${merge})`);
+        const merge = await ana.locator('[data-join-merge]').innerText({ timeout: 5000 }).catch(() => '');
+        const takenEnabled = await ana.locator('.join-merge-option.is-taken input').first().isEnabled().catch(() => false);
+        // Same name and loft as Ana Cruz (who has a login): Merge (moves her login) or A new member, with a warning.
+        // Rey says B-7 is him: the admin sees it, and B-7 is picked.
+        const rey = page.locator('[data-join-row]').filter({ hasText: 'Rey Bautista' }).first();
+        const reyNote = await rey.locator('[data-join-claimed]').innerText({ timeout: 5000 }).catch(() => '');
+        const reyPicked = await rey.locator('input[type=radio]:checked').evaluate(i => i.closest('label').textContent).catch(() => '');
+        if (reyNote.trim() !== 'Member says this is them' || !/ID B-7/.test(reyPicked)) failures.push(`${name}: claim not shown or not picked (${reyNote} | ${reyPicked})`);
+        if (!/Merge into Ana Cruz .*has their own login \(it will be turned off\)/.test(merge.replace(/\s+/g, ' ')) || !/A new member/.test(merge) || !/Already in your club with their own login/.test(merge) || !takenEnabled) failures.push(`${name}: "Approve as" choice wrong (${merge})`);
+      }
+      // My races in all clubs: same-day notice, race line with the club, my birds and "also in".
+      if (name === 'member/dashboard') {
+        const notice = await page.locator('[data-same-day]').innerText({ timeout: 5000 }).catch(() => '');
+        if (!/One scan clocks both\./.test(notice)) failures.push(`${name}: same-day notice missing (${notice})`);
+        const sundayCard = page.locator('[data-race]').filter({ hasText: 'Sunday Race · Mayma Club' }).first();
+        const summary = await sundayCard.locator('summary').innerText({ timeout: 5000 }).catch(() => '');
+        if (!/ · Open$/.test(summary.trim())) failures.push(`${name}: race line wrong (${summary})`);
+        const body = await sundayCard.evaluate(d => d.textContent.replace(/\s+/g, ' ')).catch(() => '');
+        if (!/Also in: Other Club · Lipa Derby/.test(body) || !/Clocked/.test(body) || !/00000901/.test(body)) failures.push(`${name}: my birds in the race (${body})`);
+        const filter = page.locator('[data-race-club]');
+        if (await filter.count()) {
+          await filter.selectOption({ label: 'Other Club' });
+          const shown = await page.locator('[data-race]:visible').allInnerTexts().catch(() => []);
+          if (!shown.length || shown.some(t => !/Other Club/.test(t))) failures.push(`${name}: club filter (${shown.length})`);
+        } else failures.push(`${name}: club filter missing`);
+      }
+      // Results: my result in each club, side by side (rank "2 of 2" in Sunday Race).
+      if (name === 'member/results') {
+        const mine = page.locator('[data-my-results]');
+        await mine.locator('table').first().waitFor({ timeout: 5000 }).catch(() => {});
+        const text = await mine.innerText().catch(() => '');
+        const table = await mine.locator('table').filter({ hasText: 'PH-ANA-9' }).first().innerText().catch(() => '');
+        if (!/Mayma Club/i.test(table) || !/Other Club/i.test(table) || !/2 of 2/.test(table) || /Fast/.test(text)) failures.push(`${name}: my results side by side (${table || text})`);
+      }
+      // My clubs: a club switches On by itself when the member is entered in its race.
+      if (name === 'member/settings') {
+        // "This is me": the pending claim, and the choice when joining a club with my name.
+        const asked = await page.locator('.my-clubs-requests').innerText({ timeout: 5000 }).catch(() => '');
+        if (!/Asked to link to ID T-1/.test(asked)) failures.push(`${name}: "Asked to link to ID T-1" missing (${asked})`);
+        await page.click('.my-clubs-join summary').catch(() => {});
+        const fourth = await page.locator('[data-join-form] select[name=club_id] option', { hasText: 'Fourth Club' }).getAttribute('value').catch(() => null);
+        if (fourth) await page.selectOption('[data-join-form] select[name=club_id]', fourth);
+        const claimBox = page.locator('[data-join-claim]');
+        await claimBox.locator('fieldset').waitFor({ timeout: 5000 }).catch(() => {});
+        const claimText = await claimBox.innerText({ timeout: 5000 }).catch(() => '');
+        const newChecked = await claimBox.locator('input[name=claim][value=""]').isChecked().catch(() => false);
+        const takenOff = await claimBox.locator('input[name=claim]:disabled').count().catch(() => 0);
+        if (!/Ana Cruz \(ID A-1\) · Loft: Sky Loft/.test(claimText) || !/This is me/.test(claimText) || !/I am a new member/.test(claimText) || !/already has an account/.test(claimText) || !newChecked || takenOff !== 1)
+          failures.push(`${name}: "This is me" choice wrong (${claimText} | new checked ${newChecked}, disabled ${takenOff})`);
+        const clubsText = await page.locator('.my-clubs').first().locator('xpath=..').innerText({ timeout: 5000 }).catch(() => '');
+        if (!/switches On by itself when you are entered in one of its races/.test(clubsText)) failures.push(`${name}: auto-On note missing`);
       }
       // Member sticker clocking: only a 6-digit scratch code, typed or read inside the frame.
       if (name === 'member/clocking') {
@@ -76,6 +125,15 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         }, new URL('../../../', page.url()).href);
         // 1280x720 shown in 400x220 (cover): scale 0.3125, 2.5 px cut off top and bottom.
         if (JSON.stringify(unit) !== JSON.stringify(['482715', null, null, null, 230, 104, 819, 512])) failures.push(`${name}: code filter / frame crop (${JSON.stringify(unit)})`);
+        // One scan in several clubs: also clocked / not clocked lines under the answer.
+        const more = await page.evaluate(async base => {
+          const m = await import(base + 'assets/js/sticker-scan-box.js');
+          const box = document.createElement('div'); box.innerHTML = '<div data-scan-result hidden></div>';
+          const data = { also_clocked: [{ race: 'Lipa Derby', club_name: 'Lipa Flyers' }], not_clocked: [{ race: 'Cup', club_name: 'JMB Club', reason: 'not released yet' }] };
+          m.showScanResult(box, { status: 'accepted', title: 'Clocked', more: m.scanMoreLines(data) });
+          return [...box.querySelectorAll('[data-scan-more] li')].map(li => li.textContent);
+        }, new URL('../../../', page.url()).href);
+        if (JSON.stringify(more) !== JSON.stringify(['Also clocked in Lipa Derby (Lipa Flyers)', 'Not clocked in Cup (JMB Club): not released yet'])) failures.push(`${name}: also / not clocked lines (${JSON.stringify(more)})`);
       }
       // Overall results (category SUPERSET left by tests/api.cjs): ranked by points then speed.
       if (name === 'admin/overall') {

@@ -63,3 +63,9 @@ List<Arrival> rankArrivals({
   if (matches.length > 1) return (entry: null, problem: '$key is entered in more than one open race. Choose the race first.');
   return (entry: matches.first, problem: null);
 }
+
+/// One sticker scan in several clubs: the other races clocked, and those that were not (and why).
+List<String> scanMoreLines(Map<String, dynamic> answer) => [
+      for (final c in (answer['also_clocked'] as List? ?? const [])) 'Also clocked in ${c['race']} (${c['club_name']})',
+      for (final c in (answer['not_clocked'] as List? ?? const [])) 'Not clocked in ${c['race']} (${c['club_name']}): ${c['reason']}',
+    ];

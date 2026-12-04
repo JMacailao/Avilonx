@@ -33,7 +33,7 @@ this server: set its address on the reader's page), members (races, clocking by 
 code and NFC, receipts and videos, pigeons, results, settings), public results,
 forgot password by email, one device per account, push notifications (HTTPS
 sites; docs/PUSH.md), landing page with races today and club requests, season
-standings, app error reports for the Super Admin, billing (per bird encoded: bills by start/end date, invoices, warnings, closing a club), members in several clubs (join requests, approval, On / Off).
+standings, app error reports for the Super Admin, billing (per bird encoded: bills by start/end date, invoices, warnings, closing a club), members in several clubs (join requests with "This is me", approval or merge, On / Off and switched On by itself when entered in a race; one list of the races of all my clubs; one sticker scan clocks the bird in every club's race; my result in each club side by side).
 
 Backups: [docs/BACKUP.md](docs/BACKUP.md).
 

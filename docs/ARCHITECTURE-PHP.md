@@ -38,5 +38,5 @@ Loft readers (ESP8266/ESP32)         ──►  index.php?r=rpc/device_rfid_scan
 `bash tests/run.sh` (with `DB_USER`, `DB_PASS`) creates a fresh test database,
 starts PHP's built-in server, runs `tests/api.cjs` (accounts, access rules
 between roles and clubs, entries, clocking, readers, results, race point moves,
-emails) and `tests/smoke.cjs` (signs in as each role in Chromium and opens every
+emails; members in several clubs: "This is me" claims, one sticker for one person, one scan clocking every club's race, auto-On, races and results of all my clubs), `tests/member-races.cjs` (the races list wording) and `tests/smoke.cjs` (signs in as each role in Chromium and opens every
 page).

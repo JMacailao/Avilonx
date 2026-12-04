@@ -76,6 +76,15 @@ class _JoinRequestsScreenState extends State<JoinRequestsScreen> {
     }
   }
 
+  /// The member with the same name AND loft who has their own login (no free one): a new
+  /// member would be a second one with that name and loft, so the admin is warned.
+  Map<String, dynamic>? _sameWithLogin(Map<String, dynamic> r) {
+    final lofts = {for (final m in (r['loft_matches'] as List? ?? const [])) m['id']};
+    final same = [for (final m in (r['name_matches'] as List? ?? const [])) if (lofts.contains(m['id'])) Map<String, dynamic>.from(m as Map)];
+    if (same.isEmpty || same.any((m) => m['has_login'] != true)) return null;
+    return same.first;
+  }
+
   Future<void> _decide(Map<String, dynamic> r, bool approve) async {
     final id = (r['id'] as num).toInt();
     final link = _link[id];
@@ -90,7 +99,7 @@ class _JoinRequestsScreenState extends State<JoinRequestsScreen> {
             ? 'They can ask again later.'
             : into != null
                 ? 'Their account is merged into ${into['full_name']} (ID ${into['member_no']}): the same Member ID, birds and races. No new member is made.'
-                : 'They become a member of your club with Member ID $no.'),
+                : 'They become a member of your club with Member ID $no.${_sameWithLogin(r) != null ? ' This makes a second member with the same name and loft as ${_sameWithLogin(r)!['full_name']} (ID ${_sameWithLogin(r)!['member_no']}).' : ''}'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
           TextButton(key: const Key('join-confirm'), onPressed: () => Navigator.pop(context, true), child: Text(approve ? 'Approve' : 'Decline')),
@@ -144,6 +153,14 @@ class _JoinRequestsScreenState extends State<JoinRequestsScreen> {
         if ('${r['message'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('“${r['message']}”', style: const TextStyle(fontStyle: FontStyle.italic))),
         const SizedBox(height: 10),
         Note(warnings.isEmpty ? newToClubText : warnings.join('\n'), kind: warnings.isEmpty ? NoteKind.ok : NoteKind.warn, key: Key('join-dup-$id')),
+        if (_sameWithLogin(r) != null) ...[
+          const SizedBox(height: 6),
+          Note('Already in your club with their own login. Approving as a new member makes a second member with the same name and loft.', kind: NoteKind.warn, key: Key('join-login-warn-$id')),
+        ],
+        if (r['claim_member_id'] != null) ...[
+          const SizedBox(height: 6),
+          Note('Member says this is them', key: Key('join-claimed-$id')),
+        ],
         const SizedBox(height: 12),
         if (mergeCandidates(r).isNotEmpty) ...[
           DropdownButtonFormField<int>(

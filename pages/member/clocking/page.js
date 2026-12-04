@@ -3,7 +3,7 @@ import { supabase, message, escapeHTML, formatDate, formatDateSeconds, number, d
 import { normalizeNfcUid, formatNfcUid, phoneNfcSupported, startPhoneNfc, NFC_HELP, isIos, nfcSetupGuideHtml, listenForReaderKeys } from '../../../assets/js/nfc.js';
 import { createRadarScan } from '../../../assets/js/radar-scan.js';
 import { addClockVideo } from '../../../assets/js/clock-video.js';
-import { scanBoxHtml, bindScanBox, showScanResult, sixDigitCode } from '../../../assets/js/sticker-scan-box.js';
+import { scanBoxHtml, bindScanBox, showScanResult, sixDigitCode, scanMoreLines } from '../../../assets/js/sticker-scan-box.js';
 
 export async function render(view,identity,setPageCleanup) {
  const memberId=identity.profile.member_id;if(!memberId)throw new Error('This account is missing its member record.');
@@ -60,8 +60,8 @@ export async function render(view,identity,setPageCleanup) {
   if(error){showScanResult(f,{status:'rejected',title:'Not clocked',detail:error.message});return;}
   const ok=data?.status==='accepted',again=data?.status==='duplicate';
   showScanResult(f,ok||again?{status:data.status,title:ok?`Clocked in ${data.race||'the race'}${data.club_name?` (${data.club_name})`:''}`:'Already clocked',
-    detail:[data.pigeon_ring&&`Ring ${data.pigeon_ring}`,data.received_at_utc&&formatDateSeconds(data.received_at_utc),ok&&'provisional until the club verifies it'].filter(Boolean).join(' · '),receipt:()=>showReceipt(data)}
-    :{status:'rejected',title:'Not clocked',detail:data?.message||'This code could not be clocked.'});
+    detail:[data.pigeon_ring&&`Ring ${data.pigeon_ring}`,data.received_at_utc&&formatDateSeconds(data.received_at_utc),ok&&'provisional until the club verifies it'].filter(Boolean).join(' · '),receipt:()=>showReceipt(data),more:scanMoreLines(data)}
+    :{status:'rejected',title:'Not clocked',detail:data?.message||'This code could not be clocked.',more:scanMoreLines(data)});
   if(ok||again){f.reset();if(data.receipt_id)window.dispatchEvent(new CustomEvent('avilonx:receipt-shown',{detail:{id:data.receipt_id}}));}else f.barcode.select();};
  const stickerForm=view.querySelector('#member-clock-form');
  stickerForm.barcode.addEventListener('input',()=>{const digits=stickerForm.barcode.value.replace(/[^0-9]/g,'').slice(0,6);if(digits!==stickerForm.barcode.value)stickerForm.barcode.value=digits;showScanResult(stickerForm,{});});

@@ -5,6 +5,7 @@ import 'package:nfc_manager/nfc_manager.dart';
 import 'package:nfc_manager/nfc_manager_android.dart';
 
 import '../api.dart';
+import '../club_logic.dart';
 import '../format.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -172,6 +173,7 @@ class _ClockScreenState extends State<ClockScreen> {
           ? [if (d['pigeon_ring'] != null) 'Ring ${d['pigeon_ring']}', if (d['received_at_utc'] != null) phDateTime(d['received_at_utc']), if (ok) 'provisional until the club verifies it'].join(' · ')
           : '${d['message'] ?? 'This code could not be clocked.'}',
       onReceipt: ok || again ? () => showReceipt(context, d) : null,
+      more: scanMoreLines(d),
     );
   }
 

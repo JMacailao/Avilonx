@@ -3,6 +3,17 @@
 import { supabase, escapeHTML, message, authError } from '../../../assets/js/shared.js';
 import { dmsText } from '../../../assets/js/my-coordinates.js';
 
+// "This is me": the club's records with my name (name, Member ID, loft only). A record
+// that already has an AvilonX account cannot be chosen. "I am a new member" is the default.
+export function claimChoices(matches) {
+  if (!matches?.length) return '';
+  return `<div class="join-dup is-match small" role="note">This club already has a member with your name. Is one of them you?</div>
+    <fieldset class="join-merge my-clubs-claim"><legend class="small">Your record in this club</legend>
+    ${matches.map(m => `<label class="join-merge-option${m.has_account ? ' is-taken' : ''}"><input type="radio" name="claim" value="${Number(m.id)}"${m.has_account ? ' disabled' : ''}>
+      <span>${escapeHTML(m.full_name)} (ID ${escapeHTML(m.member_no ?? '—')}) · Loft: ${escapeHTML(m.loft_name || '—')} — ${m.has_account ? '<em>already has an account</em>' : '<strong>This is me</strong>'}</span></label>`).join('')}
+    <label class="join-merge-option"><input type="radio" name="claim" value="" checked><span>I am a new member</span></label></fieldset>`;
+}
+
 export async function mountMyClubs(panel) {
   const [{ data, error }, { data: allClubs }] = await Promise.all([supabase.rpc('member_my_clubs'), supabase.rpc('public_result_clubs')]);
   if (error) { panel.hidden = true; console.warn('My clubs unavailable:', error.message); return; }
@@ -14,14 +25,15 @@ export async function mountMyClubs(panel) {
   const firstClub = clubs.find(c => c.is_first)?.club_name || clubs[0]?.club_name || 'my first club';
   const onCount = clubs.filter(c => c.is_on).length;
   panel.innerHTML = `<div class="panel-heading"><h3>My clubs</h3><span class="count-pill">${clubs.filter(c => c.is_on).length} on</span></div>
-    <p class="small">Switch a club Off to hide it: you cannot clock in its races while it is Off. At least one club stays On. To clock in a club, your bird must be entered in its race (its NFC tag or sticker on that club's Race entries).</p>
+    <p class="small">Switch a club Off to hide it: you cannot clock in its races while it is Off. At least one club stays On. To clock in a club, your bird must be entered in its race (its NFC tag or sticker on that club's Race entries). A club switches On by itself when you are entered in one of its races.</p>
     <ul class="my-clubs">${clubs.map(c => `<li class="${c.is_on ? 'is-on' : 'is-off'}">
       <div><strong>${escapeHTML(c.club_name)}</strong><span class="small">Member ID ${escapeHTML(c.member_no || '—')} · ${escapeHTML(c.loft_name || '')}</span></div>
       <label class="my-club-switch"><input type="checkbox" role="switch" data-club-on="${c.club_id}" ${c.is_on ? 'checked' : ''} ${c.is_on && onCount === 1 ? 'disabled title="Keep at least one club On"' : ''} aria-label="${escapeHTML(c.club_name)} on or off"><span>${c.is_on ? 'On' : 'Off'}</span></label></li>`).join('')}</ul>
-    ${requests.length ? `<h4 class="my-clubs-sub">Join requests</h4><ul class="my-clubs my-clubs-requests">${requests.map(r => `<li><div><strong>${escapeHTML(r.club_name)}</strong><span class="small">${r.status === 'pending' ? 'Waiting for the club to approve' : r.status === 'approved' ? 'Approved' : 'Declined by the club'}</span></div>${r.status === 'pending' ? `<button class="text-button danger-text" type="button" data-cancel-join="${r.id}">Cancel</button>` : `<span class="tag ${r.status === 'approved' ? 'verified' : 'closed'}">${r.status === 'approved' ? 'Approved' : 'Declined'}</span>`}</li>`).join('')}</ul>` : ''}
+    ${requests.length ? `<h4 class="my-clubs-sub">Join requests</h4><ul class="my-clubs my-clubs-requests">${requests.map(r => `<li><div><strong>${escapeHTML(r.club_name)}</strong><span class="small">${r.status === 'pending' ? 'Waiting for the club to approve' : r.status === 'approved' ? 'Approved' : 'Declined by the club'}${r.status === 'pending' && r.claim_member_no ? ` · Asked to link to ID ${escapeHTML(r.claim_member_no)}` : ''}</span></div>${r.status === 'pending' ? `<button class="text-button danger-text" type="button" data-cancel-join="${r.id}">Cancel</button>` : `<span class="tag ${r.status === 'approved' ? 'verified' : 'closed'}">${r.status === 'approved' ? 'Approved' : 'Declined'}</span>`}</li>`).join('')}</ul>` : ''}
     <details class="my-clubs-join"${free.length ? '' : ' hidden'}><summary class="button secondary">＋ Join another club</summary>
       <form class="form-grid" data-join-form>
         <label class="field"><span>Club</span><select name="club_id" required><option value="">Choose a club</option>${free.map(c => `<option value="${c.club_id}">${escapeHTML(c.club_name)}</option>`).join('')}</select></label>
+        <div class="my-clubs-claim-box" data-join-claim></div>
         <label class="field"><span>Loft name in that club</span><input name="loft_name" required minlength="2" maxlength="120" value="${escapeHTML(firstLoft)}"></label>
         <label class="my-clubs-same"><input type="checkbox" name="same_loft" checked> <span>Same loft (same location) as in ${escapeHTML(firstClub)}</span></label>
         <div class="my-clubs-loft" data-loft-location hidden>
@@ -54,6 +66,15 @@ export async function mountMyClubs(panel) {
     // A different loft: its location, from the phone's GPS or typed in.
     const loftBox = form.querySelector('[data-loft-location]'), gpsStatus = form.querySelector('[data-loft-gps-status]');
     form.elements.same_loft.onchange = () => { loftBox.hidden = form.elements.same_loft.checked; };
+    // "This is me": the chosen club's records with my name.
+    const claimBox = form.querySelector('[data-join-claim]');
+    form.elements.club_id.onchange = async () => {
+      claimBox.innerHTML = '';
+      const clubId = Number(form.elements.club_id.value);
+      if (!clubId) return;
+      const { data: check } = await supabase.rpc('member_join_check', { p_club_id: clubId });
+      if (Number(form.elements.club_id.value) === clubId) claimBox.innerHTML = claimChoices(check?.matches);
+    };
     form.querySelector('[data-loft-gps]').onclick = () => {
       if (!('geolocation' in navigator)) { gpsStatus.textContent = 'This browser cannot read the location. Type the coordinates.'; return; }
       gpsStatus.textContent = 'Getting the location… keep the phone still, outdoors.';
@@ -74,6 +95,8 @@ export async function mountMyClubs(panel) {
     const button = form.querySelector('[type=submit]'); button.disabled = true;
     const args = { p_club_id: Number(form.elements.club_id.value), p_loft_name: form.elements.loft_name.value, p_message: form.elements.message.value };
     if (lat !== null) Object.assign(args, { p_latitude: lat, p_longitude: lng });
+    const claim = form.querySelector('input[name=claim]:checked')?.value;
+    if (claim) args.p_claim_member_id = Number(claim);
     const { error: joinError } = await supabase.rpc('member_join_club', args);
     button.disabled = false;
     if (joinError) { message(authError(joinError), 'error'); return; }

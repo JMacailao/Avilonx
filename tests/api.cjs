@@ -267,6 +267,195 @@ function client() {
   check(/switched off/.test((await member.rpc('submit_member_clock', { p_race_id: otherRace?.id, p_barcode: '123456' })).error?.message || ''), 'multi-club: Off blocks clocking there');
   await member.rpc('member_set_club_on', { p_club_id: 2, p_on: true });
 
+  // One sticker in several clubs: the same person's bird may be entered with the same
+  // sticker in races of different clubs; another person may not use it.
+  await sup.rpc('superadmin_register_sticker', { p_barcode_number: '00000901', p_scratch_code: '901901' });
+  await sup.rpc('superadmin_register_sticker', { p_barcode_number: '00000902', p_scratch_code: '902902' });
+  const raceAt = (club, name) => club.q('races', 'insert', { values: { name, release_location: 'Lipa', release_latitude: 13.9, release_longitude: 121.1, status: 'draft', requires_bonding: false }, returning: 'id', single: 'single' }).then(r => r.data);
+  const sunday = await raceAt(admin, 'Sunday Race'), derby = await raceAt(other, 'Lipa Derby'), cup2 = await raceAt(other, 'Lipa Cup'), cup3 = await raceAt(other, 'Lipa Cup 3');
+  const anaInClub2 = (await other.q('members', 'select', { filters: [['loft_name', 'eq', 'Ana Lipa Loft']] })).data?.[0];
+  const enter = (club, race, memberId, ring, barcode) => club.q('race_entries', 'insert', { values: { race_id: race?.id, member_id: memberId, pigeon_ring: ring, barcode, distance_m: 50000 }, returning: 'id', single: 'single' });
+  const anaSunday = await enter(admin, sunday, 1, 'PH-ANA-9', '00000901');
+  const anaDerby = await enter(other, derby, anaInClub2?.id, 'PH-ANA-9', '00000901');
+  check(anaSunday.data?.id && anaDerby.data?.id, `same person: one sticker in two clubs (${JSON.stringify([anaSunday.error, anaDerby.error])})`);
+  const stranger = (await other.q('members', 'insert', { values: { member_no: 'S-1', full_name: 'Sam Lee', loft_name: 'Lee Loft', latitude: 13.9, longitude: 121.1 }, returning: 'id', single: 'single' })).data;
+  const sameStickerMsg = 'Sticker 00000901 is already entered for another member\'s bird in another club. One sticker is for one person\'s bird.';
+  const strangerTry = await enter(other, cup2, stranger?.id, 'PH-SAM-1', '00000901');
+  check(strangerTry.error?.code === '23514' && strangerTry.error.message === sameStickerMsg, `another person cannot use the sticker (${JSON.stringify(strangerTry)})`);
+  check(!/Ana|Mayma/.test(strangerTry.error?.message || ''), 'the refusal names no other member or club');
+  const anaNoLogin = (await other.q('members', 'insert', { values: { member_no: 'S-2', full_name: 'Ana Cruz', loft_name: 'Sky Loft', latitude: 13.9, longitude: 121.1 }, returning: 'id', single: 'single' })).data;
+  check((await enter(other, cup2, anaNoLogin?.id, 'PH-ANA-8', '00000901')).error?.code === '23514', 'a record without a login is not the same person');
+  const samEntry = await enter(other, cup3, stranger?.id, 'PH-SAM-2', '00000902');
+  const samMove = await other.q('race_entries', 'update', { values: { barcode: '00000901' }, filters: [['id', 'eq', samEntry.data?.id]] });
+  check(samEntry.data?.id && samMove.error?.code === '23514', `changing an entry to another person's sticker is refused (${JSON.stringify([samEntry.error, samMove])})`);
+
+  // One scan clocks the bird in every club's race, at the same time.
+  const pastAt = new Date(Date.now() - 2 * 3600e3).toISOString(), futureAt = new Date(Date.now() + 2 * 3600e3).toISOString();
+  const openRace = (club, race, at) => club.q('races', 'update', { values: { status: 'open', release_at_utc: at }, filters: [['id', 'eq', race?.id]] });
+  await openRace(admin, sunday, pastAt); await openRace(other, derby, pastAt);
+  const scan = code => member.rpc('submit_member_sticker_clock', { p_code: code }).then(r => r.data || r.error);
+  const both = await scan('901901');
+  const bothRaces = [`${both?.race} (${both?.club_name})`, ...(both?.also_clocked || []).map(c => `${c.race} (${c.club_name})`)].sort();
+  check(both?.status === 'accepted' && JSON.stringify(bothRaces) === JSON.stringify(['Lipa Derby (Other Club)', 'Sunday Race (Mayma Club)']) && Array.isArray(both.not_clocked) && !both.not_clocked.length,
+    `one scan clocks both clubs (${JSON.stringify(both)})`);
+  const clockOf = async (club, entryId) => (await club.q('clock_events', 'select', { filters: [['race_entry_id', 'eq', entryId]] })).data || [];
+  const [c1, c2] = [await clockOf(admin, anaSunday.data?.id), await clockOf(other, anaDerby.data?.id)];
+  check(c1.length === 1 && c2.length === 1 && c1[0].received_at_utc === c2[0].received_at_utc, `same arrival time in both races (${JSON.stringify([c1, c2])})`);
+  check((await scan('901901'))?.status === 'duplicate', 'second scan: already clocked');
+  // Not released yet in club 2: clocked in club 1 only, then in club 2 after its release.
+  for (const [code, num] of [['903903', '00000903'], ['904904', '00000904']]) await sup.rpc('superadmin_register_sticker', { p_barcode_number: num, p_scratch_code: code });
+  const sunday2 = await raceAt(admin, 'Sunday Race 2'), derby2 = await raceAt(other, 'Lipa Derby 2');
+  await enter(admin, sunday2, 1, 'PH-ANA-7', '00000903'); await enter(other, derby2, anaInClub2?.id, 'PH-ANA-7', '00000903');
+  await openRace(admin, sunday2, pastAt); await openRace(other, derby2, futureAt);
+  const early = await scan('903903');
+  check(early?.status === 'accepted' && early.race === 'Sunday Race 2' && !early.also_clocked?.length
+    && JSON.stringify(early.not_clocked) === JSON.stringify([{ race: 'Lipa Derby 2', club_name: 'Other Club', reason: 'not released yet' }]), `club 2 not released yet (${JSON.stringify(early)})`);
+  await other.q('races', 'update', { values: { release_at_utc: pastAt }, filters: [['id', 'eq', derby2?.id]] });
+  const later = await scan('903903');
+  check(later?.status === 'accepted' && later.race === 'Lipa Derby 2' && !later.also_clocked?.length, `after its release club 2 is clocked (${JSON.stringify(later)})`);
+  // A club switched Off is not clocked, and says why.
+  const sunday3 = await raceAt(admin, 'Sunday Race 3'), derby3 = await raceAt(other, 'Lipa Derby 3');
+  await enter(admin, sunday3, 1, 'PH-ANA-6', '00000904'); await enter(other, derby3, anaInClub2?.id, 'PH-ANA-6', '00000904');
+  await openRace(admin, sunday3, pastAt); await openRace(other, derby3, pastAt);
+  await member.rpc('member_set_club_on', { p_club_id: 2, p_on: false });
+  const offScan = await scan('904904');
+  check(offScan?.status === 'accepted' && offScan.race === 'Sunday Race 3' && offScan.not_clocked?.[0]?.reason === 'switched Off: turn it On in Settings → My clubs', `a club switched Off is not clocked (${JSON.stringify(offScan)})`);
+  await member.rpc('member_set_club_on', { p_club_id: 2, p_on: true });
+
+  // Entering the member in a club's race switches that club On (and tells them).
+  await sup.rpc('superadmin_register_sticker', { p_barcode_number: '00000905', p_scratch_code: '905905' });
+  const club2On = async () => ((await member.rpc('member_my_clubs')).data?.clubs || []).find(c => c.club_id === 2)?.is_on;
+  await member.rpc('member_set_club_on', { p_club_id: 2, p_on: false });
+  check(await club2On() === false, 'club 2 switched Off by the member');
+  const autoEntry = await enter(other, cup2, anaInClub2?.id, 'PH-ANA-5', '00000905');
+  check(autoEntry.data?.id && await club2On() === true, `entered in a club 2 race: club 2 is On again (${JSON.stringify(autoEntry.error)})`);
+  check(((await member.rpc('my_notifications', { p_after: 0 })).data || []).some(n => n.title === 'Club switched On'), 'the member is told the club is On');
+  await member.rpc('member_set_club_on', { p_club_id: 2, p_on: false });
+  const moveOn = await other.q('race_entries', 'update', { values: { race_id: cup3?.id }, filters: [['id', 'eq', autoEntry.data?.id]] });
+  check(!moveOn.error && await club2On() === true, `entry moved to another race: club 2 is On again (${JSON.stringify(moveOn)})`);
+
+  // "This is me": a member asking to join can name their record in that club.
+  const club1Rec = async (no, name, loft, username) => {
+    const made = (await admin.q('members', 'insert', { values: { member_no: no, full_name: name, loft_name: loft, latitude: 14, longitude: 121, phone: '0917', address: 'Lipa' }, returning: 'id', single: 'single' })).data;
+    if (username) await admin.rpc('admin_create_member_account', { p_member_id: made?.id, p_username: username, p_password: 'askpass12' });
+    return made;
+  };
+  const ben7 = await club1Rec('B-7', 'Rey Bautista', 'Bautista Loft'), ben8 = await club1Rec('B-8', 'REY  bautista', 'Old Loft', 'ben8'), carl = await club1Rec('C-1', 'Carl Go', 'Go Loft');
+  const benHome = (await other.q('members', 'insert', { values: { member_no: 'B-2', full_name: 'Rey Bautista', loft_name: 'Bautista Loft', latitude: 13.9, longitude: 121.1 }, returning: 'id', single: 'single' })).data;
+  await other.rpc('admin_create_member_account', { p_member_id: benHome?.id, p_username: 'ben2', p_password: 'askpass12' });
+  const ben = client(); await ben.login('ben2', 'askpass12');
+  const benCheck = (await ben.rpc('member_join_check', { p_club_id: 1 })).data;
+  check(JSON.stringify((benCheck?.matches || []).map(m => [m.member_no, m.has_account])) === JSON.stringify([['B-7', false], ['B-8', true]])
+    && benCheck.matches.every(m => !('phone' in m) && !('address' in m) && !('latitude' in m)), `join check: the club's records with my name (${JSON.stringify(benCheck)})`);
+  const claim = id => ben.rpc('member_join_club', { p_club_id: 1, p_loft_name: 'Bautista Loft', p_claim_member_id: id });
+  check((await claim(ben8?.id)).error?.code === '22023', 'a record with an account cannot be claimed');
+  check((await claim(stranger?.id)).error?.code === '22023', 'a record of another club cannot be claimed');
+  check((await claim(carl?.id)).error?.code === '22023', 'a record with another name cannot be claimed');
+  const claimed = await claim(ben7?.id);
+  const benReq = ((await ben.rpc('member_my_clubs')).data?.requests || []).find(r => r.club_id === 1);
+  check(!claimed.error && benReq?.claim_member_no === 'B-7', `"This is me" saved with the request (${JSON.stringify([claimed.error, benReq])})`);
+  check((await admin.rpc('member_join_check', { p_club_id: 1 })).error?.code === '42501', 'join check is for members');
+
+  // The admin sees the claim, preselected; a claim that went stale is dropped.
+  const reyReq = ((await admin.rpc('admin_join_requests')).data?.requests || []).find(r => r.loft_name === 'Bautista Loft');
+  check(reyReq?.claim_member_id === ben7?.id && reyReq.suggested_member_id === ben7?.id, `the admin sees "This is me", preselected (${JSON.stringify(reyReq)})`);
+  const mia1 = await club1Rec('M-1', 'Mia Lim', 'Lim Loft');
+  const miaHome = (await other.q('members', 'insert', { values: { member_no: 'M-2', full_name: 'Mia Lim', loft_name: 'Lim Loft', latitude: 13.9, longitude: 121.1 }, returning: 'id', single: 'single' })).data;
+  await other.rpc('admin_create_member_account', { p_member_id: miaHome?.id, p_username: 'mia2', p_password: 'askpass12' });
+  const mia = client(); await mia.login('mia2', 'askpass12');
+  check(!(await mia.rpc('member_join_club', { p_club_id: 1, p_loft_name: 'Lim Loft', p_claim_member_id: mia1?.id })).error, 'Mia says M-1 is her');
+  await admin.rpc('admin_create_member_account', { p_member_id: mia1?.id, p_username: 'mia1', p_password: 'askpass12' });
+  const miaReq = ((await admin.rpc('admin_join_requests')).data?.requests || []).find(r => r.loft_name === 'Lim Loft');
+  check(miaReq && miaReq.claim_member_id === null, `a claimed record that now has an account: no claim shown (${JSON.stringify(miaReq)})`);
+  check(/already has their own login/.test((await admin.rpc('admin_decide_join_requests', { p_ids: [miaReq?.id], p_approve: true, p_member_nos: [''], p_link_member_ids: [mia1?.id] })).error?.message || ''), 'merging into it still needs the login move');
+
+  // member_races_all: the races of all my clubs, with my birds, "also in" and same-day.
+  await sup.rpc('superadmin_register_sticker', { p_barcode_number: '00000906', p_scratch_code: '906906' });
+  const draftCup = await raceAt(admin, 'Draft Cup'); await raceAt(admin, 'Empty Draft');
+  await enter(admin, draftCup, 1, 'PH-ANA-4', '00000906');
+  const all = (await member.rpc('member_races_all')).data;
+  const allRaces = all?.races || [], allEntries = allRaces.flatMap(r => r.entries || []);
+  check(allRaces.length && allRaces.every(r => [1, 2].includes(r.club_id) && r.club_name), `only my clubs (${JSON.stringify(allRaces.map(r => [r.club_id, r.name]))})`);
+  check(!allEntries.some(e => /SAM/.test(e.pigeon_ring)), 'only my own entries');
+  const sundayRow = allRaces.find(r => r.name === 'Sunday Race'), sundayEntry = sundayRow?.entries?.find(e => e.barcode === '00000901');
+  check(JSON.stringify(sundayEntry?.also_in) === JSON.stringify([{ club_name: 'Other Club', race_name: 'Lipa Derby' }]) && sundayEntry.clocked === true && sundayEntry.clocked_at_utc,
+    `also in the other club, clocked (${JSON.stringify(sundayEntry)})`);
+  check(sundayRow?.status === 'open' && sundayRow.club_name === 'Mayma Club' && /^\d{4}-\d{2}-\d{2}$/.test(sundayRow.race_date), `race row (${JSON.stringify(sundayRow && { ...sundayRow, entries: undefined })})`);
+  check(allRaces.some(r => r.name === 'Draft Cup' && r.release_at_utc === null) && !allRaces.some(r => r.name === 'Empty Draft'), 'a draft with my bird is listed; one without is not');
+  const firstNotOpen = allRaces.findIndex(r => r.status !== 'open');
+  check(firstNotOpen === -1 || allRaces.slice(firstNotOpen).every(r => r.status !== 'open'), 'open races first');
+  const withBirds = allRaces.filter(r => r.entries.length && r.race_date === sundayRow?.race_date);
+  const dayRow = (all?.same_day || []).find(d => d.race_date === sundayRow?.race_date);
+  check(dayRow && JSON.stringify(dayRow.clubs) === JSON.stringify(['Mayma Club', 'Other Club']) && dayRow.race_count === withBirds.length && (all.same_day || []).every(d => d.clubs.length >= 2),
+    `same-day races in two clubs (${JSON.stringify(all?.same_day)})`);
+  check(JSON.stringify((all?.clubs || []).map(c => [c.club_id, c.is_on])) === JSON.stringify([[1, true], [2, true]]), `my clubs (${JSON.stringify(all?.clubs)})`);
+  check((await admin.rpc('member_races_all')).error?.code === '42501', 'member_races_all is for members');
+
+  // member_results_all: my result in each club for the same bird and day, side by side.
+  await sup.rpc('superadmin_register_sticker', { p_barcode_number: '00000907', p_scratch_code: '907907' });
+  const fast = (await admin.q('members', 'insert', { values: { member_no: 'F-1', full_name: 'Fast Flyer', loft_name: 'Fast Loft', latitude: 14, longitude: 121 }, returning: 'id', single: 'single' })).data;
+  const fastEntry = (await admin.q('race_entries', 'insert', { values: { race_id: sunday?.id, member_id: fast?.id, pigeon_ring: 'PH-FAST-1', barcode: '00000907', distance_m: 900000 }, returning: 'id', single: 'single' })).data;
+  check((await admin.rpc('admin_record_clock', { p_entry_id: fastEntry?.id })).data, 'a faster bird of another member in Sunday Race');
+  const myRes = (await member.rpc('member_results_all')).data;
+  const bird9 = (myRes?.birds || []).find(b => b.bird === 'PH-ANA-9');
+  const sundayRes = bird9?.clubs?.find(c => c.race_name === 'Sunday Race'), derbyRes = bird9?.clubs?.find(c => c.race_name === 'Lipa Derby');
+  check(myRes?.race_date === myRes?.dates?.[0] && myRes?.race_date === sundayRow?.race_date && myRes?.dates?.length, `my race days, newest first (${JSON.stringify(myRes?.dates)})`);
+  check(bird9?.clubs?.length === 2 && sundayRes?.club_name === 'Mayma Club' && derbyRes?.club_name === 'Other Club' && sundayRes.arrival_at_utc === derbyRes.arrival_at_utc,
+    `one bird, both clubs side by side (${JSON.stringify(bird9)})`);
+  check(sundayRes?.rank === 2 && sundayRes.ranked_count === 2 && derbyRes?.rank === 1 && derbyRes.ranked_count === 1, `rank in each club (${JSON.stringify(bird9)})`);
+  check(!/FAST|Fast Loft|Fast Flyer/.test(JSON.stringify(myRes)), 'other members are never shown');
+  const pub = (await visitor.rpc('public_race_results', { p_club_id: 1, p_race_date: sundayRow?.race_date })).data || [];
+  check(pub.length && pub.every(r => !('_entry_id' in r) && !('_race_id' in r)) && pub.some(r => r.pigeon_ring === 'PH-FAST-1'), 'public results unchanged');
+
+  // For tests/smoke.cjs (member/settings as Ana): a pending "This is me" in a third club,
+  // and a fourth club with two records named Ana Cruz (one free, one with an account).
+  const clubWith = async (club, username, records) => {
+    await sup.rpc('superadmin_create_club', { p_club_name: club, p_username: username, p_password: 'clubpass12' });
+    const a = client(); await a.login(username, 'clubpass12');
+    const made = [];
+    for (const [no, name, loft, login] of records) {
+      const m = (await a.q('members', 'insert', { values: { member_no: no, full_name: name, loft_name: loft, latitude: 14, longitude: 121 }, returning: 'id', single: 'single' })).data;
+      if (login) await a.rpc('admin_create_member_account', { p_member_id: m?.id, p_username: login, p_password: 'askpass12' });
+      made.push(m);
+    }
+    return made;
+  };
+  const [t1] = await clubWith('Third Club', 'thirdadmin', [['T-1', 'Ana Cruz', 'Sky Loft']]);
+  await clubWith('Fourth Club', 'fourthadmin', [['A-1', 'Ana Cruz', 'Sky Loft'], ['A-2', 'ana cruz', 'Hill Loft', 'anafour']]);
+  const thirdId = (await member.rpc('public_result_clubs')).data?.find(c => c.club_name === 'Third Club')?.club_id;
+  check(!(await member.rpc('member_join_club', { p_club_id: thirdId, p_loft_name: 'Sky Loft', p_claim_member_id: t1?.id })).error, 'Ana says T-1 in Third Club is her');
+
+  // Review fixes. (1) The login move is only for the same person: another name is refused.
+  const takeover = await admin.rpc('admin_decide_join_requests', { p_ids: [reyReq?.id], p_approve: true, p_member_nos: [''], p_link_member_ids: [1], p_move_logins: true });
+  check(reyReq?.id && /same name/.test(takeover.error?.message || ''), `a login is never moved to someone with another name (${JSON.stringify(takeover)})`);
+  // (2)(3) Past race days: no same-day notice, closed races have no "also in", very old races are not listed.
+  await sup.rpc('superadmin_register_sticker', { p_barcode_number: '00000908', p_scratch_code: '908908' });
+  const daysAgo = n => new Date(Date.now() - n * 86400e3).toISOString();
+  const oldPair = [[admin, 'Old Sunday', 1], [other, 'Old Derby', anaInClub2?.id]];
+  for (const [club, name, mid] of oldPair) {
+    const r = await raceAt(club, name);
+    await enter(club, r, mid, 'PH-ANA-3', '00000908');
+    await club.q('races', 'update', { values: { status: 'open', release_at_utc: daysAgo(10) }, filters: [['id', 'eq', r?.id]] });
+    await club.q('races', 'update', { values: { status: 'closed' }, filters: [['id', 'eq', r?.id]] });
+  }
+  const ancient = await raceAt(admin, 'Ancient Race');
+  await enter(admin, ancient, 1, 'PH-ANA-2', '00000908');
+  await admin.q('races', 'update', { values: { status: 'open', release_at_utc: daysAgo(120) }, filters: [['id', 'eq', ancient?.id]] });
+  await admin.q('races', 'update', { values: { status: 'closed' }, filters: [['id', 'eq', ancient?.id]] });
+  const later2 = (await member.rpc('member_races_all')).data;
+  const oldRow = (later2?.races || []).find(r => r.name === 'Old Sunday');
+  check(oldRow && !(later2.same_day || []).some(d => d.race_date === oldRow.race_date), `no same-day notice for a past day (${JSON.stringify(later2?.same_day)})`);
+  check(oldRow && oldRow.entries.every(e => !e.also_in.length), 'closed races: no "also in"');
+  check(!(later2?.races || []).some(r => r.name === 'Ancient Race'), 'races older than 60 days are not listed');
+  // (4) A scan does not list old races of a club switched Off.
+  const newRace = await raceAt(admin, 'New Sunday');
+  await enter(admin, newRace, 1, 'PH-ANA-3', '00000908');
+  await admin.q('races', 'update', { values: { status: 'open', release_at_utc: daysAgo(0.05) }, filters: [['id', 'eq', newRace?.id]] });
+  await member.rpc('member_set_club_on', { p_club_id: 2, p_on: false });
+  const offOld = await scan('908908');
+  check(offOld?.status === 'accepted' && !(offOld.not_clocked || []).some(n => n.race === 'Old Derby'), `old races of an Off club are not listed (${JSON.stringify(offOld?.not_clocked)})`);
+  await member.rpc('member_set_club_on', { p_club_id: 2, p_on: true });
+
   // Races close by themselves after their end date.
   const ended = (await admin.q('races', 'insert', { values: { name: 'Ended race', race_point_id: 1, release_location: 'Batangas', release_latitude: 13.9, release_longitude: 121.05, status: 'draft', open_date: '2025-01-10', end_date: '2025-01-11' }, returning: 'id', single: 'single' })).data;
   await admin.rpc('close_ended_races');
@@ -358,10 +547,34 @@ function client() {
   check(carloClubs.some(c => c.club_id === 1 && c.member_id === carlo?.id && c.member_no === 'CS-1'), `the account now has member CS-1 in club 1 (${JSON.stringify(carloClubs)})`);
   check((await carloAsk.q('members', 'select', { filters: [['id', 'eq', carlo?.id]] })).data?.length === 1, 'the account sees the merged member record');
   check(/already has their own login/.test((await admin.rpc('admin_decide_join_requests', { p_ids: [fresh?.id], p_approve: true, p_member_nos: [''], p_link_member_ids: [carlo?.id] })).error?.message || ''), 'a merged member cannot be merged into again');
-  // No duplicate members: the same full name AND loft name is never added as a new member.
-  // Ana Cruz has her own login, so the request is refused (it stays waiting for tests/smoke.cjs).
-  const asNew = await admin.rpc('admin_decide_join_requests', { p_ids: [dupe?.id], p_approve: true, p_member_nos: ['901'], p_link_member_ids: [null] });
-  check(/second member with the same name and loft cannot be made/.test(asNew.error?.message || ''), `same name and loft as a member with a login: no new member (${JSON.stringify(asNew)})`);
+  // The same name and loft as a member WITH a login: the admin may make a new member
+  // (Ana's request stays waiting for tests/smoke.cjs, so another one is used).
+  const clubMember = async (no, name, loft, username) => {
+    const made = (await admin.q('members', 'insert', { values: { member_no: no, full_name: name, loft_name: loft, latitude: 14, longitude: 121 }, returning: 'id', single: 'single' })).data;
+    await admin.rpc('admin_create_member_account', { p_member_id: made?.id, p_username: username, p_password: 'askpass12' });
+    return made;
+  };
+  await clubMember('GT-1', 'Gil Tan', 'Tan Loft', 'gil1');
+  check(!(await asker('D-5', 'gil TAN', 'tan loft', 'gil2')).error, 'Gil asks to join club 1');
+  const gilReq = ((await admin.rpc('admin_join_requests')).data?.requests || []).find(r => r.full_name === 'gil TAN');
+  const gilBefore = (await admin.q('members', 'select', { count: 'exact', head: true })).count;
+  const gilNew = await admin.rpc('admin_decide_join_requests', { p_ids: [gilReq?.id], p_approve: true, p_member_nos: ['903'], p_link_member_ids: [null] });
+  check(gilNew.data?.done === 1 && (await admin.q('members', 'select', { count: 'exact', head: true })).count === gilBefore + 1, `same name and loft as a member with a login: a new member when the admin chooses it (${JSON.stringify(gilNew)})`);
+  // Merge into a member WITH a login: it moves to the joining account, the old login is turned off.
+  const hana = await clubMember('HU-1', 'Hana Uy', 'Uy Loft', 'hana1');
+  const hanaOld = client(); await hanaOld.login('hana1', 'askpass12');
+  check(!(await hanaOld.q('races', 'select')).error, 'Hana\'s old login works before the merge');
+  check(!(await asker('D-6', 'Hana Uy', 'Uy Loft', 'hana2')).error, 'Hana asks to join club 1 with her other account');
+  const hanaReq = ((await admin.rpc('admin_join_requests')).data?.requests || []).find(r => r.full_name === 'Hana Uy');
+  check(/already has their own login/.test((await admin.rpc('admin_decide_join_requests', { p_ids: [hanaReq?.id], p_approve: true, p_member_nos: [''], p_link_member_ids: [hana?.id] })).error?.message || ''), 'merge into a member with a login needs the move');
+  const hanaBefore = (await admin.q('members', 'select', { count: 'exact', head: true })).count;
+  const hanaMoved = await admin.rpc('admin_decide_join_requests', { p_ids: [hanaReq?.id], p_approve: true, p_member_nos: [''], p_link_member_ids: [hana?.id], p_move_logins: true });
+  check(hanaMoved.data?.done === 1 && (await admin.q('members', 'select', { count: 'exact', head: true })).count === hanaBefore, `merged with the login moved, no new member (${JSON.stringify(hanaMoved)})`);
+  check((await hanaOld.q('races', 'select')).error?.code === '42501', 'the old login is signed out');
+  check((await client().login('hana1', 'askpass12')).error?.code === 'user_disabled', 'the old login is turned off');
+  const hanaNew = client(); await hanaNew.login('hana2', 'askpass12');
+  const hanaClubs = (await hanaNew.rpc('member_my_clubs')).data?.clubs || [];
+  check(hanaClubs.some(c => c.club_id === 1 && c.member_id === hana?.id && c.member_no === 'HU-1') && hanaClubs.length === 2, `the joining account has member HU-1 and its first club (${JSON.stringify(hanaClubs)})`);
   // A member without a login: approving "as a new member" merges into it instead.
   const dana = (await admin.q('members', 'insert', { values: { member_no: 'DL-1', full_name: 'Dana Lim', loft_name: 'Lim Loft', latitude: 14, longitude: 121 }, returning: 'id', single: 'single' })).data;
   check(!(await asker('D-4', ' DANA lim', 'lim   LOFT', 'dana1')).error, 'Dana asks to join club 1');

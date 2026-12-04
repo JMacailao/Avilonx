@@ -126,15 +126,21 @@ export function bindScanBox(root, { onCode, accept = text => String(text || '').
   return () => { document.removeEventListener('visibilitychange', hidden); window.removeEventListener('pagehide', hidden); off('Tap to scan the sticker'); };
 }
 
+// One scan in several clubs: the other races clocked, and those that were not (and why).
+export function scanMoreLines(data) {
+  return [...(data?.also_clocked || []).map(c => `Also clocked in ${c.race} (${c.club_name})`),
+    ...(data?.not_clocked || []).map(c => `Not clocked in ${c.race} (${c.club_name}): ${c.reason}`)];
+}
+
 // The answer under SEND. status: accepted (green), duplicate (blue), anything else (red).
-export function showScanResult(root, { status, title, detail = '', receipt = null } = {}) {
+export function showScanResult(root, { status, title, detail = '', receipt = null, more = [] } = {}) {
   const box = root.querySelector('[data-scan-result]');
   if (!box) return;
   if (!status) { box.hidden = true; box.innerHTML = ''; return; }
   const kind = status === 'accepted' ? 'is-ok' : status === 'duplicate' ? 'is-info' : 'is-bad';
   const icon = status === 'accepted' ? '✓' : status === 'duplicate' ? 'ℹ' : '✕';
   box.className = `scan-result ${kind}`;
-  box.innerHTML = `<span class="scan-result-icon" aria-hidden="true">${icon}</span><div><strong>${escapeHTML(title)}</strong>${detail ? `<p>${escapeHTML(detail)}</p>` : ''}${receipt ? '<button type="button" class="text-button" data-scan-receipt>See receipt</button>' : ''}</div>`;
+  box.innerHTML = `<span class="scan-result-icon" aria-hidden="true">${icon}</span><div><strong>${escapeHTML(title)}</strong>${detail ? `<p>${escapeHTML(detail)}</p>` : ''}${more.length ? `<ul class="scan-more" data-scan-more>${more.map(line => `<li>${escapeHTML(line)}</li>`).join('')}</ul>` : ''}${receipt ? '<button type="button" class="text-button" data-scan-receipt>See receipt</button>' : ''}</div>`;
   box.setAttribute('role', status === 'accepted' || status === 'duplicate' ? 'status' : 'alert');
   box.hidden = false;
   if (receipt) box.querySelector('[data-scan-receipt]').onclick = receipt;

@@ -1944,7 +1944,7 @@ dialog{border-radius:16px}
 .join-merge legend{padding:0 4px;font-weight:700;color:var(--muted)}
 .join-merge-option{display:flex;align-items:center;gap:8px;min-height:36px;font-size:13px;cursor:pointer}
 .join-merge-option input{width:18px;height:18px;accent-color:var(--green)}
-.join-merge-option.is-taken{color:var(--muted);cursor:not-allowed}
+.join-merge-option.is-taken em{color:var(--warn)}
 .join-no input:disabled{background:var(--soft);color:var(--muted)}
 .join-no{margin:0}
 .join-actions{display:flex;gap:4px}
@@ -2340,6 +2340,7 @@ body:is([data-view="clocking"],[data-view="member-clocking"]) .topbar::after{bac
 .scan-send-button:focus-visible{outline:3px solid #063a8c;outline-offset:2px}
 .scan-result{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid;border-radius:14px}
 .scan-result[hidden]{display:none}
+.scan-more{margin:6px 0 0;padding-left:18px;font-size:13px}
 .scan-result p{margin:2px 0 0}
 .scan-result .text-button{margin-top:4px;padding:0;color:inherit;font-weight:700;text-decoration:underline}
 .scan-result-icon{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;color:#fff;font-weight:800;font-size:14px}
@@ -2357,4 +2358,16 @@ body:is([data-view="clocking"],[data-view="member-clocking"]) .topbar::after{bac
 .overall-table tr.is-ko td{color:#b42318;background:#fef3f2}
 [data-ov-flags] ul{margin:6px 0 0 18px}
 @media print{.overall-editor,[data-ov-results] .results-actions,.split-heading .results-actions{display:none}}
-.join-merge-blocked{margin:4px 0 0;padding:6px 8px;border-radius:var(--radius-sm);background:var(--warn-bg);color:var(--warn)}
+.join-merge-warn{margin:4px 0 0;padding:6px 8px;border-radius:var(--radius-sm);background:var(--warn-bg);color:var(--warn)}
+.my-clubs-claim-box{display:grid;gap:6px;grid-column:1/-1}
+.my-clubs-claim-box:empty{display:none}
+.join-claimed{margin:4px 0 0;font-weight:700;color:var(--blue-deep,#1e40af)}
+.member-race-club{max-width:220px}
+.member-same-day{margin:0 0 8px;padding:8px 12px;border-radius:var(--radius-sm);background:var(--warn-bg);color:var(--warn);font-weight:700}
+.member-race{border-top:1px solid var(--line);padding:8px 0}
+.member-race>summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;align-items:center}
+.member-race.is-off>summary{color:var(--muted)}
+.member-race-birds{display:grid;gap:6px;margin:6px 0 0;padding:0;list-style:none}
+.member-race-birds li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.member-race-also{flex-basis:100%;color:var(--blue-deep,#1e40af)}
+.my-results-bird table caption{text-align:left;font-weight:800;padding:6px 0}
