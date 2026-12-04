@@ -179,6 +179,21 @@ function same_person_member_ids(int $memberId): array
     return array_values(array_unique(array_merge([$memberId], array_map('intval', $ids))));
 }
 
+// A member entered in a race of a club they switched Off: switched On again, and told.
+function member_club_auto_on(array $entry): void
+{
+    ensure_member_clubs_schema();
+    $off = rows('SELECT user_id, club_id FROM member_links WHERE member_id = ? AND is_on = 0', [(int)$entry['member_id']]);
+    if (!$off) return;
+    q('UPDATE member_links SET is_on = 1 WHERE member_id = ? AND is_on = 0', [(int)$entry['member_id']]);
+    $race = row('SELECT r.name, c.name AS club FROM races r JOIN clubs c ON c.id = r.club_id WHERE r.id = ?', [$entry['race_id']]);
+    foreach ($off as $l) {
+        try {
+            push_queue($l['user_id'], 'Club switched On', "You are entered in {$race['name']} ({$race['club']}), so {$race['club']} is On again.", 'pages/member/settings/index.html', "club-on-{$l['club_id']}");
+        } catch (Throwable $e) { error_log('Club On notification not sent: ' . $e->getMessage()); }
+    }
+}
+
 // A name as compared for duplicates: lower case, spaces trimmed and single.
 function same_name_text(?string $text): string
 {

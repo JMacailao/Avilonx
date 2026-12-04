@@ -322,6 +322,18 @@ function client() {
   check(offScan?.status === 'accepted' && offScan.race === 'Sunday Race 3' && offScan.not_clocked?.[0]?.reason === 'switched Off: turn it On in Settings → My clubs', `a club switched Off is not clocked (${JSON.stringify(offScan)})`);
   await member.rpc('member_set_club_on', { p_club_id: 2, p_on: true });
 
+  // Entering the member in a club's race switches that club On (and tells them).
+  await sup.rpc('superadmin_register_sticker', { p_barcode_number: '00000905', p_scratch_code: '905905' });
+  const club2On = async () => ((await member.rpc('member_my_clubs')).data?.clubs || []).find(c => c.club_id === 2)?.is_on;
+  await member.rpc('member_set_club_on', { p_club_id: 2, p_on: false });
+  check(await club2On() === false, 'club 2 switched Off by the member');
+  const autoEntry = await enter(other, cup2, anaInClub2?.id, 'PH-ANA-5', '00000905');
+  check(autoEntry.data?.id && await club2On() === true, `entered in a club 2 race: club 2 is On again (${JSON.stringify(autoEntry.error)})`);
+  check(((await member.rpc('my_notifications', { p_after: 0 })).data || []).some(n => n.title === 'Club switched On'), 'the member is told the club is On');
+  await member.rpc('member_set_club_on', { p_club_id: 2, p_on: false });
+  const moveOn = await other.q('race_entries', 'update', { values: { race_id: cup3?.id }, filters: [['id', 'eq', autoEntry.data?.id]] });
+  check(!moveOn.error && await club2On() === true, `entry moved to another race: club 2 is On again (${JSON.stringify(moveOn)})`);
+
   // Races close by themselves after their end date.
   const ended = (await admin.q('races', 'insert', { values: { name: 'Ended race', race_point_id: 1, release_location: 'Batangas', release_latitude: 13.9, release_longitude: 121.05, status: 'draft', open_date: '2025-01-10', end_date: '2025-01-11' }, returning: 'id', single: 'single' })).data;
   await admin.rpc('close_ended_races');

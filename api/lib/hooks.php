@@ -267,6 +267,11 @@ function after_write(string $table, string $op, ?array $new, ?array $old): void
         && (int)val('SELECT is_practice FROM races WHERE id = ?', [$old['race_id']]) === 1) {
         credits_charge_entry($new);
     }
+    // Entered in a club's race: the member races there, so that club switches On.
+    if ($table === 'race_entries' && ($op === 'insert' || ($op === 'update'
+        && ((string)$new['race_id'] !== (string)$old['race_id'] || (string)$new['member_id'] !== (string)$old['member_id'])))) {
+        member_club_auto_on($new);
+    }
     // Push notifications: a pigeon clocked; a race opened.
     if ($table === 'clock_events' && $op === 'insert') push_on_clock($new);
     if ($table === 'races' && $new !== null && $new['status'] === 'open' && ($old === null || $old['status'] !== 'open')) push_on_race_open($new);
