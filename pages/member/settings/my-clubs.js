@@ -14,7 +14,7 @@ export async function mountMyClubs(panel) {
   const firstClub = clubs.find(c => c.is_first)?.club_name || clubs[0]?.club_name || 'my first club';
   const onCount = clubs.filter(c => c.is_on).length;
   panel.innerHTML = `<div class="panel-heading"><h3>My clubs</h3><span class="count-pill">${clubs.filter(c => c.is_on).length} on</span></div>
-    <p class="small">Switch a club Off to hide it: you cannot clock in its races while it is Off. At least one club stays On. To clock in a club, your bird must be entered in its race (its NFC tag or sticker on that club's Race entries).</p>
+    <p class="small">Switch a club Off to hide it: you cannot clock in its races while it is Off. At least one club stays On. To clock in a club, your bird must be entered in its race (its NFC tag or sticker on that club's Race entries). A club switches On by itself when you are entered in one of its races.</p>
     <ul class="my-clubs">${clubs.map(c => `<li class="${c.is_on ? 'is-on' : 'is-off'}">
       <div><strong>${escapeHTML(c.club_name)}</strong><span class="small">Member ID ${escapeHTML(c.member_no || '—')} · ${escapeHTML(c.loft_name || '')}</span></div>
       <label class="my-club-switch"><input type="checkbox" role="switch" data-club-on="${c.club_id}" ${c.is_on ? 'checked' : ''} ${c.is_on && onCount === 1 ? 'disabled title="Keep at least one club On"' : ''} aria-label="${escapeHTML(c.club_name)} on or off"><span>${c.is_on ? 'On' : 'Off'}</span></label></li>`).join('')}</ul>

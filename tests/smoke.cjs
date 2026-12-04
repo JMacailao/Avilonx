@@ -58,6 +58,11 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         // Same name and loft as Ana Cruz (who has a login): Merge (moves her login) or A new member, with a warning.
         if (!/Merge into Ana Cruz .*has their own login \(it will be turned off\)/.test(merge.replace(/\s+/g, ' ')) || !/A new member/.test(merge) || !/Already in your club with their own login/.test(merge) || !takenEnabled) failures.push(`${name}: "Approve as" choice wrong (${merge})`);
       }
+      // My clubs: a club switches On by itself when the member is entered in its race.
+      if (name === 'member/settings') {
+        const clubsText = await page.locator('.my-clubs').first().locator('xpath=..').innerText({ timeout: 5000 }).catch(() => '');
+        if (!/switches On by itself when you are entered in one of its races/.test(clubsText)) failures.push(`${name}: auto-On note missing`);
+      }
       // Member sticker clocking: only a 6-digit scratch code, typed or read inside the frame.
       if (name === 'member/clocking') {
         const input = page.locator('#member-barcode');
@@ -76,6 +81,15 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         }, new URL('../../../', page.url()).href);
         // 1280x720 shown in 400x220 (cover): scale 0.3125, 2.5 px cut off top and bottom.
         if (JSON.stringify(unit) !== JSON.stringify(['482715', null, null, null, 230, 104, 819, 512])) failures.push(`${name}: code filter / frame crop (${JSON.stringify(unit)})`);
+        // One scan in several clubs: also clocked / not clocked lines under the answer.
+        const more = await page.evaluate(async base => {
+          const m = await import(base + 'assets/js/sticker-scan-box.js');
+          const box = document.createElement('div'); box.innerHTML = '<div data-scan-result hidden></div>';
+          const data = { also_clocked: [{ race: 'Lipa Derby', club_name: 'Lipa Flyers' }], not_clocked: [{ race: 'Cup', club_name: 'JMB Club', reason: 'not released yet' }] };
+          m.showScanResult(box, { status: 'accepted', title: 'Clocked', more: m.scanMoreLines(data) });
+          return [...box.querySelectorAll('[data-scan-more] li')].map(li => li.textContent);
+        }, new URL('../../../', page.url()).href);
+        if (JSON.stringify(more) !== JSON.stringify(['Also clocked in Lipa Derby (Lipa Flyers)', 'Not clocked in Cup (JMB Club): not released yet'])) failures.push(`${name}: also / not clocked lines (${JSON.stringify(more)})`);
       }
       // Overall results (category SUPERSET left by tests/api.cjs): ranked by points then speed.
       if (name === 'admin/overall') {
