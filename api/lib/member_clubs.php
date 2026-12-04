@@ -290,33 +290,36 @@ function member_races_all(string $user): array
     return ['clubs' => $clubs, 'races' => $out, 'same_day' => $sameDay];
 }
 
-// My result in each club for the same bird and race day, side by side: only my own
-// rows, with my rank in that race and how many birds were ranked there.
+// My results on a race day, one section per club: only my own rows, with my rank in
+// that race and how many birds were ranked there.
 function member_results_all(?string $pick): array
 {
     member_user();
     $ids = current_member_all_ids();
-    if (!$ids) return ['dates' => [], 'race_date' => null, 'birds' => []];
+    if (!$ids) return ['dates' => [], 'race_date' => null, 'clubs' => []];
     $in = implode(',', array_map('intval', $ids));
     $dates = array_column(rows("SELECT DISTINCT " . PH_DATE_SQL . " AS d FROM race_entries e JOIN races r ON r.id = e.race_id JOIN clock_events c ON c.race_entry_id = e.id
                                  WHERE e.member_id IN ($in) AND c.verification <> 'rejected' AND r.is_practice = 0 AND r.release_at_utc IS NOT NULL ORDER BY d DESC LIMIT 60"), 'd');
     $date = $pick !== null && in_array($pick, $dates, true) ? $pick : ($dates[0] ?? null);
-    if ($date === null) return ['dates' => [], 'race_date' => null, 'birds' => []];
+    if ($date === null) return ['dates' => [], 'race_date' => null, 'clubs' => []];
     $mine = array_flip(array_map('intval', array_column(rows("SELECT id FROM race_entries WHERE member_id IN ($in)"), 'id')));
-    $birds = [];
+    // One section per club: that club's races and my birds' results there (never mixed).
+    $clubs = [];
     foreach (rows("SELECT DISTINCT m.club_id, c.name FROM members m JOIN clubs c ON c.id = m.club_id WHERE m.id IN ($in) ORDER BY c.name") as $club) {
         $rows = race_result_rows((int)$club['club_id'], $date);
         $ranked = [];
         foreach ($rows as $r) if ($r['rank'] !== null) $ranked[$r['_race_id']] = ($ranked[$r['_race_id']] ?? 0) + 1;
+        $out = [];
         foreach ($rows as $r) {
             if (!isset($mine[$r['_entry_id']])) continue;
-            $key = strtoupper(trim((string)$r['_ring'])) ?: (string)$r['barcode'];
-            $birds[$key][] = ['club_name' => $club['name'], 'race_name' => $r['race_name'], 'arrival_at_utc' => $r['arrival_at_utc'],
+            $out[] = ['race_name' => $r['race_name'], 'bird' => strtoupper(trim((string)$r['_ring'])) ?: (string)$r['barcode'], 'arrival_at_utc' => $r['arrival_at_utc'],
                 'speed_m_per_min' => $r['speed_m_per_min'], 'rank' => $r['rank'], 'ranked_count' => $ranked[$r['_race_id']] ?? 0, 'disqualified' => $r['disqualified']];
         }
+        if (!$out) continue;
+        usort($out, fn($x, $y) => [$x['race_name'], $x['rank'] === null, $x['rank']] <=> [$y['race_name'], $y['rank'] === null, $y['rank']]);
+        $clubs[] = ['club_id' => (int)$club['club_id'], 'club_name' => $club['name'], 'rows' => $out];
     }
-    ksort($birds);
-    return ['dates' => $dates, 'race_date' => $date, 'birds' => array_map(fn($k, $v) => ['bird' => (string)$k, 'clubs' => $v], array_keys($birds), array_values($birds))];
+    return ['dates' => $dates, 'race_date' => $date, 'clubs' => $clubs];
 }
 
 // A name as compared for duplicates: lower case, spaces trimmed and single.
