@@ -87,6 +87,8 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         await sections.first().waitFor({ timeout: 5000 }).catch(() => {});
         const count = await sections.count();
         const first = await sections.first().innerText().catch(() => '');
+        // The public results: one club at a time, chosen in a club list.
+        if (!(await page.locator('[data-member-public-results] select').count())) failures.push(`${name}: public results have no club list`);
         if (count !== 2 || !/Mayma Club/i.test(first) || !/2 of 2/.test(first) || /Lipa Derby/.test(first) || /Fast/.test(first)) failures.push(`${name}: my results per club (${count} sections; ${first})`);
       }
       // Race schedule: a race with pigeons and a release time can still change its release point, with a warning.

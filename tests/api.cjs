@@ -417,6 +417,13 @@ function client() {
   check(sundayRes?.race_name === 'Sunday Race' && sundayRes.rank === 2 && sundayRes.ranked_count === 2 && derbyRes?.race_name === 'Lipa Derby' && derbyRes.rank === 1 && derbyRes.ranked_count === 1, `rank in each club (${JSON.stringify([sundayRes, derbyRes])})`);
   check(!mayma?.rows?.some(r => /Lipa/.test(r.race_name)) && !otherSec?.rows?.some(r => /Sunday/.test(r.race_name)), 'a club section shows only its own races');
   check(!/FAST|Fast Loft|Fast Flyer/.test(JSON.stringify(myRes)), 'other members are never shown');
+  // Every results page stays per club: public results and season standings never mix clubs.
+  const pub1 = (await visitor.rpc('public_race_results', { p_club_id: 1, p_race_date: sundayRow?.race_date })).data || [];
+  const pub2 = (await visitor.rpc('public_race_results', { p_club_id: 2, p_race_date: sundayRow?.race_date })).data || [];
+  check(pub1.some(r => r.race_name === 'Sunday Race') && !pub1.some(r => /Lipa/.test(r.race_name)) && pub2.some(r => r.race_name === 'Lipa Derby') && !pub2.some(r => /Sunday/.test(r.race_name)),
+    `public results: one club at a time (${JSON.stringify([pub1.map(r => r.race_name), pub2.map(r => r.race_name)])})`);
+  const season2 = (await member.rpc('season_standings', { p_year: null, p_club_id: 2 })).data;
+  check(season2?.club_id === 2 && !(season2.lofts || []).some(l => /Sky Loft/.test(l.loft_name || '')), `season standings: the chosen club only (${JSON.stringify(season2 && { club_id: season2.club_id, lofts: season2.lofts })})`);
   const pub = (await visitor.rpc('public_race_results', { p_club_id: 1, p_race_date: sundayRow?.race_date })).data || [];
   check(pub.length && pub.every(r => !('_entry_id' in r) && !('_race_id' in r)) && pub.some(r => r.pigeon_ring === 'PH-FAST-1'), 'public results unchanged');
 
