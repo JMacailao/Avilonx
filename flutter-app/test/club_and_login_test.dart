@@ -190,4 +190,10 @@ void main() {
     expect(fix.latitude, closeTo(13.0001, 1e-9));
     expect(fix.accuracy, 5);
   });
+
+  test('race point: a warning when the race has a release time or pigeons, none for a new race', () {
+    expect(pointChangeWarning({'id': 1, 'release_at_utc': '2026-12-07T01:00:00'}), contains('distance of every bird is recalculated'));
+    expect(pointChangeWarning({'id': 2, 'release_at_utc': null}), contains('distance of every bird is recalculated'));
+    expect(pointChangeWarning(null), isNull);
+  });
 }
