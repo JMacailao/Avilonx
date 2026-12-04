@@ -19,6 +19,7 @@ AVILONX_CONFIG="$TMP/config.php" php -S 127.0.0.1:$PORT -t . > "$TMP/server.log"
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null; rm -rf "$TMP"' EXIT
 sleep 1
+node tests/member-races.cjs
 BASE=http://127.0.0.1:$PORT node tests/api.cjs
 # Notifications: queued for the race opening and the test, then tried (the test
 # address cannot be reached, so each is marked sent with an error).

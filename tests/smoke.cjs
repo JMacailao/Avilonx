@@ -65,6 +65,22 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         if (reyNote.trim() !== 'Member says this is them' || !/ID B-7/.test(reyPicked)) failures.push(`${name}: claim not shown or not picked (${reyNote} | ${reyPicked})`);
         if (!/Merge into Ana Cruz .*has their own login \(it will be turned off\)/.test(merge.replace(/\s+/g, ' ')) || !/A new member/.test(merge) || !/Already in your club with their own login/.test(merge) || !takenEnabled) failures.push(`${name}: "Approve as" choice wrong (${merge})`);
       }
+      // My races in all clubs: same-day notice, race line with the club, my birds and "also in".
+      if (name === 'member/dashboard') {
+        const notice = await page.locator('[data-same-day]').innerText({ timeout: 5000 }).catch(() => '');
+        if (!/One scan clocks both\./.test(notice)) failures.push(`${name}: same-day notice missing (${notice})`);
+        const sundayCard = page.locator('[data-race]').filter({ hasText: 'Sunday Race · Mayma Club' }).first();
+        const summary = await sundayCard.locator('summary').innerText({ timeout: 5000 }).catch(() => '');
+        if (!/ · Open$/.test(summary.trim())) failures.push(`${name}: race line wrong (${summary})`);
+        const body = await sundayCard.evaluate(d => d.textContent.replace(/\s+/g, ' ')).catch(() => '');
+        if (!/Also in: Other Club · Lipa Derby/.test(body) || !/Clocked/.test(body) || !/00000901/.test(body)) failures.push(`${name}: my birds in the race (${body})`);
+        const filter = page.locator('[data-race-club]');
+        if (await filter.count()) {
+          await filter.selectOption({ label: 'Other Club' });
+          const shown = await page.locator('[data-race]:visible').allInnerTexts().catch(() => []);
+          if (!shown.length || shown.some(t => !/Other Club/.test(t))) failures.push(`${name}: club filter (${shown.length})`);
+        } else failures.push(`${name}: club filter missing`);
+      }
       // My clubs: a club switches On by itself when the member is entered in its race.
       if (name === 'member/settings') {
         // "This is me": the pending claim, and the choice when joining a club with my name.
