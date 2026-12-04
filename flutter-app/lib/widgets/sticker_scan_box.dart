@@ -248,9 +248,11 @@ class CodeSendRow extends StatelessWidget {
 
 /// The answer under SEND: green (clocked), blue (already clocked) or red (not clocked).
 class ScanResultCard extends StatelessWidget {
-  const ScanResultCard({super.key, required this.status, required this.title, required this.detail, this.onReceipt});
+  const ScanResultCard({super.key, required this.status, required this.title, required this.detail, this.onReceipt, this.more = const []});
   final String status, title, detail;
   final VoidCallback? onReceipt;
+  /// Other clubs' races: also clocked, or not clocked and why.
+  final List<String> more;
 
   @override
   Widget build(BuildContext context) {
@@ -270,6 +272,14 @@ class ScanResultCard extends StatelessWidget {
             Text(title, style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 15)),
             const SizedBox(height: 2),
             Text(detail, style: TextStyle(color: fg)),
+            if (more.isNotEmpty)
+              Padding(
+                key: const Key('scan-more'),
+                padding: const EdgeInsets.only(top: 4),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  for (final line in more) Text(line, style: TextStyle(color: fg, fontSize: 13)),
+                ]),
+              ),
             if (onReceipt != null)
               TextButton(
                 style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 32), foregroundColor: fg),
