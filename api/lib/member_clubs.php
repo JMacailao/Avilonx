@@ -292,7 +292,7 @@ function member_races_all(string $user): array
 
 // My results on a race day, one section per club: only my own rows, with my rank in
 // that race and how many birds were ranked there.
-function member_results_all(?string $pick): array
+function member_results_all(?string $pick, array $filters = []): array
 {
     member_user();
     $ids = current_member_all_ids();
@@ -306,7 +306,7 @@ function member_results_all(?string $pick): array
     // One section per club: that club's races and my birds' results there (never mixed).
     $clubs = [];
     foreach (rows("SELECT DISTINCT m.club_id, c.name FROM members m JOIN clubs c ON c.id = m.club_id WHERE m.id IN ($in) ORDER BY c.name") as $club) {
-        $rows = race_result_rows((int)$club['club_id'], $date);
+        $rows = race_result_rows((int)$club['club_id'], $date, $filters);
         $ranked = [];
         foreach ($rows as $r) if ($r['rank'] !== null) $ranked[$r['_race_id']] = ($ranked[$r['_race_id']] ?? 0) + 1;
         $out = [];
@@ -376,7 +376,7 @@ function member_club_functions(): array
             return null;
         },
         'member_races_all' => fn($a) => member_races_all(member_user()),
-        'member_results_all' => fn($a) => member_results_all(isset($a['p_race_date']) && $a['p_race_date'] !== '' ? (string)$a['p_race_date'] : null),
+        'member_results_all' => fn($a) => member_results_all(isset($a['p_race_date']) && $a['p_race_date'] !== '' ? (string)$a['p_race_date'] : null, result_filters($a)),
         'member_join_check' => function ($a) {
             $user = member_user(); ensure_member_clubs_schema();
             return ['matches' => join_claim_candidates((int)($a['p_club_id'] ?? 0), $user)];
