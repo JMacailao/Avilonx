@@ -180,6 +180,8 @@ The two `member-races` files (`assets/js/member-races.js` and `flutter-app/lib/m
 
 ### Task 5: One sticker scan clocks every club's race
 
+> **Moved:** this task is now planned in more detail, with the same-person sticker rule and auto-On, in `2026-12-04-one-sticker-several-clubs.md`. Do that plan's Tasks 1–5 instead of the steps below.
+
 **Files:**
 - Modify: `api/lib/credits.php`: `member_sticker_clock`
 - Modify: `pages/member/clocking/page.js`: `showScanResult` call (around line 62)
