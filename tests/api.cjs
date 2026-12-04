@@ -294,7 +294,16 @@ function client() {
   const openRace = (club, race, at) => club.q('races', 'update', { values: { status: 'open', release_at_utc: at }, filters: [['id', 'eq', race?.id]] });
   await openRace(admin, sunday, pastAt); await openRace(other, derby, pastAt);
   const scan = code => member.rpc('submit_member_sticker_clock', { p_code: code }).then(r => r.data || r.error);
+  const lastOf = async c => (await c.rpc('my_last_notification')).data || 0;
+  const newOf = async (c, after) => ((await c.rpc('my_notifications', { p_after: after })).data || []);
+  const [m0, a0, o0] = [await lastOf(member), await lastOf(admin), await lastOf(other)];
   const both = await scan('901901');
+  // One notification to the member for the whole scan, naming both clubs; each club's admin gets its own race only.
+  const memberNew = (await newOf(member, m0)).filter(n => /PH-ANA-9 was clocked/.test(n.title));
+  check(memberNew.length === 1 && /Mayma Club: Sunday Race/.test(memberNew[0].body) && /Other Club: Lipa Derby/.test(memberNew[0].body), `one member notification for a two-club scan (${JSON.stringify(memberNew)})`);
+  const adminNew = await newOf(admin, a0), otherNew = await newOf(other, o0);
+  check(adminNew.length === 1 && /Sunday Race/.test(adminNew[0].body) && !/Lipa Derby/.test(adminNew[0].body)
+    && otherNew.length === 1 && /Lipa Derby/.test(otherNew[0].body) && !/Sunday Race/.test(otherNew[0].body), `each club's admins: their own race (${JSON.stringify([adminNew, otherNew])})`);
   const bothRaces = [`${both?.race} (${both?.club_name})`, ...(both?.also_clocked || []).map(c => `${c.race} (${c.club_name})`)].sort();
   check(both?.status === 'accepted' && JSON.stringify(bothRaces) === JSON.stringify(['Lipa Derby (Other Club)', 'Sunday Race (Mayma Club)']) && Array.isArray(both.not_clocked) && !both.not_clocked.length,
     `one scan clocks both clubs (${JSON.stringify(both)})`);
@@ -307,7 +316,10 @@ function client() {
   const sunday2 = await raceAt(admin, 'Sunday Race 2'), derby2 = await raceAt(other, 'Lipa Derby 2');
   await enter(admin, sunday2, 1, 'PH-ANA-7', '00000903'); await enter(other, derby2, anaInClub2?.id, 'PH-ANA-7', '00000903');
   await openRace(admin, sunday2, pastAt); await openRace(other, derby2, futureAt);
+  const m1 = await lastOf(member);
   const early = await scan('903903');
+  const earlyNew = (await newOf(member, m1)).filter(n => /PH-ANA-7 was clocked/.test(n.title));
+  check(earlyNew.length === 1 && /^Sunday Race 2 · /.test(earlyNew[0].body), `one race clocked: today's notification (${JSON.stringify(earlyNew)})`);
   check(early?.status === 'accepted' && early.race === 'Sunday Race 2' && !early.also_clocked?.length
     && JSON.stringify(early.not_clocked) === JSON.stringify([{ race: 'Lipa Derby 2', club_name: 'Other Club', reason: 'not released yet' }]), `club 2 not released yet (${JSON.stringify(early)})`);
   await other.q('races', 'update', { values: { release_at_utc: pastAt }, filters: [['id', 'eq', derby2?.id]] });

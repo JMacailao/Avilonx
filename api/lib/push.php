@@ -113,7 +113,24 @@ function push_queue(string $userId, string $title, string $body, string $url = '
     $GLOBALS['push_pending'][] = (int)db()->lastInsertId();
 }
 // A pigeon is clocked: its owner, and the club's administrators and staff.
-function push_on_clock(array $clock): void
+// "3:04:05 PM · 416.664 m/min" for a clocking (no speed before the release time).
+function clock_push_detail(array $e, array $r, array $clock): string
+{
+    $detail = ph_time($clock['received_at_utc'], 'h:i:s A');
+    if ($r['release_at_utc'] !== null) {
+        $s = seconds_between($r['release_at_utc'], $clock['received_at_utc']);
+        if ($s > 0) $detail .= ' · ' . number_format((float)$e['distance_m'] * 60 / $s, 3) . ' m/min';
+    }
+    return $detail;
+}
+// The member's logins for a member record: by its first club record, or by a record in another club.
+function clock_push_members(int $memberId): array
+{
+    return array_column(rows("SELECT id FROM app_profiles WHERE role = 'member' AND is_active = 1 AND (member_id = ? OR id IN (SELECT user_id FROM member_links WHERE member_id = ?))", [$memberId, $memberId]), 'id');
+}
+// A pigeon clocked: the member (unless $memberToo is false: a sticker scan sends one
+// summary for all its clubs, push_clock_summary) and the club's admins and staff.
+function push_on_clock(array $clock, bool $memberToo = true): void
 {
     try {
         ensure_member_clubs_schema();
@@ -122,19 +139,35 @@ function push_on_clock(array $clock): void
         $r = row('SELECT * FROM races WHERE id = ?', [$e['race_id']]);
         $m = row('SELECT * FROM members WHERE id = ?', [$e['member_id']]);
         $ring = $e['pigeon_ring'] ?? $clock['pigeon_ring'] ?? 'A pigeon';
-        $detail = ph_time($clock['received_at_utc'], 'h:i:s A');
-        if ($r['release_at_utc'] !== null) {
-            $s = seconds_between($r['release_at_utc'], $clock['received_at_utc']);
-            if ($s > 0) $detail .= ' · ' . number_format((float)$e['distance_m'] * 60 / $s, 3) . ' m/min';
-        }
-        // The member's login: by its first club record, or by a record in another club (member_clubs.php).
-        foreach (rows("SELECT id FROM app_profiles WHERE role = 'member' AND is_active = 1 AND (member_id = ? OR id IN (SELECT user_id FROM member_links WHERE member_id = ?))", [$m['id'], $m['id']]) as $p) {
-            push_queue($p['id'], "$ring was clocked", "{$r['name']} · $detail" . ((int)$r['requires_show_up'] ? "\nBring it to the club for Show up before the race is closed." : ''),
-                'pages/member/history/index.html', "clock-{$clock['id']}");
-        }
+        $detail = clock_push_detail($e, $r, $clock);
+        if ($memberToo) push_clock_summary([$clock]);
         foreach (rows("SELECT id FROM app_profiles WHERE club_id = ? AND role IN ('admin', 'staff') AND is_active = 1", [$r['club_id']]) as $p) {
             push_queue($p['id'], "$ring · " . ($m['full_name'] ?? 'Member'), "{$r['name']} · $detail", 'pages/admin/raceday/index.html', "clock-{$clock['id']}");
         }
+    } catch (Throwable $e) {
+        error_log('AvilonX push not queued: ' . $e->getMessage());   // never stops a clocking
+    }
+}
+// One notification to the member for the clockings of one scan: one race as before
+// ("Sunday Race · 3:04:05 PM · …"), several as one line per club.
+function push_clock_summary(array $clocks): void
+{
+    try {
+        if (!$clocks) return;
+        $lines = []; $users = []; $showUp = false; $ring = null;
+        foreach ($clocks as $clock) {
+            $e = row('SELECT * FROM race_entries WHERE id = ?', [$clock['race_entry_id']]);
+            if (!$e) continue;
+            $r = row('SELECT r.*, c.name AS club_name FROM races r JOIN clubs c ON c.id = r.club_id WHERE r.id = ?', [$e['race_id']]);
+            $ring ??= $e['pigeon_ring'] ?? $clock['pigeon_ring'] ?? 'A pigeon';
+            $detail = clock_push_detail($e, $r, $clock);
+            $lines[] = count($clocks) > 1 ? "{$r['club_name']}: {$r['name']} · $detail" : "{$r['name']} · $detail";
+            $showUp = $showUp || (int)$r['requires_show_up'] === 1;
+            foreach (clock_push_members((int)$e['member_id']) as $u) $users[$u] = true;
+        }
+        if (!$lines) return;
+        $body = implode("\n", $lines) . ($showUp ? "\nBring it to the club for Show up before the race is closed." : '');
+        foreach (array_keys($users) as $u) push_queue((string)$u, "$ring was clocked", $body, 'pages/member/history/index.html', "clock-{$clocks[0]['id']}");
     } catch (Throwable $e) {
         error_log('AvilonX push not queued: ' . $e->getMessage());   // never stops a clocking
     }

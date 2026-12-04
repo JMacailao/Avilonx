@@ -247,7 +247,7 @@ function before_delete(string $table, array $old): void
 }
 
 // ---- After a row is saved or deleted ----------------------------------------------------
-function after_write(string $table, string $op, ?array $new, ?array $old): void
+function after_write(string $table, string $op, ?array $new, ?array $old, array $opts = []): void
 {
     if ($table === 'races' && $op === 'update') {
         if (!same_coords($new, $old, 'release_latitude', 'release_longitude')) recalculate_race_distances((int)$new['id']);
@@ -277,7 +277,7 @@ function after_write(string $table, string $op, ?array $new, ?array $old): void
         member_club_auto_on($new);
     }
     // Push notifications: a pigeon clocked; a race opened.
-    if ($table === 'clock_events' && $op === 'insert') push_on_clock($new);
+    if ($table === 'clock_events' && $op === 'insert') push_on_clock($new, $opts['member_push'] ?? true);
     if ($table === 'races' && $new !== null && $new['status'] === 'open' && ($old === null || $old['status'] !== 'open')) push_on_race_open($new);
 }
 function same_coords(array $a, array $b, string $lat, string $lon): bool
