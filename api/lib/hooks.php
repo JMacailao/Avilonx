@@ -207,6 +207,14 @@ function race_entry_rules(string $op, array $new, ?array $old, callable $touches
                              AND ((? IS NOT NULL AND (o.scratch_code = ? OR o.barcode_number = ?)) OR o.scratch_code = ?) LIMIT 1',
                 [$new['race_id'], $new['member_id'], $new['id'] ?? null, $sticker['scratch_code'], $sticker['scratch_code'], $sticker['scratch_code'], $new['barcode']]);
             if ($clash) fail("Sticker {$new['barcode']} clashes with another sticker this member already has in this race. Use a different sticker for this pigeon.", '23514');
+            // The same sticker in another club's race: only for the same person's bird
+            // (entries since the sticker's current registration; older seasons do not count).
+            $mine = same_person_member_ids((int)($new['member_id'] ?? 0));
+            $otherPerson = val('SELECT 1 FROM race_entries e JOIN races r ON r.id = e.race_id JOIN races nr ON nr.id = ?
+                                 WHERE e.barcode = ? AND NOT (r.club_id <=> nr.club_id) AND e.created_at >= ? AND NOT (e.id <=> ?)
+                                   AND e.member_id NOT IN (' . implode(',', array_map('intval', $mine)) . ') LIMIT 1',
+                [$new['race_id'] ?? 0, $new['barcode'], $sticker['created_at'], $new['id'] ?? null]);
+            if ($otherPerson) fail("Sticker {$new['barcode']} is already entered for another member's bird in another club. One sticker is for one person's bird.", '23514');
         }
     }
     // No distance sent (the app): from the race's release point to the bird's loft.

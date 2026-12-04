@@ -166,6 +166,19 @@ function join_link_member(array $req, int $memberId, int $club, bool $moveLogin 
         "Your account is linked to member $who: your birds and races there are now in your account.", 'pages/member/settings/index.html', "joined-$memberId");
 }
 
+// The member records of the same person: this one, plus every record linked to a
+// login that is linked to it (member_links, or a login's first club). A record
+// without a login is only itself.
+function same_person_member_ids(int $memberId): array
+{
+    ensure_member_clubs_schema();
+    $users = array_column(rows("SELECT user_id AS u FROM member_links WHERE member_id = ? UNION SELECT id FROM app_profiles WHERE member_id = ? AND role = 'member'", [$memberId, $memberId]), 'u');
+    if (!$users) return [$memberId];
+    $in = implode(',', array_fill(0, count($users), '?'));
+    $ids = array_column(rows("SELECT member_id AS m FROM member_links WHERE user_id IN ($in) UNION SELECT member_id FROM app_profiles WHERE id IN ($in) AND member_id IS NOT NULL", array_merge($users, $users)), 'm');
+    return array_values(array_unique(array_merge([$memberId], array_map('intval', $ids))));
+}
+
 // A name as compared for duplicates: lower case, spaces trimmed and single.
 function same_name_text(?string $text): string
 {

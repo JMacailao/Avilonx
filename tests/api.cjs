@@ -267,6 +267,28 @@ function client() {
   check(/switched off/.test((await member.rpc('submit_member_clock', { p_race_id: otherRace?.id, p_barcode: '123456' })).error?.message || ''), 'multi-club: Off blocks clocking there');
   await member.rpc('member_set_club_on', { p_club_id: 2, p_on: true });
 
+  // One sticker in several clubs: the same person's bird may be entered with the same
+  // sticker in races of different clubs; another person may not use it.
+  await sup.rpc('superadmin_register_sticker', { p_barcode_number: '00000901', p_scratch_code: '901901' });
+  await sup.rpc('superadmin_register_sticker', { p_barcode_number: '00000902', p_scratch_code: '902902' });
+  const raceAt = (club, name) => club.q('races', 'insert', { values: { name, release_location: 'Lipa', release_latitude: 13.9, release_longitude: 121.1, status: 'draft', requires_bonding: false }, returning: 'id', single: 'single' }).then(r => r.data);
+  const sunday = await raceAt(admin, 'Sunday Race'), derby = await raceAt(other, 'Lipa Derby'), cup2 = await raceAt(other, 'Lipa Cup'), cup3 = await raceAt(other, 'Lipa Cup 3');
+  const anaInClub2 = (await other.q('members', 'select', { filters: [['loft_name', 'eq', 'Ana Lipa Loft']] })).data?.[0];
+  const enter = (club, race, memberId, ring, barcode) => club.q('race_entries', 'insert', { values: { race_id: race?.id, member_id: memberId, pigeon_ring: ring, barcode, distance_m: 50000 }, returning: 'id', single: 'single' });
+  const anaSunday = await enter(admin, sunday, 1, 'PH-ANA-9', '00000901');
+  const anaDerby = await enter(other, derby, anaInClub2?.id, 'PH-ANA-9', '00000901');
+  check(anaSunday.data?.id && anaDerby.data?.id, `same person: one sticker in two clubs (${JSON.stringify([anaSunday.error, anaDerby.error])})`);
+  const stranger = (await other.q('members', 'insert', { values: { member_no: 'S-1', full_name: 'Sam Lee', loft_name: 'Lee Loft', latitude: 13.9, longitude: 121.1 }, returning: 'id', single: 'single' })).data;
+  const sameStickerMsg = 'Sticker 00000901 is already entered for another member\'s bird in another club. One sticker is for one person\'s bird.';
+  const strangerTry = await enter(other, cup2, stranger?.id, 'PH-SAM-1', '00000901');
+  check(strangerTry.error?.code === '23514' && strangerTry.error.message === sameStickerMsg, `another person cannot use the sticker (${JSON.stringify(strangerTry)})`);
+  check(!/Ana|Mayma/.test(strangerTry.error?.message || ''), 'the refusal names no other member or club');
+  const anaNoLogin = (await other.q('members', 'insert', { values: { member_no: 'S-2', full_name: 'Ana Cruz', loft_name: 'Sky Loft', latitude: 13.9, longitude: 121.1 }, returning: 'id', single: 'single' })).data;
+  check((await enter(other, cup2, anaNoLogin?.id, 'PH-ANA-8', '00000901')).error?.code === '23514', 'a record without a login is not the same person');
+  const samEntry = await enter(other, cup3, stranger?.id, 'PH-SAM-2', '00000902');
+  const samMove = await other.q('race_entries', 'update', { values: { barcode: '00000901' }, filters: [['id', 'eq', samEntry.data?.id]] });
+  check(samEntry.data?.id && samMove.error?.code === '23514', `changing an entry to another person's sticker is refused (${JSON.stringify([samEntry.error, samMove])})`);
+
   // Races close by themselves after their end date.
   const ended = (await admin.q('races', 'insert', { values: { name: 'Ended race', race_point_id: 1, release_location: 'Batangas', release_latitude: 13.9, release_longitude: 121.05, status: 'draft', open_date: '2025-01-10', end_date: '2025-01-11' }, returning: 'id', single: 'single' })).data;
   await admin.rpc('close_ended_races');
