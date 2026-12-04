@@ -98,6 +98,21 @@ void main() {
     expect(picked, 7);
   });
 
+  testWidgets('admin: same name and loft as a member with a login — warned before a second member is made', (t) async {
+    final req = {
+      'id': 5, 'full_name': 'Ana Cruz', 'loft_name': 'Sky Loft', 'clubs': 'Lipa Flyers', 'created_at': '2026-11-28T02:00:00+00:00', 'suggested_member_id': null,
+      'name_matches': [{'id': 1, 'member_no': '1', 'full_name': 'Ana Cruz', 'loft_name': 'Sky Loft', 'has_login': true}],
+      'loft_matches': [{'id': 1, 'member_no': '1', 'full_name': 'Ana Cruz', 'loft_name': 'Sky Loft', 'has_login': true}],
+    };
+    await t.pumpWidget(MaterialApp(home: JoinRequestsScreen(load: () async => {'next_member_no': 51, 'requests': [req]}, decide: (ids, approve, nos, links) async => 1)));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('join-login-warn-5')), findsOneWidget);
+    await t.ensureVisible(find.byKey(const Key('join-approve-5')));
+    await t.tap(find.byKey(const Key('join-approve-5')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('This makes a second member with the same name and loft as Ana Cruz (ID 1)'), findsOneWidget);
+  });
+
   testWidgets('admin: "Member says this is them"', (t) async {
     final req = {
       'id': 4, 'full_name': 'Ben Reyes', 'loft_name': 'Reyes Loft', 'clubs': 'Lipa Flyers', 'created_at': '2026-11-28T02:00:00+00:00', 'suggested_member_id': 7, 'claim_member_id': 7,

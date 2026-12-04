@@ -425,6 +425,37 @@ function client() {
   const thirdId = (await member.rpc('public_result_clubs')).data?.find(c => c.club_name === 'Third Club')?.club_id;
   check(!(await member.rpc('member_join_club', { p_club_id: thirdId, p_loft_name: 'Sky Loft', p_claim_member_id: t1?.id })).error, 'Ana says T-1 in Third Club is her');
 
+  // Review fixes. (1) The login move is only for the same person: another name is refused.
+  const takeover = await admin.rpc('admin_decide_join_requests', { p_ids: [reyReq?.id], p_approve: true, p_member_nos: [''], p_link_member_ids: [1], p_move_logins: true });
+  check(reyReq?.id && /same name/.test(takeover.error?.message || ''), `a login is never moved to someone with another name (${JSON.stringify(takeover)})`);
+  // (2)(3) Past race days: no same-day notice, closed races have no "also in", very old races are not listed.
+  await sup.rpc('superadmin_register_sticker', { p_barcode_number: '00000908', p_scratch_code: '908908' });
+  const daysAgo = n => new Date(Date.now() - n * 86400e3).toISOString();
+  const oldPair = [[admin, 'Old Sunday', 1], [other, 'Old Derby', anaInClub2?.id]];
+  for (const [club, name, mid] of oldPair) {
+    const r = await raceAt(club, name);
+    await enter(club, r, mid, 'PH-ANA-3', '00000908');
+    await club.q('races', 'update', { values: { status: 'open', release_at_utc: daysAgo(10) }, filters: [['id', 'eq', r?.id]] });
+    await club.q('races', 'update', { values: { status: 'closed' }, filters: [['id', 'eq', r?.id]] });
+  }
+  const ancient = await raceAt(admin, 'Ancient Race');
+  await enter(admin, ancient, 1, 'PH-ANA-2', '00000908');
+  await admin.q('races', 'update', { values: { status: 'open', release_at_utc: daysAgo(120) }, filters: [['id', 'eq', ancient?.id]] });
+  await admin.q('races', 'update', { values: { status: 'closed' }, filters: [['id', 'eq', ancient?.id]] });
+  const later2 = (await member.rpc('member_races_all')).data;
+  const oldRow = (later2?.races || []).find(r => r.name === 'Old Sunday');
+  check(oldRow && !(later2.same_day || []).some(d => d.race_date === oldRow.race_date), `no same-day notice for a past day (${JSON.stringify(later2?.same_day)})`);
+  check(oldRow && oldRow.entries.every(e => !e.also_in.length), 'closed races: no "also in"');
+  check(!(later2?.races || []).some(r => r.name === 'Ancient Race'), 'races older than 60 days are not listed');
+  // (4) A scan does not list old races of a club switched Off.
+  const newRace = await raceAt(admin, 'New Sunday');
+  await enter(admin, newRace, 1, 'PH-ANA-3', '00000908');
+  await admin.q('races', 'update', { values: { status: 'open', release_at_utc: daysAgo(0.05) }, filters: [['id', 'eq', newRace?.id]] });
+  await member.rpc('member_set_club_on', { p_club_id: 2, p_on: false });
+  const offOld = await scan('908908');
+  check(offOld?.status === 'accepted' && !(offOld.not_clocked || []).some(n => n.race === 'Old Derby'), `old races of an Off club are not listed (${JSON.stringify(offOld?.not_clocked)})`);
+  await member.rpc('member_set_club_on', { p_club_id: 2, p_on: true });
+
   // Races close by themselves after their end date.
   const ended = (await admin.q('races', 'insert', { values: { name: 'Ended race', race_point_id: 1, release_location: 'Batangas', release_latitude: 13.9, release_longitude: 121.05, status: 'draft', open_date: '2025-01-10', end_date: '2025-01-11' }, returning: 'id', single: 'single' })).data;
   await admin.rpc('close_ended_races');

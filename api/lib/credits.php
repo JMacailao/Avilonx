@@ -230,8 +230,10 @@ function member_sticker_clock(string $raw): array
     foreach ($matches as $e) {
         if (row('SELECT 1 FROM clock_events WHERE race_entry_id = ?', [$e['id']])) continue;
         $r = $raceOf($e);
-        if (!in_array((int)$e['member_id'], $on, true)) { $skipped[] = [$e, 'switched Off: turn it On in Settings → My clubs']; continue; }
-        if ($r['status'] !== 'open') { if ($phDay($r['release_at_utc']) === $day) $skipped[] = [$e, 'not open for clocking']; continue; }
+        // Only races of this race day are listed (old races of the season are left out).
+        $today = $r['status'] === 'open' || $phDay($r['release_at_utc']) === $day;
+        if (!in_array((int)$e['member_id'], $on, true)) { if ($today) $skipped[] = [$e, 'switched Off: turn it On in Settings → My clubs']; continue; }
+        if ($r['status'] !== 'open') { if ($today) $skipped[] = [$e, 'not open for clocking']; continue; }
         if ($r['release_at_utc'] === null || $now <= $r['release_at_utc']) { $skipped[] = [$e, 'not released yet']; continue; }
         $clocked[] = [$e, new_clock($e, $now, 'barcode')];
     }

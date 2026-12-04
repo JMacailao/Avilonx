@@ -143,7 +143,15 @@ function join_link_member(array $req, int $memberId, int $club, bool $moveLogin 
     if ($old && !$moveLogin) {
         fail("$who already has their own login, so this account cannot be merged into it. Choose Merge again to move it to this account (the old login is turned off), or approve as a new member.", '23505', 409);
     }
-    $moved = [];
+    // Only the same person's login is moved: the record has the asking member's name,
+    // or it is the record they said is theirs ("This is me").
+    if ($old) {
+        $askName = val('SELECT m.full_name FROM app_profiles p JOIN members m ON m.id = p.member_id WHERE p.id = ?', [$newUser]);
+        if (join_key($askName) === '' || (join_key($askName) !== join_key($m['full_name']) && (int)($req['claim_member_id'] ?? 0) !== $memberId)) {
+            fail("Only the same person's login can be moved: $who does not have the same name as the person asking.", '23505', 409);
+        }
+    }
+    $moved = []; $movedClubs = [];
     foreach ($old as $oldUser) {
         $p = row('SELECT id, username, role FROM app_profiles WHERE id = ? FOR UPDATE', [$oldUser]);
         if ($p && $p['role'] !== 'member') fail("$who is linked to a team account, which cannot be merged.", '23505', 409);
@@ -154,8 +162,12 @@ function join_link_member(array $req, int $memberId, int $club, bool $moveLogin 
                 fail("Both logins are already members of $c, so they cannot be merged. Ask the Super Admin.", '23505', 409);
             }
         }
+        $movedClubs = array_merge($movedClubs, array_map('intval', array_column(rows('SELECT club_id FROM member_links WHERE user_id = ? AND club_id <> ?', [$oldUser, $club]), 'club_id')));
         q('UPDATE member_links SET user_id = ? WHERE user_id = ?', [$newUser, $oldUser]);
         if ($p) {
+            try {
+                push_queue($oldUser, 'Your login was moved', "Your records in " . val('SELECT name FROM clubs WHERE id = ?', [$club]) . " and your other clubs were moved to your other AvilonX account; this login is turned off. If this was not you, contact your club.", '', "login-moved-$oldUser");
+            } catch (Throwable $e) { error_log('Login moved notice not sent: ' . $e->getMessage()); }
             q('UPDATE app_profiles SET is_active = 0 WHERE id = ?', [$oldUser]);
             q('UPDATE auth_users SET session_version = session_version + 1 WHERE id = ?', [$oldUser]);   // signed out everywhere
             $moved[] = $p['username'];
@@ -166,6 +178,12 @@ function join_link_member(array $req, int $memberId, int $club, bool $moveLogin 
     q('INSERT INTO audit_log (club_id, table_name, row_id, action, changed_by, changed_by_name, new_data) VALUES (?, ?, ?, ?, ?, ?, ?)',
         [$club, 'member_link', $memberId, 'update', uid(), profile()['username'] ?? null,
          json_encode(['event' => 'Account merged into member', 'member' => $who, 'loft_name' => $m['loft_name']] + ($moved ? ['old_login_turned_off' => implode(', ', $moved)] : []), JSON_UNESCAPED_UNICODE)]);
+    // Every other club whose member moved to this account gets the same line in its history.
+    foreach (array_unique($movedClubs) as $otherClub) {
+        q('INSERT INTO audit_log (club_id, table_name, row_id, action, changed_by, changed_by_name, new_data) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [$otherClub, 'member_link', $memberId, 'update', uid(), profile()['username'] ?? null,
+             json_encode(['event' => 'Login moved to another account by another club', 'club' => val('SELECT name FROM clubs WHERE id = ?', [$club]), 'old_login_turned_off' => implode(', ', $moved)], JSON_UNESCAPED_UNICODE)]);
+    }
     push_queue($newUser, 'Welcome to ' . val('SELECT name FROM clubs WHERE id = ?', [$club]),
         "Your account is linked to member $who: your birds and races there are now in your account.", 'pages/member/settings/index.html', "joined-$memberId");
 }
@@ -230,14 +248,19 @@ function member_races_all(string $user): array
                LEFT JOIN member_links l ON l.member_id = m.id AND l.user_id = ? WHERE m.id IN ($in) GROUP BY m.club_id, c.name ORDER BY c.name", [$user]));
     $clubIds = implode(',', array_map(fn($c) => $c['club_id'], $clubs)) ?: '0';
     $isOn = array_column($clubs, 'is_on', 'club_id');
-    $entries = rows("SELECT e.id, e.race_id, e.pigeon_ring, e.barcode, r.club_id, r.name AS race_name, c.name AS club_name,
+    $entries = rows("SELECT e.id, e.race_id, e.pigeon_ring, e.barcode, r.club_id, r.status, r.name AS race_name, c.name AS club_name,
                             (SELECT MIN(k.received_at_utc) FROM clock_events k WHERE k.race_entry_id = e.id AND k.verification <> 'rejected') AS clocked_at
                        FROM race_entries e JOIN races r ON r.id = e.race_id JOIN clubs c ON c.id = r.club_id WHERE e.member_id IN ($in)");
+    // "Also in": the same sticker in another club's race that is not closed yet.
+    $bySticker = [];
+    foreach ($entries as $o) if ($o['barcode'] !== null && $o['status'] !== 'closed') $bySticker[$o['barcode']][] = $o;
     $byRace = [];
     foreach ($entries as $e) {
         $also = [];
-        foreach ($entries as $o) {
-            if ($e['barcode'] !== null && $o['barcode'] === $e['barcode'] && (int)$o['club_id'] !== (int)$e['club_id']) $also[] = ['club_name' => $o['club_name'], 'race_name' => $o['race_name']];
+        if ($e['status'] !== 'closed') {
+            foreach ($bySticker[$e['barcode']] ?? [] as $o) {
+                if ((int)$o['club_id'] !== (int)$e['club_id']) $also[] = ['club_name' => $o['club_name'], 'race_name' => $o['race_name']];
+            }
         }
         $byRace[(int)$e['race_id']][] = ['entry_id' => (int)$e['id'], 'pigeon_ring' => $e['pigeon_ring'], 'barcode' => $e['barcode'],
             'clocked' => $e['clocked_at'] !== null, 'clocked_at_utc' => $e['clocked_at'] === null ? null : format_value($e['clocked_at'], 'timestamp'), 'also_in' => $also];
@@ -245,7 +268,7 @@ function member_races_all(string $user): array
     $mine = implode(',', array_keys($byRace)) ?: '0';
     $races = rows("SELECT r.id, r.club_id, c.name AS club_name, r.name, r.status, r.release_at_utc, " . PH_DATE_SQL . " AS race_date
                      FROM races r JOIN clubs c ON c.id = r.club_id
-                    WHERE r.club_id IN ($clubIds) AND (r.status = 'open' OR r.id IN ($mine))
+                    WHERE r.club_id IN ($clubIds) AND (r.status = 'open' OR (r.id IN ($mine) AND (r.release_at_utc IS NULL OR r.release_at_utc >= UTC_TIMESTAMP(6) - INTERVAL 60 DAY)))
                     ORDER BY r.status = 'open' DESC, r.release_at_utc IS NULL DESC, r.release_at_utc DESC, r.id DESC");
     $out = []; $days = [];
     foreach ($races as $r) {
@@ -255,10 +278,12 @@ function member_races_all(string $user): array
             'is_on' => $isOn[(int)$r['club_id']] ?? true, 'entries' => $list];
         if ($list && $r['race_date'] !== null) { $days[$r['race_date']]['clubs'][$r['club_name']] = true; $days[$r['race_date']]['n'] = ($days[$r['race_date']]['n'] ?? 0) + 1; }
     }
+    // Same-day notices: today (Philippine time) and later only.
+    $today = gmdate('Y-m-d', time() + 8 * 3600);
     $sameDay = [];
     krsort($days);
     foreach ($days as $date => $d) {
-        if (count($d['clubs']) < 2) continue;
+        if (count($d['clubs']) < 2 || $date < $today) continue;
         $names = array_keys($d['clubs']); sort($names);
         $sameDay[] = ['race_date' => $date, 'clubs' => $names, 'race_count' => $d['n']];
     }
