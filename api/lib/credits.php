@@ -147,6 +147,8 @@ function credits_charge_entry(array $entry): void
     ensure_credits_schema();
     $race = row('SELECT id, name, club_id, is_practice FROM races WHERE id = ?', [$entry['race_id']]);
     if (!$race || (int)$race['is_practice'] === 1 || !$race['club_id']) return;
+    // A bird is charged once: an entry already paid for (e.g. moved through a practice race) is not charged again.
+    if (val("SELECT 1 FROM credit_ledger WHERE race_entry_id = ? AND kind = 'entry' LIMIT 1", [(int)$entry['id']])) return;
     $c = row('SELECT bird_price, credit_balance FROM clubs WHERE id = ? FOR UPDATE', [$race['club_id']]);
     $price = (float)($c['bird_price'] ?? 0);
     if ($price <= 0) return;

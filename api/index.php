@@ -41,6 +41,12 @@ try {
             send_json(['data' => null]);
         case $route === 'auth/password':
             $p = require_signed_in();
+            // The current password first: a stolen session cannot take the account over.
+            $hash = (string)val('SELECT password_hash FROM auth_users WHERE id = ?', [$p['id']]);
+            if (!is_string($body['current_password'] ?? null) || !password_verify($body['current_password'], $hash)) {
+                if (isset($body['current_password'])) login_failed((string)$p['username']);
+                fail('Enter your current password correctly.', 'current_password', 400);
+            }
             // Ends the account's other sessions; this one stays signed in.
             set_password($p['id'], check_new_password($body['password'] ?? null, 'Choose a password with at least 8 characters.'), true);
             start_session();

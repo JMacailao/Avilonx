@@ -26,22 +26,25 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   late Future<Map<String, dynamic>> _clubs = Api.myClubs();
-  final _pass = TextEditingController(), _again = TextEditingController();
+  final _current = TextEditingController(), _pass = TextEditingController(), _again = TextEditingController();
   bool _saving = false;
 
   @override
   void dispose() {
+    _current.dispose();
     _pass.dispose();
     _again.dispose();
     super.dispose();
   }
 
   Future<void> _changePassword() async {
+    if (_current.text.isEmpty) return showMessage(context, 'Enter your current password.', error: true);
     if (_pass.text.length < 8) return showMessage(context, 'Use at least 8 characters.', error: true);
     if (_pass.text != _again.text) return showMessage(context, 'The two passwords are not the same.', error: true);
     setState(() => _saving = true);
     try {
-      await Api.changePassword(_pass.text);
+      await Api.changePassword(_pass.text, _current.text);
+      _current.clear();
       _pass.clear();
       _again.clear();
       if (mounted) showMessage(context, 'Password changed.');
@@ -105,6 +108,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               title: 'Change password',
               icon: Icons.lock_outline,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                TextField(controller: _current, obscureText: true, key: const Key('current-password'), decoration: const InputDecoration(labelText: 'Current password')),
+                const SizedBox(height: 10),
                 TextField(controller: _pass, obscureText: true, decoration: const InputDecoration(labelText: 'New password')),
                 const SizedBox(height: 10),
                 TextField(controller: _again, obscureText: true, decoration: const InputDecoration(labelText: 'New password again')),

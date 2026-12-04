@@ -493,7 +493,11 @@ function client() {
   check((await s2.q('races', 'select')).error?.code === '42501', 'password set by the admin: old sessions end');
   const s2b = client();
   await s2.login('staff2', 'staffpass3'); await s2b.login('staff2', 'staffpass3');
-  check(!(await s2.call('auth/password', { password: 'staffpass4' })).error, 'own password changed');
+  // Changing your own password needs the current one (a stolen session cannot take the account).
+  check((await s2.call('auth/password', { password: 'staffpass9' })).error?.code === 'current_password', 'own password: the current one is required');
+  check((await s2.call('auth/password', { password: 'staffpass9', current_password: 'wrongpass1' })).error?.code === 'current_password', 'own password: a wrong current one is refused');
+  check(!(await client().login('staff2', 'staffpass3')).error, 'own password: unchanged after the refusals');
+  check(!(await s2.call('auth/password', { password: 'staffpass4', current_password: 'staffpass3' })).error, 'own password changed');
   check(!(await s2.q('races', 'select')).error, 'own password change: this session stays');
   check((await s2b.q('races', 'select')).error?.code === '42501', 'own password change: other sessions end');
   // An entry moved from a practice race (free) into a real race is charged then.
@@ -506,6 +510,25 @@ function client() {
   const movedEntry = await admin.q('race_entries', 'update', { values: { race_id: paid?.id }, filters: [['id', 'eq', free.data?.id]] });
   const after = (await admin.rpc('club_credit_status')).data?.balance;
   check(!movedEntry.error && after === before - 5, `entry moved from practice to a real race is charged (${before} → ${after}, ${JSON.stringify(movedEntry.error)})`);
+  // A bird is charged once: paid race → practice → another paid race costs nothing more.
+  await sup.rpc('superadmin_register_sticker', { p_barcode_number: '00000889', p_scratch_code: '889889' });
+  const paid2 = (await admin.q('races', 'insert', { values: { name: 'Paid 2', race_point_id: 1, release_location: 'Batangas', release_latitude: 13.9, release_longitude: 121.05, status: 'draft', requires_bonding: false }, returning: 'id', single: 'single' })).data;
+  const paid3 = (await admin.q('races', 'insert', { values: { name: 'Paid 3', race_point_id: 1, release_location: 'Batangas', release_latitude: 13.9, release_longitude: 121.05, status: 'draft', requires_bonding: false }, returning: 'id', single: 'single' })).data;
+  const once0 = (await admin.rpc('club_credit_status')).data?.balance;
+  const onceEntry = (await admin.q('race_entries', 'insert', { values: { race_id: paid2?.id, member_id: 1, pigeon_ring: 'PH-ONCE-1', barcode: '00000889', distance_m: 1000 }, returning: 'id', single: 'single' })).data;
+  const toPractice = await admin.q('race_entries', 'update', { values: { race_id: practice?.id }, filters: [['id', 'eq', onceEntry?.id]] });
+  const toPaid = await admin.q('race_entries', 'update', { values: { race_id: paid3?.id }, filters: [['id', 'eq', onceEntry?.id]] });
+  const once1 = (await admin.rpc('club_credit_status')).data?.balance;
+  check(onceEntry?.id && !toPractice.error && !toPaid.error && once1 === once0 - 5, `paid → practice → paid is charged once (${once0} → ${once1}, ${JSON.stringify([toPractice.error, toPaid.error])})`);
+  // A practice race made a real race: its entries are charged then.
+  await sup.rpc('superadmin_register_sticker', { p_barcode_number: '00000890', p_scratch_code: '890890' });
+  await sup.rpc('superadmin_register_sticker', { p_barcode_number: '00000891', p_scratch_code: '891891' });
+  const practice2 = (await admin.q('races', 'insert', { values: { name: 'Practice 2', race_point_id: 1, release_location: 'Batangas', release_latitude: 13.9, release_longitude: 121.05, status: 'draft', is_practice: true, requires_bonding: false }, returning: 'id', single: 'single' })).data;
+  for (const [ring, code] of [['PH-PR2-1', '00000890'], ['PH-PR2-2', '00000891']]) await admin.q('race_entries', 'insert', { values: { race_id: practice2?.id, member_id: 1, pigeon_ring: ring, barcode: code, distance_m: 1000 } });
+  const pr0 = (await admin.rpc('club_credit_status')).data?.balance;
+  const madeReal = await admin.q('races', 'update', { values: { is_practice: false }, filters: [['id', 'eq', practice2?.id]] });
+  const pr1 = (await admin.rpc('club_credit_status')).data?.balance;
+  check(!madeReal.error && pr1 === pr0 - 10, `practice race made real: its 2 birds are charged (${pr0} → ${pr1}, ${JSON.stringify(madeReal.error)})`);
   // Bad request shapes are refused (400), not a server error.
   check((await admin.q('races', 'select', { single: true })).error?.code === '22023', 'bad single value refused');
   check((await admin.q('races', 'select', { order: [[1, true]] })).error?.code === '22023', 'bad order refused');
