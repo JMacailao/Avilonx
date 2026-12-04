@@ -2388,3 +2388,8 @@ body:is([data-view="clocking"],[data-view="member-clocking"]) .topbar::after{bac
 }
 .result-filters{display:flex;flex-wrap:wrap;gap:8px 12px;margin:0 0 12px}
 .result-filters .result-filter{min-width:160px;flex:1 1 160px;max-width:240px}
+.race-checks{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 10px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius-sm)}
+.race-checks legend{padding:0 4px;font-weight:700;color:var(--muted)}
+.race-check{display:inline-flex;align-items:center;gap:6px;min-height:36px;font-size:13px;cursor:pointer}
+.race-check input{width:18px;height:18px;accent-color:var(--green)}
+tr[hidden]{display:none!important}

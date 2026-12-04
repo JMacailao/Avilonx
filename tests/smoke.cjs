@@ -91,6 +91,17 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         const myCat = page.locator('[data-my-result-filters] select[name=category]');
         await myCat.waitFor({ timeout: 5000 }).catch(() => {});
         if (!(await myCat.count())) failures.push(`${name}: My results have no filters`);
+        // My results: a club with more than one race that day gets race check boxes too.
+        const myMayma = page.locator('[data-my-results-club]').filter({ hasText: 'Mayma Club' }).first();
+        const myBoxes = myMayma.locator('[data-race-checks] input[type=checkbox]');
+        if ((await myBoxes.count()) < 2) failures.push(`${name}: My results have no race check boxes`);
+        else {
+          const firstLabel = await myBoxes.first().evaluate(x => x.closest('label').textContent.trim());
+          await myBoxes.first().click();
+          const after = await myMayma.locator('tbody').innerText().catch(() => '');
+          if (after.split('\n').some(line => line.startsWith(firstLabel + '\t'))) failures.push(`${name}: unticked race still shows (${firstLabel})`);
+          await myBoxes.first().click();
+        }
         const pub = page.locator('[data-member-public-results]');
         const maymaId = await pub.locator('select[name=club_id] option', { hasText: 'Mayma Club' }).getAttribute('value').catch(() => null);
         if (maymaId) {
@@ -103,6 +114,15 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
           await page.waitForTimeout(800);
           const pubText = await pub.innerText().catch(() => '');
           if (!/PH-YB-1/.test(pubText) || /PH-OC-1/.test(pubText)) failures.push(`${name}: public results filter by category (${pubText.slice(0, 300)})`);
+          // More than one race that day: check boxes choose which races show.
+          await pub.locator('[data-public-result-filters] select[name=category]').selectOption('').catch(() => {});
+          await page.waitForTimeout(800);
+          const boxes = pub.locator('[data-race-checks] input[type=checkbox]');
+          const nBoxes = await boxes.count();
+          for (let i = 0; i < nBoxes; i++) { const b = boxes.nth(i); const label = await b.evaluate(x => x.closest('label').textContent.trim()); if ((label === 'Cat Race') !== (await b.isChecked())) await b.click(); }
+          await page.waitForTimeout(300);
+          const onlyCat = await pub.locator('.table-scroll').innerText().catch(() => '');
+          if (nBoxes < 2 || !/PH-YB-1/.test(onlyCat) || !/PH-OC-1/.test(onlyCat) || /PH-ANA-9/.test(onlyCat)) failures.push(`${name}: race check boxes (${nBoxes} boxes; ${onlyCat.slice(0, 300)})`);
         } else failures.push(`${name}: public results club list missing Mayma Club`);
         // On a phone, results stay a table that scrolls left to right (not cards).
         await page.setViewportSize({ width: 390, height: 800 });
@@ -127,6 +147,13 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         if (hasYoung) await cat.selectOption('Young Bird');
         const text = await page.locator('#results-table').innerText().catch(() => '');
         if (!hasYoung || !/PH-YB-1/.test(text) || /PH-OC-1/.test(text) || !/#1/.test(text)) failures.push(`${name}: results filter by category (${hasYoung} | ${text.slice(0, 300)})`);
+        // "All races": check boxes choose which races show.
+        await cat.selectOption('').catch(() => {});
+        const aBoxes = page.locator('[data-admin-race-checks] input[type=checkbox]');
+        const aCount = await aBoxes.count();
+        for (let i = 0; i < aCount; i++) { const b = aBoxes.nth(i); const label = await b.evaluate(x => x.closest('label').textContent.trim()); if ((label === 'Cat Race') !== (await b.isChecked())) await b.click(); }
+        const aText = await page.locator('#results-table').innerText().catch(() => '');
+        if (aCount < 2 || !/PH-OC-1/.test(aText) || /PH-ANA-9/.test(aText)) failures.push(`${name}: race check boxes (${aCount}; ${aText.slice(0, 200)})`);
       }
       // Race schedule: a race with pigeons and a release time can still change its release point, with a warning.
       if (name === 'admin/races') {

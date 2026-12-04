@@ -45,3 +45,13 @@ export function choicesFromEntries(entries) {
   entries.forEach(e => { const r = Array.isArray(e.remarks) ? e.remarks : (() => { try { return JSON.parse(e.remarks || '[]'); } catch { return []; } })(); r.forEach(x => remarks.add(String(x))); });
   return { categories: set('category'), race_types: set('race_type'), pooling: [...new Set(entries.map(e => Number(e.pooling) === 1))].sort(), remarks: [...remarks].sort() };
 }
+
+// Several races on one day: a check box per race, to show only the races chosen.
+// All are ticked at first; a race unticked before stays unticked (offRaces).
+export function raceChecksHtml(names, offRaces = new Set()) {
+  if (names.length < 2) return '';
+  return `<fieldset class="race-checks" data-race-checks><legend class="small">Races to show</legend>${names.map(n => `<label class="race-check"><input type="checkbox" value="${escapeHTML(n)}"${offRaces.has(n) ? '' : ' checked'}> ${escapeHTML(n)}</label>`).join('')}</fieldset>`;
+}
+// The races unticked in a box (a Set of race names); empty when there are no check boxes.
+export const uncheckedRaces = root => new Set([...(root?.querySelectorAll('[data-race-checks] input[type=checkbox]') || [])].filter(b => !b.checked).map(b => b.value));
+
