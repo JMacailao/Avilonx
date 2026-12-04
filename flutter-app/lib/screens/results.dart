@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../format.dart';
-import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/results_table.dart';
 import '../widgets/share_results.dart';
 
 class ResultsScreen extends StatefulWidget {
@@ -122,7 +122,8 @@ class _ResultsScreenState extends State<ResultsScreen> {
                         label: const Text('Share as a picture'),
                       ),
                       const SizedBox(height: 10),
-                      for (final r in rows) Padding(padding: const EdgeInsets.only(bottom: 10), child: _card(r)),
+                      // A table that scrolls left to right on a phone.
+                      Card(child: ResultsTable(rows: rows)),
                     ]);
                   },
                 ),
@@ -130,41 +131,4 @@ class _ResultsScreenState extends State<ResultsScreen> {
           ),
         ]),
       );
-
-  Widget _card(Map<String, dynamic> r) {
-    final dq = r['disqualified'] == true;
-    final pill = dq
-        ? const Pill('DQ', kind: NoteKind.bad)
-        : r['verification'] == 'verified'
-            ? const Pill('✓ Verified', kind: NoteKind.ok)
-            : Pill(r['show_up_required'] == false ? 'No show up' : 'Provisional');
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Container(
-              width: 36,
-              height: 36,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: dq ? AvColors.badBg : AvColors.blueLight, shape: BoxShape.circle),
-              child: Text(r['rank'] == null ? '–' : '${r['rank']}', style: TextStyle(fontWeight: FontWeight.w800, color: dq ? AvColors.bad : AvColors.blue)),
-            ),
-            const SizedBox(width: 10),
-            Expanded(child: Text('${r['loft_name'] ?? '—'}'.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
-            pill,
-          ]),
-          const SizedBox(height: 8),
-          Text('${r['pigeon_ring'] ?? '—'} · ${r['race_name'] ?? ''}', style: const TextStyle(color: AvColors.muted)),
-          const SizedBox(height: 6),
-          Wrap(spacing: 14, runSpacing: 4, children: [
-            Text(phTime(r['arrival_at_utc'])),
-            Text(km(r['distance_m'])),
-            Text(flightTime(r['flight_seconds'])),
-            Text(r['speed_m_per_min'] == null ? '—' : '${speed(r['speed_m_per_min'])} m/min', style: const TextStyle(fontWeight: FontWeight.w800)),
-          ]),
-        ]),
-      ),
-    );
-  }
 }

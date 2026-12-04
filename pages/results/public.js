@@ -34,7 +34,8 @@ async function mountPublicResults(panel) {
   drawClockHistory(panel.querySelector('[data-public-clock-history]'),rows,refused);
   // The race header above names the race: a Race column only when the date has more than one race.
   const columns=[{key:'rank',label:'Rank',render:r=>r.rank?`<strong class="public-rank">${escapeHTML(String(r.rank))}</strong>`:'—'},...(manyRaces?[{key:'race_name',label:'Race'}]:[]),{key:'loft_name',label:'Loft'},{key:'distance_m',label:'Distance',render:r=>distanceKm(r.distance_m)},{key:'pigeon_ring',label:'Pigeon ring',render:r=>escapeHTML(r.pigeon_ring||'—')},{key:'barcode',label:'Code',render:r=>escapeHTML(r.barcode||'—')},{key:'arrival_at_utc',label:'Arrival · PH',render:r=>escapeHTML(formatDateSeconds(r.arrival_at_utc))},{key:'flight_seconds',label:'Flight',render:r=>escapeHTML(formatFlight(r.flight_seconds))},{key:'speed_m_per_min',label:'Speed · m/min',render:r=>r.speed_m_per_min==null?'—':number(r.speed_m_per_min)},{key:'race_status',label:'Status',render:r=>r.disqualified?'<span class="tag rejected" title="Disqualified: not brought to the club for Show up before the race closed">DQ</span>':r.race_status==='closed'?'<span class="tag closed">Closed · final</span>':'<span class="tag">Open</span>'},{key:'verification',label:'Verified',render:r=>r.verification==='verified'?'<span class="tag verified">✓ Verified</span>':r.disqualified?'<span class="tag pending">Not verified</span>':r.show_up_required===false?'<span class="tag">No show up</span>':'<span class="tag pending">Provisional</span>'}];
-  table.innerHTML=tableRows(sorted,columns,'No results were found for that club and date.',false)+resultCards(sorted,manyRaces);
+  // On phones too: the table, scrolled left to right (scroll-x), not cards.
+  table.innerHTML=scrollX(tableRows(sorted,columns,'No results were found for that club and date.',false));
   // Headings become sort buttons.
   table.querySelectorAll('thead th').forEach((th,i)=>{
    const col=columns[i];if(!col)return;
@@ -83,11 +84,6 @@ async function mountPublicResults(panel) {
  if(club&&/^\d+$/.test(club)&&/^\d{4}-\d{2}-\d{2}$/.test(date||'')&&[...clubSelect.options].some(o=>o.value===club)){clubSelect.value=club;form.elements.race_date.value=date;form.requestSubmit();}
 }
 // Phones only (CSS swaps them for the table): one compact card per bird.
-function resultCards(sorted,manyRaces=true) {
- if(!sorted.length)return '';
- const pill=r=>r.disqualified?'<span class="pc-pill is-dq" title="Disqualified: not brought to the club for Show up before the race closed">DQ</span>':r.verification==='verified'?'<span class="pc-pill is-ok">✓ Verified</span>':r.show_up_required===false?'<span class="pc-pill">No show up</span>':'<span class="pc-pill">Provisional</span>';
- return `<ul class="public-cards">${sorted.map(r=>`<li class="public-card${r.disqualified?' is-dq':''}"><div class="pc-head"><span class="pc-rank" aria-label="Rank">${r.rank?escapeHTML(String(r.rank)):'–'}</span><strong class="pc-loft">${escapeHTML(String(r.loft_name||'—').toUpperCase())}</strong></div><div class="pc-line pc-mono"><span>${escapeHTML(r.pigeon_ring||'—')}</span><span>${escapeHTML(formatDateSeconds(r.arrival_at_utc))}</span></div><div class="pc-line">${manyRaces?`<span>${escapeHTML(r.race_name||'—')}</span>`:''}<span>${escapeHTML(distanceKm(r.distance_m))}</span><span>${escapeHTML(formatFlight(r.flight_seconds))}</span></div><div class="pc-line"><span class="pc-label">Speed</span><strong class="pc-mono">${r.speed_m_per_min==null?'—':`${escapeHTML(number(r.speed_m_per_min))} m/min`}</strong>${pill(r)}</div><div class="pc-line"><span class="pc-status${r.race_status==='closed'?' is-closed':''}">${r.disqualified?'Not ranked':r.race_status==='closed'?'Closed · final':'Open'}</span>${r.barcode?`<span class="pc-label">Code</span><span>${escapeHTML(r.barcode)}</span>`:''}</div></li>`).join('')}</ul>`;
-}
 // Clock history: every clock-in of each race, in the order they came in.
 function drawClockHistory(box,rows,refused=[]) {
  if(!box)return;
@@ -116,3 +112,6 @@ function formatFlight(seconds) {
  return `${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}:${String(remainder).padStart(2,'0')}`;
 }
 export { mountPublicResults };
+
+// Results tables keep their columns on phones and scroll left to right (app.css .scroll-x).
+export const scrollX = html => html.replace('<div class="table-scroll"', '<div class="table-scroll scroll-x"');

@@ -2372,3 +2372,17 @@ body:is([data-view="clocking"],[data-view="member-clocking"]) .topbar::after{bac
 .member-race-also{flex-basis:100%;color:var(--blue-deep,#1e40af)}
 .my-results-club h4{margin:10px 0 4px}
 .point-change-note{color:var(--warn);font-weight:600}
+
+/* Results on phones: a real table that scrolls left to right (.scroll-x), instead of
+   the stacked rows other tables get on small screens. */
+@media screen and (max-width:1024px){
+  .table-scroll.scroll-x{overflow-x:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+  .table-scroll.scroll-x table{width:max-content;min-width:100%;border-collapse:collapse}
+  .table-scroll.scroll-x table thead{position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;white-space:nowrap}
+  .table-scroll.scroll-x table tbody{display:table-row-group}
+  .table-scroll.scroll-x table tr{display:table-row;padding:0;border:0;border-radius:0;background:none}
+  .table-scroll.scroll-x table td{display:table-cell;padding:9px 10px;font-size:13px;white-space:nowrap;overflow-wrap:normal;border-bottom:1px solid #eef2f6}
+  .table-scroll.scroll-x table td>*{max-width:none}
+  .table-scroll.scroll-x table td::before{content:none}
+  .table-scroll.scroll-x table th:first-child,.table-scroll.scroll-x table td:first-child{position:sticky;left:0;z-index:1;background:#fff}
+}
