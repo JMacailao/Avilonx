@@ -2359,3 +2359,6 @@ body:is([data-view="clocking"],[data-view="member-clocking"]) .topbar::after{bac
 [data-ov-flags] ul{margin:6px 0 0 18px}
 @media print{.overall-editor,[data-ov-results] .results-actions,.split-heading .results-actions{display:none}}
 .join-merge-warn{margin:4px 0 0;padding:6px 8px;border-radius:var(--radius-sm);background:var(--warn-bg);color:var(--warn)}
+.my-clubs-claim-box{display:grid;gap:6px;grid-column:1/-1}
+.my-clubs-claim-box:empty{display:none}
+.join-claimed{margin:4px 0 0;font-weight:700;color:var(--blue-deep,#1e40af)}

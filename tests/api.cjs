@@ -407,6 +407,24 @@ function client() {
   const pub = (await visitor.rpc('public_race_results', { p_club_id: 1, p_race_date: sundayRow?.race_date })).data || [];
   check(pub.length && pub.every(r => !('_entry_id' in r) && !('_race_id' in r)) && pub.some(r => r.pigeon_ring === 'PH-FAST-1'), 'public results unchanged');
 
+  // For tests/smoke.cjs (member/settings as Ana): a pending "This is me" in a third club,
+  // and a fourth club with two records named Ana Cruz (one free, one with an account).
+  const clubWith = async (club, username, records) => {
+    await sup.rpc('superadmin_create_club', { p_club_name: club, p_username: username, p_password: 'clubpass12' });
+    const a = client(); await a.login(username, 'clubpass12');
+    const made = [];
+    for (const [no, name, loft, login] of records) {
+      const m = (await a.q('members', 'insert', { values: { member_no: no, full_name: name, loft_name: loft, latitude: 14, longitude: 121 }, returning: 'id', single: 'single' })).data;
+      if (login) await a.rpc('admin_create_member_account', { p_member_id: m?.id, p_username: login, p_password: 'askpass12' });
+      made.push(m);
+    }
+    return made;
+  };
+  const [t1] = await clubWith('Third Club', 'thirdadmin', [['T-1', 'Ana Cruz', 'Sky Loft']]);
+  await clubWith('Fourth Club', 'fourthadmin', [['A-1', 'Ana Cruz', 'Sky Loft'], ['A-2', 'ana cruz', 'Hill Loft', 'anafour']]);
+  const thirdId = (await member.rpc('public_result_clubs')).data?.find(c => c.club_name === 'Third Club')?.club_id;
+  check(!(await member.rpc('member_join_club', { p_club_id: thirdId, p_loft_name: 'Sky Loft', p_claim_member_id: t1?.id })).error, 'Ana says T-1 in Third Club is her');
+
   // Races close by themselves after their end date.
   const ended = (await admin.q('races', 'insert', { values: { name: 'Ended race', race_point_id: 1, release_location: 'Batangas', release_latitude: 13.9, release_longitude: 121.05, status: 'draft', open_date: '2025-01-10', end_date: '2025-01-11' }, returning: 'id', single: 'single' })).data;
   await admin.rpc('close_ended_races');

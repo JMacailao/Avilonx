@@ -25,7 +25,7 @@ export function mergeChoice(r) {
   return `<fieldset class="join-merge" data-join-merge="${r.id}"><legend class="small">Approve as</legend>
     ${list.map(m => `<label class="join-merge-option${m.has_login ? ' is-taken' : ''}"><input type="radio" name="join-merge-${r.id}" value="${m.id}" data-member-no="${escapeHTML(m.member_no ?? '')}"${m.has_login ? ' data-has-login' : ''}${m.id === pick ? ' checked' : ''}>
       <span>Merge into <strong>${matchText(m)}</strong>${m.has_login ? ' <em>· has their own login (it will be turned off)</em>' : ''}</span></label>`).join('')}
-    ${noNew ? '' : `<label class="join-merge-option"><input type="radio" name="join-merge-${r.id}" value=""${pick === null ? ' checked' : ''}><span>A new member</span></label>`}${sameWithLogin}</fieldset>`;
+    ${noNew ? '' : `<label class="join-merge-option"><input type="radio" name="join-merge-${r.id}" value=""${pick === null ? ' checked' : ''}><span>A new member</span></label>`}${sameWithLogin}${r.claim_member_id ? '<p class="small join-claimed" data-join-claimed>Member says this is them</p>' : ''}</fieldset>`;
 }
 
 export function duplicateNote(r) {

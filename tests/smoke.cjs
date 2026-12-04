@@ -58,10 +58,28 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         const merge = await ana.locator('[data-join-merge]').innerText({ timeout: 5000 }).catch(() => '');
         const takenEnabled = await ana.locator('.join-merge-option.is-taken input').first().isEnabled().catch(() => false);
         // Same name and loft as Ana Cruz (who has a login): Merge (moves her login) or A new member, with a warning.
+        // Rey says B-7 is him: the admin sees it, and B-7 is picked.
+        const rey = page.locator('[data-join-row]').filter({ hasText: 'Rey Bautista' }).first();
+        const reyNote = await rey.locator('[data-join-claimed]').innerText({ timeout: 5000 }).catch(() => '');
+        const reyPicked = await rey.locator('input[type=radio]:checked').evaluate(i => i.closest('label').textContent).catch(() => '');
+        if (reyNote.trim() !== 'Member says this is them' || !/ID B-7/.test(reyPicked)) failures.push(`${name}: claim not shown or not picked (${reyNote} | ${reyPicked})`);
         if (!/Merge into Ana Cruz .*has their own login \(it will be turned off\)/.test(merge.replace(/\s+/g, ' ')) || !/A new member/.test(merge) || !/Already in your club with their own login/.test(merge) || !takenEnabled) failures.push(`${name}: "Approve as" choice wrong (${merge})`);
       }
       // My clubs: a club switches On by itself when the member is entered in its race.
       if (name === 'member/settings') {
+        // "This is me": the pending claim, and the choice when joining a club with my name.
+        const asked = await page.locator('.my-clubs-requests').innerText({ timeout: 5000 }).catch(() => '');
+        if (!/Asked to link to ID T-1/.test(asked)) failures.push(`${name}: "Asked to link to ID T-1" missing (${asked})`);
+        await page.click('.my-clubs-join summary').catch(() => {});
+        const fourth = await page.locator('[data-join-form] select[name=club_id] option', { hasText: 'Fourth Club' }).getAttribute('value').catch(() => null);
+        if (fourth) await page.selectOption('[data-join-form] select[name=club_id]', fourth);
+        const claimBox = page.locator('[data-join-claim]');
+        await claimBox.locator('fieldset').waitFor({ timeout: 5000 }).catch(() => {});
+        const claimText = await claimBox.innerText({ timeout: 5000 }).catch(() => '');
+        const newChecked = await claimBox.locator('input[name=claim][value=""]').isChecked().catch(() => false);
+        const takenOff = await claimBox.locator('input[name=claim]:disabled').count().catch(() => 0);
+        if (!/Ana Cruz \(ID A-1\) · Loft: Sky Loft/.test(claimText) || !/This is me/.test(claimText) || !/I am a new member/.test(claimText) || !/already has an account/.test(claimText) || !newChecked || takenOff !== 1)
+          failures.push(`${name}: "This is me" choice wrong (${claimText} | new checked ${newChecked}, disabled ${takenOff})`);
         const clubsText = await page.locator('.my-clubs').first().locator('xpath=..').innerText({ timeout: 5000 }).catch(() => '');
         if (!/switches On by itself when you are entered in one of its races/.test(clubsText)) failures.push(`${name}: auto-On note missing`);
       }
