@@ -369,6 +369,28 @@ function client() {
   check(miaReq && miaReq.claim_member_id === null, `a claimed record that now has an account: no claim shown (${JSON.stringify(miaReq)})`);
   check(/already has their own login/.test((await admin.rpc('admin_decide_join_requests', { p_ids: [miaReq?.id], p_approve: true, p_member_nos: [''], p_link_member_ids: [mia1?.id] })).error?.message || ''), 'merging into it still needs the login move');
 
+  // member_races_all: the races of all my clubs, with my birds, "also in" and same-day.
+  await sup.rpc('superadmin_register_sticker', { p_barcode_number: '00000906', p_scratch_code: '906906' });
+  const draftCup = await raceAt(admin, 'Draft Cup'); await raceAt(admin, 'Empty Draft');
+  await enter(admin, draftCup, 1, 'PH-ANA-4', '00000906');
+  const all = (await member.rpc('member_races_all')).data;
+  const allRaces = all?.races || [], allEntries = allRaces.flatMap(r => r.entries || []);
+  check(allRaces.length && allRaces.every(r => [1, 2].includes(r.club_id) && r.club_name), `only my clubs (${JSON.stringify(allRaces.map(r => [r.club_id, r.name]))})`);
+  check(!allEntries.some(e => /SAM/.test(e.pigeon_ring)), 'only my own entries');
+  const sundayRow = allRaces.find(r => r.name === 'Sunday Race'), sundayEntry = sundayRow?.entries?.find(e => e.barcode === '00000901');
+  check(JSON.stringify(sundayEntry?.also_in) === JSON.stringify([{ club_name: 'Other Club', race_name: 'Lipa Derby' }]) && sundayEntry.clocked === true && sundayEntry.clocked_at_utc,
+    `also in the other club, clocked (${JSON.stringify(sundayEntry)})`);
+  check(sundayRow?.status === 'open' && sundayRow.club_name === 'Mayma Club' && /^\d{4}-\d{2}-\d{2}$/.test(sundayRow.race_date), `race row (${JSON.stringify(sundayRow && { ...sundayRow, entries: undefined })})`);
+  check(allRaces.some(r => r.name === 'Draft Cup' && r.release_at_utc === null) && !allRaces.some(r => r.name === 'Empty Draft'), 'a draft with my bird is listed; one without is not');
+  const firstNotOpen = allRaces.findIndex(r => r.status !== 'open');
+  check(firstNotOpen === -1 || allRaces.slice(firstNotOpen).every(r => r.status !== 'open'), 'open races first');
+  const withBirds = allRaces.filter(r => r.entries.length && r.race_date === sundayRow?.race_date);
+  const dayRow = (all?.same_day || []).find(d => d.race_date === sundayRow?.race_date);
+  check(dayRow && JSON.stringify(dayRow.clubs) === JSON.stringify(['Mayma Club', 'Other Club']) && dayRow.race_count === withBirds.length && (all.same_day || []).every(d => d.clubs.length >= 2),
+    `same-day races in two clubs (${JSON.stringify(all?.same_day)})`);
+  check(JSON.stringify((all?.clubs || []).map(c => [c.club_id, c.is_on])) === JSON.stringify([[1, true], [2, true]]), `my clubs (${JSON.stringify(all?.clubs)})`);
+  check((await admin.rpc('member_races_all')).error?.code === '42501', 'member_races_all is for members');
+
   // Races close by themselves after their end date.
   const ended = (await admin.q('races', 'insert', { values: { name: 'Ended race', race_point_id: 1, release_location: 'Batangas', release_latitude: 13.9, release_longitude: 121.05, status: 'draft', open_date: '2025-01-10', end_date: '2025-01-11' }, returning: 'id', single: 'single' })).data;
   await admin.rpc('close_ended_races');

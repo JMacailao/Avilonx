@@ -217,6 +217,54 @@ function join_claim_candidates(int $club, string $userId): array
     return $out;
 }
 
+// Races of all my clubs (open ones, and any race with my birds), each with my
+// entries, the other clubs where the same sticker is entered ("also in"), and the
+// race days on which two or more of my clubs race my birds.
+function member_races_all(string $user): array
+{
+    $ids = current_member_all_ids();
+    if (!$ids) return ['clubs' => [], 'races' => [], 'same_day' => []];
+    $in = implode(',', array_map('intval', $ids));
+    $clubs = array_map(fn($c) => ['club_id' => (int)$c['club_id'], 'club_name' => $c['club_name'], 'is_on' => (bool)(int)$c['is_on']],
+        rows("SELECT m.club_id, c.name AS club_name, COALESCE(MAX(l.is_on), 1) AS is_on FROM members m JOIN clubs c ON c.id = m.club_id
+               LEFT JOIN member_links l ON l.member_id = m.id AND l.user_id = ? WHERE m.id IN ($in) GROUP BY m.club_id, c.name ORDER BY c.name", [$user]));
+    $clubIds = implode(',', array_map(fn($c) => $c['club_id'], $clubs)) ?: '0';
+    $isOn = array_column($clubs, 'is_on', 'club_id');
+    $entries = rows("SELECT e.id, e.race_id, e.pigeon_ring, e.barcode, r.club_id, r.name AS race_name, c.name AS club_name,
+                            (SELECT MIN(k.received_at_utc) FROM clock_events k WHERE k.race_entry_id = e.id AND k.verification <> 'rejected') AS clocked_at
+                       FROM race_entries e JOIN races r ON r.id = e.race_id JOIN clubs c ON c.id = r.club_id WHERE e.member_id IN ($in)");
+    $byRace = [];
+    foreach ($entries as $e) {
+        $also = [];
+        foreach ($entries as $o) {
+            if ($e['barcode'] !== null && $o['barcode'] === $e['barcode'] && (int)$o['club_id'] !== (int)$e['club_id']) $also[] = ['club_name' => $o['club_name'], 'race_name' => $o['race_name']];
+        }
+        $byRace[(int)$e['race_id']][] = ['entry_id' => (int)$e['id'], 'pigeon_ring' => $e['pigeon_ring'], 'barcode' => $e['barcode'],
+            'clocked' => $e['clocked_at'] !== null, 'clocked_at_utc' => $e['clocked_at'] === null ? null : format_value($e['clocked_at'], 'timestamp'), 'also_in' => $also];
+    }
+    $mine = implode(',', array_keys($byRace)) ?: '0';
+    $races = rows("SELECT r.id, r.club_id, c.name AS club_name, r.name, r.status, r.release_at_utc, " . PH_DATE_SQL . " AS race_date
+                     FROM races r JOIN clubs c ON c.id = r.club_id
+                    WHERE r.club_id IN ($clubIds) AND (r.status = 'open' OR r.id IN ($mine))
+                    ORDER BY r.status = 'open' DESC, r.release_at_utc IS NULL DESC, r.release_at_utc DESC, r.id DESC");
+    $out = []; $days = [];
+    foreach ($races as $r) {
+        $list = $byRace[(int)$r['id']] ?? [];
+        $out[] = ['race_id' => (int)$r['id'], 'club_id' => (int)$r['club_id'], 'club_name' => $r['club_name'], 'name' => $r['name'], 'status' => $r['status'],
+            'release_at_utc' => $r['release_at_utc'] === null ? null : format_value($r['release_at_utc'], 'timestamp'), 'race_date' => $r['race_date'],
+            'is_on' => $isOn[(int)$r['club_id']] ?? true, 'entries' => $list];
+        if ($list && $r['race_date'] !== null) { $days[$r['race_date']]['clubs'][$r['club_name']] = true; $days[$r['race_date']]['n'] = ($days[$r['race_date']]['n'] ?? 0) + 1; }
+    }
+    $sameDay = [];
+    krsort($days);
+    foreach ($days as $date => $d) {
+        if (count($d['clubs']) < 2) continue;
+        $names = array_keys($d['clubs']); sort($names);
+        $sameDay[] = ['race_date' => $date, 'clubs' => $names, 'race_count' => $d['n']];
+    }
+    return ['clubs' => $clubs, 'races' => $out, 'same_day' => $sameDay];
+}
+
 // A name as compared for duplicates: lower case, spaces trimmed and single.
 function same_name_text(?string $text): string
 {
@@ -270,6 +318,7 @@ function member_club_functions(): array
             }
             return null;
         },
+        'member_races_all' => fn($a) => member_races_all(member_user()),
         'member_join_check' => function ($a) {
             $user = member_user(); ensure_member_clubs_schema();
             return ['matches' => join_claim_candidates((int)($a['p_club_id'] ?? 0), $user)];
