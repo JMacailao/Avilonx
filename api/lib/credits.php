@@ -237,8 +237,10 @@ function member_sticker_clock(string $raw): array
         if (!in_array((int)$e['member_id'], $on, true)) { if ($today) $skipped[] = [$e, 'switched Off: turn it On in Settings → My clubs']; continue; }
         if ($r['status'] !== 'open') { if ($today) $skipped[] = [$e, 'not open for clocking']; continue; }
         if ($r['release_at_utc'] === null || $now <= $r['release_at_utc']) { $skipped[] = [$e, 'not released yet']; continue; }
-        $clocked[] = [$e, new_clock($e, $now, 'barcode')];
+        $clocked[] = [$e, new_clock($e, $now, 'barcode', 'server', false)];
     }
+    // One notification to the member for every club clocked by this scan.
+    if ($clocked) push_clock_summary(array_map(fn($c) => $c[1], $clocked));
     $line = function (array $e, string $reason = null) use ($raceOf, $clubOf) {
         $r = $raceOf($e);
         return ['race' => $r['name'], 'club_name' => $clubOf($r)] + ($reason === null ? [] : ['reason' => $reason]);

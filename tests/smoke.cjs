@@ -81,13 +81,15 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
           if (!shown.length || shown.some(t => !/Other Club/.test(t))) failures.push(`${name}: club filter (${shown.length})`);
         } else failures.push(`${name}: club filter missing`);
       }
-      // Results: my result in each club, side by side (rank "2 of 2" in Sunday Race).
+      // Results: my results, one section per club (never two clubs in one table).
       if (name === 'member/results') {
-        const mine = page.locator('[data-my-results]');
-        await mine.locator('table').first().waitFor({ timeout: 5000 }).catch(() => {});
-        const text = await mine.innerText().catch(() => '');
-        const table = await mine.locator('table').filter({ hasText: 'PH-ANA-9' }).first().innerText().catch(() => '');
-        if (!/Mayma Club/i.test(table) || !/Other Club/i.test(table) || !/2 of 2/.test(table) || /Fast/.test(text)) failures.push(`${name}: my results side by side (${table || text})`);
+        const sections = page.locator('[data-my-results-club]');
+        await sections.first().waitFor({ timeout: 5000 }).catch(() => {});
+        const count = await sections.count();
+        const first = await sections.first().innerText().catch(() => '');
+        // The public results: one club at a time, chosen in a club list.
+        if (!(await page.locator('[data-member-public-results] select').count())) failures.push(`${name}: public results have no club list`);
+        if (count !== 2 || !/Mayma Club/i.test(first) || !/2 of 2/.test(first) || /Lipa Derby/.test(first) || /Fast/.test(first)) failures.push(`${name}: my results per club (${count} sections; ${first})`);
       }
       // Race schedule: a race with pigeons and a release time can still change its release point, with a warning.
       if (name === 'admin/races') {

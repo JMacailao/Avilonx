@@ -222,12 +222,13 @@ function clocking_functions(): array
 }
 
 // A new clocking (provisional), recorded in the Change history.
-function new_clock(array $entry, string $receivedAt, string $source, string $timeSource = 'server'): array
+// memberPush false: the caller sends the member one notification for several clockings.
+function new_clock(array $entry, string $receivedAt, string $source, string $timeSource = 'server', bool $memberPush = true): array
 {
     q('INSERT INTO clock_events (race_entry_id, pigeon_ring, received_at_utc, source, verification, server_received_at_utc, time_source) VALUES (?, ?, ?, ?, ?, ?, ?)',
         [$entry['id'], $entry['pigeon_ring'] ?? '', $receivedAt, $source, 'provisional', now_utc(), $timeSource]);
     $clock = row('SELECT * FROM clock_events WHERE id = ?', [db()->lastInsertId()]);
-    after_write('clock_events', 'insert', $clock, null);   // Change history and notifications
+    after_write('clock_events', 'insert', $clock, null, ['member_push' => $memberPush]);   // Change history and notifications
     return $clock;
 }
 // Race, release, distance, flight time and speed for a receipt.

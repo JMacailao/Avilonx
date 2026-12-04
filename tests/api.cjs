@@ -294,7 +294,16 @@ function client() {
   const openRace = (club, race, at) => club.q('races', 'update', { values: { status: 'open', release_at_utc: at }, filters: [['id', 'eq', race?.id]] });
   await openRace(admin, sunday, pastAt); await openRace(other, derby, pastAt);
   const scan = code => member.rpc('submit_member_sticker_clock', { p_code: code }).then(r => r.data || r.error);
+  const lastOf = async c => (await c.rpc('my_last_notification')).data || 0;
+  const newOf = async (c, after) => ((await c.rpc('my_notifications', { p_after: after })).data || []);
+  const [m0, a0, o0] = [await lastOf(member), await lastOf(admin), await lastOf(other)];
   const both = await scan('901901');
+  // One notification to the member for the whole scan, naming both clubs; each club's admin gets its own race only.
+  const memberNew = (await newOf(member, m0)).filter(n => /PH-ANA-9 was clocked/.test(n.title));
+  check(memberNew.length === 1 && /Mayma Club: Sunday Race/.test(memberNew[0].body) && /Other Club: Lipa Derby/.test(memberNew[0].body), `one member notification for a two-club scan (${JSON.stringify(memberNew)})`);
+  const adminNew = await newOf(admin, a0), otherNew = await newOf(other, o0);
+  check(adminNew.length === 1 && /Sunday Race/.test(adminNew[0].body) && !/Lipa Derby/.test(adminNew[0].body)
+    && otherNew.length === 1 && /Lipa Derby/.test(otherNew[0].body) && !/Sunday Race/.test(otherNew[0].body), `each club's admins: their own race (${JSON.stringify([adminNew, otherNew])})`);
   const bothRaces = [`${both?.race} (${both?.club_name})`, ...(both?.also_clocked || []).map(c => `${c.race} (${c.club_name})`)].sort();
   check(both?.status === 'accepted' && JSON.stringify(bothRaces) === JSON.stringify(['Lipa Derby (Other Club)', 'Sunday Race (Mayma Club)']) && Array.isArray(both.not_clocked) && !both.not_clocked.length,
     `one scan clocks both clubs (${JSON.stringify(both)})`);
@@ -307,7 +316,10 @@ function client() {
   const sunday2 = await raceAt(admin, 'Sunday Race 2'), derby2 = await raceAt(other, 'Lipa Derby 2');
   await enter(admin, sunday2, 1, 'PH-ANA-7', '00000903'); await enter(other, derby2, anaInClub2?.id, 'PH-ANA-7', '00000903');
   await openRace(admin, sunday2, pastAt); await openRace(other, derby2, futureAt);
+  const m1 = await lastOf(member);
   const early = await scan('903903');
+  const earlyNew = (await newOf(member, m1)).filter(n => /PH-ANA-7 was clocked/.test(n.title));
+  check(earlyNew.length === 1 && /^Sunday Race 2 · /.test(earlyNew[0].body), `one race clocked: today's notification (${JSON.stringify(earlyNew)})`);
   check(early?.status === 'accepted' && early.race === 'Sunday Race 2' && !early.also_clocked?.length
     && JSON.stringify(early.not_clocked) === JSON.stringify([{ race: 'Lipa Derby 2', club_name: 'Other Club', reason: 'not released yet' }]), `club 2 not released yet (${JSON.stringify(early)})`);
   await other.q('races', 'update', { values: { release_at_utc: pastAt }, filters: [['id', 'eq', derby2?.id]] });
@@ -397,13 +409,21 @@ function client() {
   const fastEntry = (await admin.q('race_entries', 'insert', { values: { race_id: sunday?.id, member_id: fast?.id, pigeon_ring: 'PH-FAST-1', barcode: '00000907', distance_m: 900000 }, returning: 'id', single: 'single' })).data;
   check((await admin.rpc('admin_record_clock', { p_entry_id: fastEntry?.id })).data, 'a faster bird of another member in Sunday Race');
   const myRes = (await member.rpc('member_results_all')).data;
-  const bird9 = (myRes?.birds || []).find(b => b.bird === 'PH-ANA-9');
-  const sundayRes = bird9?.clubs?.find(c => c.race_name === 'Sunday Race'), derbyRes = bird9?.clubs?.find(c => c.race_name === 'Lipa Derby');
+  // One section per club: a bird in two clubs appears in each club's section, never side by side.
+  const mayma = (myRes?.clubs || []).find(c => c.club_name === 'Mayma Club'), otherSec = (myRes?.clubs || []).find(c => c.club_name === 'Other Club');
+  const sundayRes = mayma?.rows?.find(r => r.bird === 'PH-ANA-9'), derbyRes = otherSec?.rows?.find(r => r.bird === 'PH-ANA-9');
   check(myRes?.race_date === myRes?.dates?.[0] && myRes?.race_date === sundayRow?.race_date && myRes?.dates?.length, `my race days, newest first (${JSON.stringify(myRes?.dates)})`);
-  check(bird9?.clubs?.length === 2 && sundayRes?.club_name === 'Mayma Club' && derbyRes?.club_name === 'Other Club' && sundayRes.arrival_at_utc === derbyRes.arrival_at_utc,
-    `one bird, both clubs side by side (${JSON.stringify(bird9)})`);
-  check(sundayRes?.rank === 2 && sundayRes.ranked_count === 2 && derbyRes?.rank === 1 && derbyRes.ranked_count === 1, `rank in each club (${JSON.stringify(bird9)})`);
+  check(JSON.stringify((myRes?.clubs || []).map(c => c.club_name)) === JSON.stringify(['Mayma Club', 'Other Club']) && !('birds' in (myRes || {})), `one section per club (${JSON.stringify(myRes?.clubs?.map(c => c.club_name))})`);
+  check(sundayRes?.race_name === 'Sunday Race' && sundayRes.rank === 2 && sundayRes.ranked_count === 2 && derbyRes?.race_name === 'Lipa Derby' && derbyRes.rank === 1 && derbyRes.ranked_count === 1, `rank in each club (${JSON.stringify([sundayRes, derbyRes])})`);
+  check(!mayma?.rows?.some(r => /Lipa/.test(r.race_name)) && !otherSec?.rows?.some(r => /Sunday/.test(r.race_name)), 'a club section shows only its own races');
   check(!/FAST|Fast Loft|Fast Flyer/.test(JSON.stringify(myRes)), 'other members are never shown');
+  // Every results page stays per club: public results and season standings never mix clubs.
+  const pub1 = (await visitor.rpc('public_race_results', { p_club_id: 1, p_race_date: sundayRow?.race_date })).data || [];
+  const pub2 = (await visitor.rpc('public_race_results', { p_club_id: 2, p_race_date: sundayRow?.race_date })).data || [];
+  check(pub1.some(r => r.race_name === 'Sunday Race') && !pub1.some(r => /Lipa/.test(r.race_name)) && pub2.some(r => r.race_name === 'Lipa Derby') && !pub2.some(r => /Sunday/.test(r.race_name)),
+    `public results: one club at a time (${JSON.stringify([pub1.map(r => r.race_name), pub2.map(r => r.race_name)])})`);
+  const season2 = (await member.rpc('season_standings', { p_year: null, p_club_id: 2 })).data;
+  check(season2?.club_id === 2 && !(season2.lofts || []).some(l => /Sky Loft/.test(l.loft_name || '')), `season standings: the chosen club only (${JSON.stringify(season2 && { club_id: season2.club_id, lofts: season2.lofts })})`);
   const pub = (await visitor.rpc('public_race_results', { p_club_id: 1, p_race_date: sundayRow?.race_date })).data || [];
   check(pub.length && pub.every(r => !('_entry_id' in r) && !('_race_id' in r)) && pub.some(r => r.pigeon_ring === 'PH-FAST-1'), 'public results unchanged');
 
