@@ -358,6 +358,20 @@ function client() {
   check(carloClubs.some(c => c.club_id === 1 && c.member_id === carlo?.id && c.member_no === 'CS-1'), `the account now has member CS-1 in club 1 (${JSON.stringify(carloClubs)})`);
   check((await carloAsk.q('members', 'select', { filters: [['id', 'eq', carlo?.id]] })).data?.length === 1, 'the account sees the merged member record');
   check(/already has their own login/.test((await admin.rpc('admin_decide_join_requests', { p_ids: [fresh?.id], p_approve: true, p_member_nos: [''], p_link_member_ids: [carlo?.id] })).error?.message || ''), 'a merged member cannot be merged into again');
+  // No duplicate members: the same full name AND loft name is never added as a new member.
+  // Ana Cruz has her own login, so the request is refused (it stays waiting for tests/smoke.cjs).
+  const asNew = await admin.rpc('admin_decide_join_requests', { p_ids: [dupe?.id], p_approve: true, p_member_nos: ['901'], p_link_member_ids: [null] });
+  check(/second member with the same name and loft cannot be made/.test(asNew.error?.message || ''), `same name and loft as a member with a login: no new member (${JSON.stringify(asNew)})`);
+  // A member without a login: approving "as a new member" merges into it instead.
+  const dana = (await admin.q('members', 'insert', { values: { member_no: 'DL-1', full_name: 'Dana Lim', loft_name: 'Lim Loft', latitude: 14, longitude: 121 }, returning: 'id', single: 'single' })).data;
+  check(!(await asker('D-4', ' DANA lim', 'lim   LOFT', 'dana1')).error, 'Dana asks to join club 1');
+  const danaReq = ((await admin.rpc('admin_join_requests')).data?.requests || []).find(r => r.full_name === ' DANA lim');
+  const danaBefore = (await admin.q('members', 'select', { count: 'exact', head: true })).count;
+  const danaDone = await admin.rpc('admin_decide_join_requests', { p_ids: [danaReq?.id], p_approve: true, p_member_nos: ['902'], p_link_member_ids: [null] });
+  check(danaDone.data?.done === 1 && (await admin.q('members', 'select', { count: 'exact', head: true })).count === danaBefore, `same name and loft approved as new: merged, no duplicate (${JSON.stringify(danaDone)})`);
+  check(!(await admin.q('members', 'select', { filters: [['member_no', 'eq', '902']] })).data?.length, 'no member made with the typed Member ID');
+  const danaUser = client(); await danaUser.login('dana1', 'askpass12');
+  check(((await danaUser.rpc('member_my_clubs')).data?.clubs || []).some(c => c.club_id === 1 && c.member_id === dana?.id && c.member_no === 'DL-1'), 'the account is joined to the existing member DL-1');
 
   // Overall results: laps with a cutoff and points, birds = loft name + ring, the
   // exact entry code (CR/SS counts for SS, OC does not), rank by points then speed.
