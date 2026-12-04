@@ -400,8 +400,13 @@ class Api {
   static Future<void> setClubOn(int clubId, bool on) => Backend.rpc('member_set_club_on', {'p_club_id': clubId, 'p_on': on});
   /// Every club, to ask to join one (the public results list).
   static Future<List<Map<String, dynamic>>> allClubs() => resultClubs();
-  static Future<void> joinClub(int clubId, String loftName, String message) =>
-      Backend.rpc('member_join_club', {'p_club_id': clubId, 'p_loft_name': loftName.trim(), 'p_message': message.trim()});
+  static Future<void> joinClub(int clubId, String loftName, String message, {int? claimMemberId}) =>
+      Backend.rpc('member_join_club', {'p_club_id': clubId, 'p_loft_name': loftName.trim(), 'p_message': message.trim(), 'p_claim_member_id': ?claimMemberId});
+  /// "This is me": the club's records with my name (name, Member ID, loft, has_account).
+  static Future<List<Map<String, dynamic>>> joinCheck(int clubId) async =>
+      [for (final m in ((await Backend.rpc('member_join_check', {'p_club_id': clubId}) as Map?)?['matches'] as List? ?? const [])) Map<String, dynamic>.from(m as Map)];
+  /// Races of all my clubs, with my birds, "also in" and same-day races.
+  static Future<Map<String, dynamic>> racesAll() async => Map<String, dynamic>.from(await Backend.rpc('member_races_all') as Map);
   static Future<void> cancelJoin(int requestId) => Backend.rpc('member_cancel_join', {'p_request_id': requestId});
 
   // ---- Member requests (club administrator) -------------------------------------------

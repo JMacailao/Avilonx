@@ -7,6 +7,7 @@ import '../format.dart';
 import '../theme.dart';
 import '../update.dart';
 import '../widgets/common.dart';
+import 'member_races.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key, required this.profile, this.club, required this.onClock});
@@ -19,9 +20,11 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardData {
-  _DashboardData(this.member, this.races, this.entries, this.clocks);
+  _DashboardData(this.member, this.races, this.entries, this.clocks, this.all);
   final Map<String, dynamic>? member;
   final List<Map<String, dynamic>> races, entries, clocks;
+  /// Races of all my clubs (member_races_all); null on an older server.
+  final Map<String, dynamic>? all;
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
@@ -45,7 +48,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ]);
     final entries = results[2] as List<Map<String, dynamic>>;
     final clocks = await Api.clocks(entries.map((e) => (e['id'] as num).toInt()).toList());
-    return _DashboardData(results[0] as Map<String, dynamic>?, results[1] as List<Map<String, dynamic>>, entries, clocks);
+    Map<String, dynamic>? all;
+    try {
+      all = await Api.racesAll();
+    } catch (_) {
+      all = null; // older server: the open races list below
+    }
+    return _DashboardData(results[0] as Map<String, dynamic>?, results[1] as List<Map<String, dynamic>>, entries, clocks, all);
   }
 
   Future<void> _refresh() async {
@@ -123,7 +132,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
           for (final text in waiting) Padding(padding: const EdgeInsets.only(bottom: 8), child: Note(text, kind: NoteKind.warn)),
         ],
         const SizedBox(height: 16),
-        SectionCard(
+        d.all != null
+            ? SectionCard(title: 'My races in all clubs', icon: Icons.emoji_events_outlined, child: MemberRacesList(data: d.all!))
+            : SectionCard(
           title: 'Open races',
           icon: Icons.emoji_events_outlined,
           child: mine.isEmpty

@@ -144,6 +144,10 @@ class _JoinRequestsScreenState extends State<JoinRequestsScreen> {
         if ('${r['message'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('“${r['message']}”', style: const TextStyle(fontStyle: FontStyle.italic))),
         const SizedBox(height: 10),
         Note(warnings.isEmpty ? newToClubText : warnings.join('\n'), kind: warnings.isEmpty ? NoteKind.ok : NoteKind.warn, key: Key('join-dup-$id')),
+        if (r['claim_member_id'] != null) ...[
+          const SizedBox(height: 6),
+          Note('Member says this is them', key: Key('join-claimed-$id')),
+        ],
         const SizedBox(height: 12),
         if (mergeCandidates(r).isNotEmpty) ...[
           DropdownButtonFormField<int>(
