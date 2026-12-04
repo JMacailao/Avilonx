@@ -54,9 +54,9 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         if (color !== 'rgb(254, 249, 195)') failures.push(`${name}: duplicate note is not yellow (${color})`);
         if (fresh.trim() !== 'Name and loft name are new to your club.') failures.push(`${name}: "new to your club" line missing (${fresh})`);
         const merge = await page.locator('[data-join-merge]').first().innerText({ timeout: 5000 }).catch(() => '');
-        const takenDisabled = await page.locator('.join-merge-option.is-taken input').first().isDisabled().catch(() => false);
-        // Same name and loft as Ana Cruz (who has a login): no "A new member" choice (no duplicates).
-        if (!/Merge into Ana Cruz .*has their own login/.test(merge.replace(/\s+/g, ' ')) || /A new member/.test(merge) || !/cannot be made/.test(merge) || !takenDisabled) failures.push(`${name}: "Approve as" choice wrong (${merge})`);
+        const takenEnabled = await page.locator('.join-merge-option.is-taken input').first().isEnabled().catch(() => false);
+        // Same name and loft as Ana Cruz (who has a login): Merge (moves her login) or A new member, with a warning.
+        if (!/Merge into Ana Cruz .*has their own login \(it will be turned off\)/.test(merge.replace(/\s+/g, ' ')) || !/A new member/.test(merge) || !/Already in your club with their own login/.test(merge) || !takenEnabled) failures.push(`${name}: "Approve as" choice wrong (${merge})`);
       }
       // Member sticker clocking: only a 6-digit scratch code, typed or read inside the frame.
       if (name === 'member/clocking') {

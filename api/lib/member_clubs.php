@@ -125,21 +125,44 @@ function join_same_members(int $club, ?string $fullName, ?string $loft): array
 
 // Approves a request by linking the account to an existing member of the club:
 // the member keeps its Member ID, birds, entries and results; no new member is made.
-function join_link_member(array $req, int $memberId, int $club): void
+// A member that already has its own login is merged only with $moveLogin: its
+// club links move to the joining account and that old login is turned off.
+function join_link_member(array $req, int $memberId, int $club, bool $moveLogin = false): void
 {
     $m = row('SELECT * FROM members WHERE id = ? AND club_id = ? FOR UPDATE', [$memberId, $club]);
     if (!$m) fail('That member is not in your club.');
     $who = "{$m['full_name']} (ID {$m['member_no']})";
-    if (val('SELECT 1 FROM member_links WHERE member_id = ? AND user_id <> ?', [$memberId, $req['user_id']])
-        || val('SELECT 1 FROM app_profiles WHERE member_id = ? AND id <> ?', [$memberId, $req['user_id']])) {
-        fail("$who already has their own login, so this account cannot be merged into it. Ask the member to sign in with that login, or approve as a new member.", '23505', 409);
+    $newUser = (string)$req['user_id'];
+    $old = array_values(array_unique(array_merge(
+        array_column(rows('SELECT user_id FROM member_links WHERE member_id = ? AND user_id <> ?', [$memberId, $newUser]), 'user_id'),
+        array_column(rows("SELECT id FROM app_profiles WHERE member_id = ? AND id <> ?", [$memberId, $newUser]), 'id'))));
+    if ($old && !$moveLogin) {
+        fail("$who already has their own login, so this account cannot be merged into it. Choose Merge again to move it to this account (the old login is turned off), or approve as a new member.", '23505', 409);
     }
-    q('INSERT INTO member_links (user_id, club_id, member_id) VALUES (?, ?, ?)', [$req['user_id'], $club, $memberId]);
+    $moved = [];
+    foreach ($old as $oldUser) {
+        $p = row('SELECT id, username, role FROM app_profiles WHERE id = ? FOR UPDATE', [$oldUser]);
+        if ($p && $p['role'] !== 'member') fail("$who is linked to a team account, which cannot be merged.", '23505', 409);
+        // Every club of the old login moves to the joining account, unless it is already in that club.
+        foreach (rows('SELECT club_id, member_id FROM member_links WHERE user_id = ? FOR UPDATE', [$oldUser]) as $l) {
+            if ((int)$l['club_id'] !== $club && val('SELECT 1 FROM member_links WHERE user_id = ? AND club_id = ?', [$newUser, $l['club_id']])) {
+                $c = (string)val('SELECT name FROM clubs WHERE id = ?', [$l['club_id']]);
+                fail("Both logins are already members of $c, so they cannot be merged. Ask the Super Admin.", '23505', 409);
+            }
+        }
+        q('UPDATE member_links SET user_id = ? WHERE user_id = ?', [$newUser, $oldUser]);
+        if ($p) {
+            q('UPDATE app_profiles SET is_active = 0 WHERE id = ?', [$oldUser]);
+            q('UPDATE auth_users SET session_version = session_version + 1 WHERE id = ?', [$oldUser]);   // signed out everywhere
+            $moved[] = $p['username'];
+        }
+    }
+    q('INSERT IGNORE INTO member_links (user_id, club_id, member_id) VALUES (?, ?, ?)', [$newUser, $club, $memberId]);
     q("UPDATE club_join_requests SET status = 'approved', decided_at = UTC_TIMESTAMP(6), decided_by = ?, member_id = ? WHERE id = ?", [uid(), $memberId, $req['id']]);
     q('INSERT INTO audit_log (club_id, table_name, row_id, action, changed_by, changed_by_name, new_data) VALUES (?, ?, ?, ?, ?, ?, ?)',
         [$club, 'member_link', $memberId, 'update', uid(), profile()['username'] ?? null,
-         json_encode(['event' => 'Account merged into member', 'member' => $who, 'loft_name' => $m['loft_name']], JSON_UNESCAPED_UNICODE)]);
-    push_queue($req['user_id'], 'Welcome to ' . val('SELECT name FROM clubs WHERE id = ?', [$club]),
+         json_encode(['event' => 'Account merged into member', 'member' => $who, 'loft_name' => $m['loft_name']] + ($moved ? ['old_login_turned_off' => implode(', ', $moved)] : []), JSON_UNESCAPED_UNICODE)]);
+    push_queue($newUser, 'Welcome to ' . val('SELECT name FROM clubs WHERE id = ?', [$club]),
         "Your account is linked to member $who: your birds and races there are now in your account.", 'pages/member/settings/index.html', "joined-$memberId");
 }
 
@@ -236,8 +259,10 @@ function member_club_functions(): array
             $club = current_club_id(); $ids = array_values(array_map('intval', (array)($a['p_ids'] ?? []))); $approve = !empty($a['p_approve']); $nos = array_values((array)($a['p_member_nos'] ?? []));
             // Per request: an existing member of this club to merge the account into (null: a new member).
             $links = array_values((array)($a['p_link_member_ids'] ?? []));
+            // Merging into a member that has its own login moves it here and turns the old login off.
+            $moveLogins = !empty($a['p_move_logins']);
             if (!$ids) fail('Select the requests first.');
-            return transaction(function () use ($club, $ids, $approve, $nos, $links) {
+            return transaction(function () use ($club, $ids, $approve, $nos, $links, $moveLogins) {
                 $done = 0;
                 foreach ($ids as $i => $id) {
                     $req = row("SELECT * FROM club_join_requests WHERE id = ? AND club_id = ? AND status = 'pending' FOR UPDATE", [$id, $club]);
@@ -248,22 +273,20 @@ function member_club_functions(): array
                     }
                     $link = isset($links[$i]) && $links[$i] !== null && $links[$i] !== '' ? (int)$links[$i] : null;
                     if ($link !== null) {
-                        join_link_member($req, $link, (int)$club);
+                        join_link_member($req, $link, (int)$club, $moveLogins);
                         $done++; continue;
                     }
                     $src = row('SELECT m.* FROM app_profiles p JOIN members m ON m.id = p.member_id WHERE p.id = ?', [$req['user_id']]) ?? [];
                     // No duplicates: the same full name and loft name is already a member of the
-                    // club, so the account is merged into that member instead of a new one.
+                    // club without a login, so the account is merged into that member instead.
                     $same = join_same_members((int)$club, $src['full_name'] ?? null, $req['loft_name']);
                     $free = array_values(array_filter($same, fn($m) => !(int)$m['has_login']));
                     if ($free) {
                         join_link_member($req, (int)$free[0]['id'], (int)$club);
                         $done++; continue;
                     }
-                    if ($same) {
-                        $m = $same[0];
-                        fail("{$m['full_name']} (ID {$m['member_no']}, {$m['loft_name']}) is already a member of your club with their own login, so a second member with the same name and loft cannot be made. Decline this request and ask them to sign in with that login.", '23505', 409);
-                    }
+                    // The same name and loft as a member with its own login: the admin chose a new
+                    // member on purpose (the page warns), so a second member is made.
                     $no = trim((string)($nos[$i] ?? ''));
                     if ($no === '') fail('Give each member a Member ID.');
                     if (val('SELECT 1 FROM members WHERE club_id = ? AND member_no = ?', [$club, $no])) fail("Member ID $no is already used in your club.", '23505', 409);

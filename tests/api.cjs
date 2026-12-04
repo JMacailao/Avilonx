@@ -358,10 +358,34 @@ function client() {
   check(carloClubs.some(c => c.club_id === 1 && c.member_id === carlo?.id && c.member_no === 'CS-1'), `the account now has member CS-1 in club 1 (${JSON.stringify(carloClubs)})`);
   check((await carloAsk.q('members', 'select', { filters: [['id', 'eq', carlo?.id]] })).data?.length === 1, 'the account sees the merged member record');
   check(/already has their own login/.test((await admin.rpc('admin_decide_join_requests', { p_ids: [fresh?.id], p_approve: true, p_member_nos: [''], p_link_member_ids: [carlo?.id] })).error?.message || ''), 'a merged member cannot be merged into again');
-  // No duplicate members: the same full name AND loft name is never added as a new member.
-  // Ana Cruz has her own login, so the request is refused (it stays waiting for tests/smoke.cjs).
-  const asNew = await admin.rpc('admin_decide_join_requests', { p_ids: [dupe?.id], p_approve: true, p_member_nos: ['901'], p_link_member_ids: [null] });
-  check(/second member with the same name and loft cannot be made/.test(asNew.error?.message || ''), `same name and loft as a member with a login: no new member (${JSON.stringify(asNew)})`);
+  // The same name and loft as a member WITH a login: the admin may make a new member
+  // (Ana's request stays waiting for tests/smoke.cjs, so another one is used).
+  const clubMember = async (no, name, loft, username) => {
+    const made = (await admin.q('members', 'insert', { values: { member_no: no, full_name: name, loft_name: loft, latitude: 14, longitude: 121 }, returning: 'id', single: 'single' })).data;
+    await admin.rpc('admin_create_member_account', { p_member_id: made?.id, p_username: username, p_password: 'askpass12' });
+    return made;
+  };
+  await clubMember('GT-1', 'Gil Tan', 'Tan Loft', 'gil1');
+  check(!(await asker('D-5', 'gil TAN', 'tan loft', 'gil2')).error, 'Gil asks to join club 1');
+  const gilReq = ((await admin.rpc('admin_join_requests')).data?.requests || []).find(r => r.full_name === 'gil TAN');
+  const gilBefore = (await admin.q('members', 'select', { count: 'exact', head: true })).count;
+  const gilNew = await admin.rpc('admin_decide_join_requests', { p_ids: [gilReq?.id], p_approve: true, p_member_nos: ['903'], p_link_member_ids: [null] });
+  check(gilNew.data?.done === 1 && (await admin.q('members', 'select', { count: 'exact', head: true })).count === gilBefore + 1, `same name and loft as a member with a login: a new member when the admin chooses it (${JSON.stringify(gilNew)})`);
+  // Merge into a member WITH a login: it moves to the joining account, the old login is turned off.
+  const hana = await clubMember('HU-1', 'Hana Uy', 'Uy Loft', 'hana1');
+  const hanaOld = client(); await hanaOld.login('hana1', 'askpass12');
+  check(!(await hanaOld.q('races', 'select')).error, 'Hana\'s old login works before the merge');
+  check(!(await asker('D-6', 'Hana Uy', 'Uy Loft', 'hana2')).error, 'Hana asks to join club 1 with her other account');
+  const hanaReq = ((await admin.rpc('admin_join_requests')).data?.requests || []).find(r => r.full_name === 'Hana Uy');
+  check(/already has their own login/.test((await admin.rpc('admin_decide_join_requests', { p_ids: [hanaReq?.id], p_approve: true, p_member_nos: [''], p_link_member_ids: [hana?.id] })).error?.message || ''), 'merge into a member with a login needs the move');
+  const hanaBefore = (await admin.q('members', 'select', { count: 'exact', head: true })).count;
+  const hanaMoved = await admin.rpc('admin_decide_join_requests', { p_ids: [hanaReq?.id], p_approve: true, p_member_nos: [''], p_link_member_ids: [hana?.id], p_move_logins: true });
+  check(hanaMoved.data?.done === 1 && (await admin.q('members', 'select', { count: 'exact', head: true })).count === hanaBefore, `merged with the login moved, no new member (${JSON.stringify(hanaMoved)})`);
+  check((await hanaOld.q('races', 'select')).error?.code === '42501', 'the old login is signed out');
+  check((await client().login('hana1', 'askpass12')).error?.code === 'user_disabled', 'the old login is turned off');
+  const hanaNew = client(); await hanaNew.login('hana2', 'askpass12');
+  const hanaClubs = (await hanaNew.rpc('member_my_clubs')).data?.clubs || [];
+  check(hanaClubs.some(c => c.club_id === 1 && c.member_id === hana?.id && c.member_no === 'HU-1') && hanaClubs.length === 2, `the joining account has member HU-1 and its first club (${JSON.stringify(hanaClubs)})`);
   // A member without a login: approving "as a new member" merges into it instead.
   const dana = (await admin.q('members', 'insert', { values: { member_no: 'DL-1', full_name: 'Dana Lim', loft_name: 'Lim Loft', latitude: 14, longitude: 121 }, returning: 'id', single: 'single' })).data;
   check(!(await asker('D-4', ' DANA lim', 'lim   LOFT', 'dana1')).error, 'Dana asks to join club 1');

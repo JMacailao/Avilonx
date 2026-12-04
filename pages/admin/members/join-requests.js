@@ -8,8 +8,9 @@ import { dmsText } from '../../../assets/js/my-coordinates.js';
 // ignored): a warning in yellow, or a green line when both are new. Approving stays possible.
 const matchText = m => `${escapeHTML(m.full_name || '—')} (ID ${escapeHTML(m.member_no ?? '—')}, ${escapeHTML(m.loft_name || 'no loft name')})`;
 // Approve as: merge into an existing member of the club (keeps its Member ID, birds
-// and races) or a new member. Members with their own login cannot be merged into.
-// The same full name AND loft name as a member: no "A new member" choice (no duplicates).
+// and races) or a new member. Merging into a member with their own login moves it to
+// the joining account and turns that old login off. The same name and loft as a member
+// WITHOUT a login: no "A new member" choice (the server merges it, no duplicates).
 export function sameMembers(r) {
   const lofts = new Set((r.loft_matches || []).map(m => m.id));
   return (r.name_matches || []).filter(m => lofts.has(m.id));
@@ -17,15 +18,14 @@ export function sameMembers(r) {
 export function mergeChoice(r) {
   const seen = new Set(), list = [...(r.name_matches || []), ...(r.loft_matches || [])].filter(m => !seen.has(m.id) && seen.add(m.id));
   if (!list.length) return '';
-  const same = sameMembers(r), canMerge = list.some(m => !m.has_login);
-  const pick = r.suggested_member_id ?? (same.length && canMerge ? list.find(m => !m.has_login).id : null);
-  const noNew = same.length > 0;
-  const blocked = noNew && !canMerge
-    ? `<p class="small join-merge-blocked" data-join-blocked="${r.id}"><strong>Already a member with their own login:</strong> a second member with the same name and loft cannot be made. Decline this request and ask them to sign in with that login.</p>` : '';
+  const same = sameMembers(r), noNew = same.some(m => !m.has_login);
+  const pick = r.suggested_member_id ?? (noNew ? same.find(m => !m.has_login).id : null);
+  const sameWithLogin = same.length && !noNew
+    ? `<p class="small join-merge-warn" data-join-login-warn="${r.id}"><strong>Already in your club with their own login.</strong> Merge: their records move to this account and the old login is turned off. A new member: a second member with the same name and loft is made.</p>` : '';
   return `<fieldset class="join-merge" data-join-merge="${r.id}"><legend class="small">Approve as</legend>
-    ${list.map(m => `<label class="join-merge-option${m.has_login ? ' is-taken' : ''}"><input type="radio" name="join-merge-${r.id}" value="${m.id}" data-member-no="${escapeHTML(m.member_no ?? '')}"${m.id === pick ? ' checked' : ''}${m.has_login ? ' disabled' : ''}>
-      <span>Merge into <strong>${matchText(m)}</strong>${m.has_login ? ' <em>· has their own login</em>' : ''}</span></label>`).join('')}
-    ${noNew ? '' : `<label class="join-merge-option"><input type="radio" name="join-merge-${r.id}" value=""${pick === null ? ' checked' : ''}><span>A new member</span></label>`}${blocked}</fieldset>`;
+    ${list.map(m => `<label class="join-merge-option${m.has_login ? ' is-taken' : ''}"><input type="radio" name="join-merge-${r.id}" value="${m.id}" data-member-no="${escapeHTML(m.member_no ?? '')}"${m.has_login ? ' data-has-login' : ''}${m.id === pick ? ' checked' : ''}>
+      <span>Merge into <strong>${matchText(m)}</strong>${m.has_login ? ' <em>· has their own login (it will be turned off)</em>' : ''}</span></label>`).join('')}
+    ${noNew ? '' : `<label class="join-merge-option"><input type="radio" name="join-merge-${r.id}" value=""${pick === null ? ' checked' : ''}><span>A new member</span></label>`}${sameWithLogin}</fieldset>`;
 }
 
 export function duplicateNote(r) {
@@ -87,8 +87,11 @@ export async function mountJoinRequests(panel, { onApproved = () => {}, onCount 
     if (approve && newNos.some(no => !no)) { message('Give each member a Member ID.', 'error'); return; }
     if (approve && new Set(newNos).size !== newNos.length) { message('Each member needs a different Member ID.', 'error'); return; }
     const merging = approve ? links.filter(l => l !== null).length : 0;
-    if (!confirm(`${approve ? 'Approve' : 'Decline'} ${ids.length} join request${ids.length === 1 ? '' : 's'}?${merging ? `\n${merging} will be merged into an existing member (same Member ID, birds and races).` : ''}`)) return;
-    const { data: result, error: decideError } = await supabase.rpc('admin_decide_join_requests', { p_ids: ids, p_approve: approve, p_member_nos: approve ? nos : null, p_link_member_ids: approve ? links : null });
+    // Merges into members that have their own login: those logins are turned off.
+    const takeOver = approve ? ids.filter((id, i) => links[i] !== null && panel.querySelector(`input[name="join-merge-${id}"]:checked`)?.hasAttribute('data-has-login')).length : 0;
+    const dupNew = approve ? ids.filter((id, i) => links[i] === null && panel.querySelector(`[data-join-login-warn="${id}"]`)).length : 0;
+    if (!confirm(`${approve ? 'Approve' : 'Decline'} ${ids.length} join request${ids.length === 1 ? '' : 's'}?${merging ? `\n${merging} will be merged into an existing member (same Member ID, birds and races).` : ''}${takeOver ? `\n${takeOver === 1 ? 'That member\'s own login' : `${takeOver} members' own logins`} will be turned off: they sign in with the joining account.` : ''}${dupNew ? `\n${dupNew} will be a second member with the same name and loft as a member already in your club.` : ''}`)) return;
+    const { data: result, error: decideError } = await supabase.rpc('admin_decide_join_requests', { p_ids: ids, p_approve: approve, p_member_nos: approve ? nos : null, p_link_member_ids: approve ? links : null, p_move_logins: takeOver > 0 });
     if (decideError) { message(authError(decideError), 'error'); return; }
     message(`${result?.done ?? ids.length} request${(result?.done ?? ids.length) === 1 ? '' : 's'} ${approve ? 'approved: they are now members of your club' : 'declined'}.${merging ? ` ${merging} merged into an existing member.` : ''}`, 'success');
     if (approve) onApproved();

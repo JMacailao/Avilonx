@@ -1944,7 +1944,7 @@ dialog{border-radius:16px}
 .join-merge legend{padding:0 4px;font-weight:700;color:var(--muted)}
 .join-merge-option{display:flex;align-items:center;gap:8px;min-height:36px;font-size:13px;cursor:pointer}
 .join-merge-option input{width:18px;height:18px;accent-color:var(--green)}
-.join-merge-option.is-taken{color:var(--muted);cursor:not-allowed}
+.join-merge-option.is-taken em{color:var(--warn)}
 .join-no input:disabled{background:var(--soft);color:var(--muted)}
 .join-no{margin:0}
 .join-actions{display:flex;gap:4px}
@@ -2357,4 +2357,4 @@ body:is([data-view="clocking"],[data-view="member-clocking"]) .topbar::after{bac
 .overall-table tr.is-ko td{color:#b42318;background:#fef3f2}
 [data-ov-flags] ul{margin:6px 0 0 18px}
 @media print{.overall-editor,[data-ov-results] .results-actions,.split-heading .results-actions{display:none}}
-.join-merge-blocked{margin:4px 0 0;padding:6px 8px;border-radius:var(--radius-sm);background:var(--warn-bg);color:var(--warn)}
+.join-merge-warn{margin:4px 0 0;padding:6px 8px;border-radius:var(--radius-sm);background:var(--warn-bg);color:var(--warn)}
