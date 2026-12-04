@@ -391,6 +391,22 @@ function client() {
   check(JSON.stringify((all?.clubs || []).map(c => [c.club_id, c.is_on])) === JSON.stringify([[1, true], [2, true]]), `my clubs (${JSON.stringify(all?.clubs)})`);
   check((await admin.rpc('member_races_all')).error?.code === '42501', 'member_races_all is for members');
 
+  // member_results_all: my result in each club for the same bird and day, side by side.
+  await sup.rpc('superadmin_register_sticker', { p_barcode_number: '00000907', p_scratch_code: '907907' });
+  const fast = (await admin.q('members', 'insert', { values: { member_no: 'F-1', full_name: 'Fast Flyer', loft_name: 'Fast Loft', latitude: 14, longitude: 121 }, returning: 'id', single: 'single' })).data;
+  const fastEntry = (await admin.q('race_entries', 'insert', { values: { race_id: sunday?.id, member_id: fast?.id, pigeon_ring: 'PH-FAST-1', barcode: '00000907', distance_m: 900000 }, returning: 'id', single: 'single' })).data;
+  check((await admin.rpc('admin_record_clock', { p_entry_id: fastEntry?.id })).data, 'a faster bird of another member in Sunday Race');
+  const myRes = (await member.rpc('member_results_all')).data;
+  const bird9 = (myRes?.birds || []).find(b => b.bird === 'PH-ANA-9');
+  const sundayRes = bird9?.clubs?.find(c => c.race_name === 'Sunday Race'), derbyRes = bird9?.clubs?.find(c => c.race_name === 'Lipa Derby');
+  check(myRes?.race_date === myRes?.dates?.[0] && myRes?.race_date === sundayRow?.race_date && myRes?.dates?.length, `my race days, newest first (${JSON.stringify(myRes?.dates)})`);
+  check(bird9?.clubs?.length === 2 && sundayRes?.club_name === 'Mayma Club' && derbyRes?.club_name === 'Other Club' && sundayRes.arrival_at_utc === derbyRes.arrival_at_utc,
+    `one bird, both clubs side by side (${JSON.stringify(bird9)})`);
+  check(sundayRes?.rank === 2 && sundayRes.ranked_count === 2 && derbyRes?.rank === 1 && derbyRes.ranked_count === 1, `rank in each club (${JSON.stringify(bird9)})`);
+  check(!/FAST|Fast Loft|Fast Flyer/.test(JSON.stringify(myRes)), 'other members are never shown');
+  const pub = (await visitor.rpc('public_race_results', { p_club_id: 1, p_race_date: sundayRow?.race_date })).data || [];
+  check(pub.length && pub.every(r => !('_entry_id' in r) && !('_race_id' in r)) && pub.some(r => r.pigeon_ring === 'PH-FAST-1'), 'public results unchanged');
+
   // Races close by themselves after their end date.
   const ended = (await admin.q('races', 'insert', { values: { name: 'Ended race', race_point_id: 1, release_location: 'Batangas', release_latitude: 13.9, release_longitude: 121.05, status: 'draft', open_date: '2025-01-10', end_date: '2025-01-11' }, returning: 'id', single: 'single' })).data;
   await admin.rpc('close_ended_races');

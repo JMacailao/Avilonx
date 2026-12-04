@@ -270,8 +270,14 @@ const PH_DATE_SQL = "DATE(DATE_ADD(r.release_at_utc, INTERVAL 8 HOUR))";
 
 function public_race_results(int $club, string $date): array
 {
+    return array_map(fn($r) => array_diff_key($r, ['_race_id' => 1, '_entry_id' => 1, '_ring' => 1]), race_result_rows($club, $date));
+}
+// The results of a club's race day, ranked; each row keeps its entry id and plain
+// ring (_entry_id, _ring) for member_results_all, which shows a member only their own.
+function race_result_rows(int $club, string $date): array
+{
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) fail('Choose a race date.');
-    $list = rows("SELECT r.id AS race_id, r.name AS race_name, m.loft_name, e.distance_m, COALESCE(e.pigeon_ring, c.pigeon_ring) AS ring, e.remarks,
+    $list = rows("SELECT e.id AS entry_id, r.id AS race_id, r.name AS race_name, m.loft_name, e.distance_m, COALESCE(e.pigeon_ring, c.pigeon_ring) AS ring, e.remarks,
                          COALESCE(e.barcode, '') AS barcode, c.received_at_utc, r.release_at_utc, r.status, c.verification, r.requires_show_up
                     FROM races r
                     JOIN race_entries e ON e.race_id = r.id
@@ -288,7 +294,7 @@ function public_race_results(int $club, string $date): array
         }
         $dq = $x['verification'] === 'provisional' && $x['status'] === 'closed' && (int)$x['requires_show_up'] === 1;
         $out[] = [
-            '_race_id' => (int)$x['race_id'],
+            '_race_id' => (int)$x['race_id'], '_entry_id' => (int)$x['entry_id'], '_ring' => $x['ring'],
             'race_name' => $x['race_name'], 'loft_name' => $x['loft_name'], 'distance_m' => (float)$x['distance_m'],
             'pigeon_ring' => $x['ring'] . ($remarks ? ' ' . implode('/', $remarks) : ''), 'barcode' => $x['barcode'],
             'arrival_at_utc' => format_value($x['received_at_utc'], 'timestamp'), 'flight_seconds' => $flight, 'speed_m_per_min' => $speed,
@@ -308,7 +314,7 @@ function public_race_results(int $club, string $date): array
     }
     usort($out, fn($a, $b) => [$a['race_name'], $a['disqualified'], $a['speed_m_per_min'] === null, -($a['speed_m_per_min'] ?? 0), $a['loft_name'], $a['pigeon_ring']]
                            <=> [$b['race_name'], $b['disqualified'], $b['speed_m_per_min'] === null, -($b['speed_m_per_min'] ?? 0), $b['loft_name'], $b['pigeon_ring']]);
-    return array_map(function ($r) { unset($r['_race_id']); return $r; }, $out);
+    return $out;
 }
 function public_race_summaries(int $club, string $date): array
 {
