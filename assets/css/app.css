@@ -2393,3 +2393,7 @@ body:is([data-view="clocking"],[data-view="member-clocking"]) .topbar::after{bac
 .race-check{display:inline-flex;align-items:center;gap:6px;min-height:36px;font-size:13px;cursor:pointer}
 .race-check input{width:18px;height:18px;accent-color:var(--green)}
 tr[hidden]{display:none!important}
+/* A results table never widens the page: its box keeps the width it is given and
+   scrolls inside (contain), and the sign-in page's boxes may be narrower than it. */
+.table-scroll.scroll-x{max-width:100%;contain:inline-size}
+.login-layout>*,.login-results,[data-login-results],.public-results-content{min-width:0;max-width:100%}

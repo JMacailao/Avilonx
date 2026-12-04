@@ -13,6 +13,31 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
 (async () => {
   const browser = await chromium.launch();
   const failures = [];
+  // The sign-in page on a phone: showing the public results must not make the page
+  // wider than the screen (the table scrolls inside its own box).
+  {
+    const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await phone.newPage();
+    await page.goto(`${BASE}/pages/login/index.html`);
+    const form = page.locator('[data-public-results-form]');
+    await form.locator('select[name=club_id] option', { hasText: 'Mayma Club' }).waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});
+    const club = await form.locator('select[name=club_id] option', { hasText: 'Mayma Club' }).getAttribute('value').catch(() => null);
+    if (club) {
+      await form.locator('select[name=club_id]').selectOption(club);
+      // The race day of the multi-club races (today or yesterday in the Philippines).
+      for (const offset of [0, -1]) {
+        await form.locator('input[name=race_date]').fill(new Date(Date.now() + 8 * 3600e3 + offset * 86400e3).toISOString().slice(0, 10));
+        await form.locator('[type=submit]').click();
+        await page.waitForTimeout(1500);
+        if (await page.locator('[data-login-results] .table-scroll tbody tr').count()) break;
+      }
+    }
+    const wide = await page.evaluate(() => [...document.querySelectorAll('body *')].filter(el => !el.closest('.table-scroll') && el.getBoundingClientRect().right > innerWidth + 1 && getComputedStyle(el).position !== 'fixed').map(el => `${el.tagName}.${el.className}`).slice(0, 5));
+    const rows = await page.locator('[data-login-results] .table-scroll tbody tr').count();
+    if (!rows || wide.length) failures.push(`login: results on a phone make the page wider than the screen (${rows} rows; ${wide.join(', ')})`);
+    console.log(`${!rows || wide.length ? '✗' : '✓'} visitor login (phone, results shown)`);
+    await phone.close();
+  }
   for (const [role, list] of Object.entries(PAGES)) {
     const context = await browser.newContext({ viewport: { width: 1300, height: 900 } });
     await context.route(/^https:\/\/(?!cdn\.jsdelivr\.net)/, route => route.abort());
