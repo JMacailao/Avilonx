@@ -20,6 +20,10 @@ const homeFor = role=>url(role==='superadmin'?'pages/superadmin/clubs/index.html
 const signLabel=(button,text)=>{const label=button.querySelector('span');if(label)label.textContent=text;else button.textContent=text;};
 export async function render() {
  const container=document.querySelector('#login-content');
+ // Sign in / Race results: two tabs (results need no sign-in). A results link (?results=) opens that tab.
+ const showTab=which=>{document.body.dataset.loginShow=which;document.querySelectorAll('[data-login-show]').forEach(b=>{if(b.tagName==='BUTTON')b.setAttribute('aria-selected',String(b.dataset.loginShow===which));});};
+ document.querySelectorAll('button[data-login-show]').forEach(b=>b.onclick=()=>showTab(b.dataset.loginShow));
+ if(new URLSearchParams(location.search).get('results'))showTab('results');
  const resultsPanel=document.querySelector('[data-login-results]');if(resultsPanel&&!resultsPanel.dataset.mounted){resultsPanel.dataset.mounted='true';mountPublicResults(resultsPanel);}
  const {data:hasAdmin,error:checkError}=await supabase.rpc('has_admin_account');
  if(checkError){container.innerHTML='<span class="eyebrow">DATABASE SETUP NEEDED</span><h1>Finish database setup</h1><p>The AvilonX server could not open its database. Check that MySQL is running, that <code>database/avilonx.sql</code> was imported in phpMyAdmin, and the database settings in <code>api/config.php</code>, then reload this page.</p>';return;}

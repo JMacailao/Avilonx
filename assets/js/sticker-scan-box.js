@@ -75,7 +75,10 @@ export function bindScanBox(root, { onCode, accept = text => String(text || '').
       video.srcObject = stream; video.hidden = false; start.hidden = true; stopButton.hidden = false; video.play().catch(() => {});
       let canLight = false;
       try { canLight = Boolean(stream.getVideoTracks()[0]?.getCapabilities?.().torch); } catch { /* no torch info */ }
-      light.hidden = !canLight;
+      // The flashlight button always shows while scanning; phones without a torch see it greyed out.
+      light.hidden = false; light.disabled = !canLight;
+      light.textContent = canLight ? '🔦 Light' : '🔦 No flashlight';
+      light.title = canLight ? 'Turn the flashlight on or off' : 'This phone does not let the page use its flashlight';
       box.dataset.state = 'scanning'; say("Point the camera at the sticker's code");
       const { BrowserMultiFormatReader } = await import(ZXING);
       if (current !== session) return;

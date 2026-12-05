@@ -19,6 +19,9 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
     const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await phone.newPage();
     await page.goto(`${BASE}/pages/login/index.html`);
+    // Public race results: their own tab, no sign-in needed (the sign-in card hides).
+    await page.locator('#show-results').click({ timeout: 10000 }).catch(() => failures.push('login: no Race results tab'));
+    if (await page.locator('#login-content').isVisible().catch(() => true)) failures.push('login: the sign-in card still shows on the Race results tab');
     const form = page.locator('[data-public-results-form]');
     await form.locator('select[name=club_id] option', { hasText: 'Mayma Club' }).waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});
     const club = await form.locator('select[name=club_id] option', { hasText: 'Mayma Club' }).getAttribute('value').catch(() => null);
