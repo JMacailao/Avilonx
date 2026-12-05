@@ -1,9 +1,9 @@
 import { supabase, escapeHTML, formatDate, number, tableRows, distanceKm, formatDateSeconds, raceSummaryHtml } from '../../assets/js/shared.js';
 import { formatNfcUid } from '../../assets/js/nfc.js';
-import { resultFiltersHtml, readResultFilters, filterArgs } from '../../assets/js/result-filters.js';
+import { resultFiltersHtml, readResultFilters, filterArgs, raceChecksHtml, uncheckedRaces } from '../../assets/js/result-filters.js';
 
 function publicResultsMarkup() {
- return `<div class="public-results-content"><form class="form-grid public-results-filter" data-public-results-form><label class="field"><span>Club</span><select name="club_id" required><option value="">Choose a club</option></select></label><label class="field"><span>Race date (Philippines)</span><input name="race_date" type="date" required></label><div class="form-actions"><button class="button primary" type="submit">Show results</button></div></form><div class="result-filters-box" data-public-result-filters></div><div class="notice error public-results-error" data-public-results-error role="alert" hidden><span data-error-text></span><button class="text-button" type="button" data-retry-clubs>Try again</button></div><div class="public-results-toolbar" data-public-results-toolbar hidden><span data-public-results-count></span><button class="button secondary clock-history-open" type="button" data-open-clock-history><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Clock history</button></div><div class="race-summaries" data-public-race-summaries hidden></div><div data-public-results-table><div class="public-results-empty"><svg class="results-podium" viewBox="0 0 120 90" fill="none" aria-hidden="true"><path d="M60 6v8M44 14l4 5M76 14l-4 5M36 26h7M77 26h7" stroke="#8aa0b6" stroke-width="2.4" stroke-linecap="round"/><path d="m60 18 3.6 7.4 8.1 1.2-5.9 5.7 1.4 8.1L60 36.6l-7.2 3.8 1.4-8.1-5.9-5.7 8.1-1.2z" stroke="#f05a00" stroke-width="2.6" stroke-linejoin="round"/><path d="M47 48h26v30H47zM21 60h26v18H21zM73 60h26v18H73z" stroke="#00345f" stroke-width="3" stroke-linejoin="round"/><ellipse cx="60" cy="82" rx="46" ry="4" fill="#e3eaf1"/></svg><p>Choose a club and race date to view results.</p></div></div><dialog class="clock-history-dialog" data-clock-history-dialog aria-label="Clock history"><button class="clock-history-close" type="button" data-close-clock-history aria-label="Close">×</button><section class="clock-history" data-public-clock-history></section></dialog></div>`;
+ return `<div class="public-results-content"><form class="form-grid public-results-filter" data-public-results-form><label class="field"><span>Club</span><select name="club_id" required><option value="">Choose a club</option></select></label><label class="field"><span>Race date (Philippines)</span><input name="race_date" type="date" required></label><div class="form-actions"><button class="button primary" type="submit">Show results</button></div></form><div class="result-filters-box" data-public-result-filters></div><div class="race-checks-box" data-public-race-checks></div><div class="notice error public-results-error" data-public-results-error role="alert" hidden><span data-error-text></span><button class="text-button" type="button" data-retry-clubs>Try again</button></div><div class="public-results-toolbar" data-public-results-toolbar hidden><span data-public-results-count></span><button class="button secondary clock-history-open" type="button" data-open-clock-history><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Clock history</button></div><div class="race-summaries" data-public-race-summaries hidden></div><div data-public-results-table><div class="public-results-empty"><svg class="results-podium" viewBox="0 0 120 90" fill="none" aria-hidden="true"><path d="M60 6v8M44 14l4 5M76 14l-4 5M36 26h7M77 26h7" stroke="#8aa0b6" stroke-width="2.4" stroke-linecap="round"/><path d="m60 18 3.6 7.4 8.1 1.2-5.9 5.7 1.4 8.1L60 36.6l-7.2 3.8 1.4-8.1-5.9-5.7 8.1-1.2z" stroke="#f05a00" stroke-width="2.6" stroke-linejoin="round"/><path d="M47 48h26v30H47zM21 60h26v18H21zM73 60h26v18H73z" stroke="#00345f" stroke-width="3" stroke-linejoin="round"/><ellipse cx="60" cy="82" rx="46" ry="4" fill="#e3eaf1"/></svg><p>Choose a club and race date to view results.</p></div></div><dialog class="clock-history-dialog" data-clock-history-dialog aria-label="Clock history"><button class="clock-history-close" type="button" data-close-clock-history aria-label="Close">×</button><section class="clock-history" data-public-clock-history></section></dialog></div>`;
 }
 async function mountPublicResults(panel) {
  panel.innerHTML=publicResultsMarkup();
@@ -22,7 +22,15 @@ async function mountPublicResults(panel) {
   const n=typeof av==='number'||(!Number.isNaN(Number(av))&&!Number.isNaN(Number(bv))&&key!=='pigeon_ring'&&key!=='barcode'&&key!=='loft_name'&&key!=='race_name'&&key!=='arrival_at_utc');
   return (n?Number(av)-Number(bv):String(av).localeCompare(String(bv),undefined,{numeric:true,sensitivity:'base'}))*sortDir;
  };
+ let offRaces=new Set();
  const draw=()=>{
+  // Several races that day: only the races ticked show.
+  const checksBox=panel.querySelector('[data-public-race-checks]');
+  const names=[...new Set(rows.map(r=>r.race_name))];
+  checksBox.innerHTML=raceChecksHtml(names,offRaces);
+  checksBox.querySelectorAll('input[type=checkbox]').forEach(b=>b.onchange=()=>{offRaces=uncheckedRaces(checksBox);draw();});
+  const allRows=rows;rows=allRows.filter(r=>!offRaces.has(r.race_name));
+  try{
   const manyRaces=new Set(rows.map(r=>r.race_name)).size>1;
   const byDefault=(a,b)=>{if(Boolean(a.disqualified)!==Boolean(b.disqualified))return a.disqualified?1:-1;const av=a.speed_m_per_min,bv=b.speed_m_per_min;if(av==null&&bv!=null)return 1;if(av!=null&&bv==null)return -1;return (Number(bv)||0)-(Number(av)||0);};
   const sorted=rows.slice().sort((a,b)=>{
@@ -50,6 +58,7 @@ async function mountPublicResults(panel) {
    if(key===sortKey)sortDir=-sortDir;else{sortKey=key;sortDir=['speed_m_per_min','distance_m'].includes(key)?-1:1;}
    draw();table.querySelector(`[data-sort-key="${key}"]`)?.focus();
   });
+  }finally{rows=allRows;}
  };
  const loadClubs=async()=>{
   retryButton.disabled=true;setError('');clubSelect.disabled=true;clubSelect.innerHTML='<option value="">Loading clubs…</option>';

@@ -290,7 +290,8 @@ function client() {
   check(samEntry.data?.id && samMove.error?.code === '23514', `changing an entry to another person's sticker is refused (${JSON.stringify([samEntry.error, samMove])})`);
 
   // One scan clocks the bird in every club's race, at the same time.
-  const pastAt = new Date(Date.now() - 2 * 3600e3).toISOString(), futureAt = new Date(Date.now() + 2 * 3600e3).toISOString();
+  // Released a minute ago: the same race day in the Philippines as now, even just after midnight.
+  const pastAt = new Date(Date.now() - 60e3).toISOString(), futureAt = new Date(Date.now() + 2 * 3600e3).toISOString();
   const openRace = (club, race, at) => club.q('races', 'update', { values: { status: 'open', release_at_utc: at }, filters: [['id', 'eq', race?.id]] });
   await openRace(admin, sunday, pastAt); await openRace(other, derby, pastAt);
   const scan = code => member.rpc('submit_member_sticker_clock', { p_code: code }).then(r => r.data || r.error);
@@ -481,7 +482,7 @@ function client() {
   const catRace = await raceAt(admin, 'Cat Race');
   const young = (await admin.q('race_entries', 'insert', { values: { race_id: catRace?.id, member_id: 1, pigeon_ring: 'PH-YB-1', barcode: '00000920', distance_m: 50000, category: 'Young Bird', race_type: 'Special Race', pooling: 1, remarks: ['P1'] }, returning: 'id', single: 'single' })).data;
   const open1 = (await admin.q('race_entries', 'insert', { values: { race_id: catRace?.id, member_id: fast?.id, pigeon_ring: 'PH-OC-1', barcode: '00000921', distance_m: 50000 }, returning: 'id', single: 'single' })).data;
-  await admin.q('races', 'update', { values: { status: 'open', release_at_utc: new Date(Date.now() - 3600e3).toISOString() }, filters: [['id', 'eq', catRace?.id]] });
+  await admin.q('races', 'update', { values: { status: 'open', release_at_utc: pastAt }, filters: [['id', 'eq', catRace?.id]] });
   await admin.rpc('admin_record_clock', { p_entry_id: open1?.id }); await admin.rpc('admin_record_clock', { p_entry_id: young?.id });
   const day1 = sundayRow?.race_date, pubCat = args => visitor.rpc('public_race_results', { p_club_id: 1, p_race_date: day1, ...args }).then(r => (r.data || []).filter(x => x.race_name === 'Cat Race'));
   const allCat = await pubCat({});

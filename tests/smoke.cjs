@@ -13,6 +13,31 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
 (async () => {
   const browser = await chromium.launch();
   const failures = [];
+  // The sign-in page on a phone: showing the public results must not make the page
+  // wider than the screen (the table scrolls inside its own box).
+  {
+    const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await phone.newPage();
+    await page.goto(`${BASE}/pages/login/index.html`);
+    const form = page.locator('[data-public-results-form]');
+    await form.locator('select[name=club_id] option', { hasText: 'Mayma Club' }).waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});
+    const club = await form.locator('select[name=club_id] option', { hasText: 'Mayma Club' }).getAttribute('value').catch(() => null);
+    if (club) {
+      await form.locator('select[name=club_id]').selectOption(club);
+      // The race day of the multi-club races (today or yesterday in the Philippines).
+      for (const offset of [0, -1]) {
+        await form.locator('input[name=race_date]').fill(new Date(Date.now() + 8 * 3600e3 + offset * 86400e3).toISOString().slice(0, 10));
+        await form.locator('[type=submit]').click();
+        await page.waitForTimeout(1500);
+        if (await page.locator('[data-login-results] .table-scroll tbody tr').count()) break;
+      }
+    }
+    const wide = await page.evaluate(() => [...document.querySelectorAll('body *')].filter(el => !el.closest('.table-scroll') && el.getBoundingClientRect().right > innerWidth + 1 && getComputedStyle(el).position !== 'fixed').map(el => `${el.tagName}.${el.className}`).slice(0, 5));
+    const rows = await page.locator('[data-login-results] .table-scroll tbody tr').count();
+    if (!rows || wide.length) failures.push(`login: results on a phone make the page wider than the screen (${rows} rows; ${wide.join(', ')})`);
+    console.log(`${!rows || wide.length ? '✗' : '✓'} visitor login (phone, results shown)`);
+    await phone.close();
+  }
   for (const [role, list] of Object.entries(PAGES)) {
     const context = await browser.newContext({ viewport: { width: 1300, height: 900 } });
     await context.route(/^https:\/\/(?!cdn\.jsdelivr\.net)/, route => route.abort());
@@ -91,6 +116,17 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         const myCat = page.locator('[data-my-result-filters] select[name=category]');
         await myCat.waitFor({ timeout: 5000 }).catch(() => {});
         if (!(await myCat.count())) failures.push(`${name}: My results have no filters`);
+        // My results: a club with more than one race that day gets race check boxes too.
+        const myMayma = page.locator('[data-my-results-club]').filter({ hasText: 'Mayma Club' }).first();
+        const myBoxes = myMayma.locator('[data-race-checks] input[type=checkbox]');
+        if ((await myBoxes.count()) < 2) failures.push(`${name}: My results have no race check boxes`);
+        else {
+          const firstLabel = await myBoxes.first().evaluate(x => x.closest('label').textContent.trim());
+          await myBoxes.first().click();
+          const after = await myMayma.locator('tbody').innerText().catch(() => '');
+          if (after.split('\n').some(line => line.startsWith(firstLabel + '\t'))) failures.push(`${name}: unticked race still shows (${firstLabel})`);
+          await myBoxes.first().click();
+        }
         const pub = page.locator('[data-member-public-results]');
         const maymaId = await pub.locator('select[name=club_id] option', { hasText: 'Mayma Club' }).getAttribute('value').catch(() => null);
         if (maymaId) {
@@ -103,6 +139,15 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
           await page.waitForTimeout(800);
           const pubText = await pub.innerText().catch(() => '');
           if (!/PH-YB-1/.test(pubText) || /PH-OC-1/.test(pubText)) failures.push(`${name}: public results filter by category (${pubText.slice(0, 300)})`);
+          // More than one race that day: check boxes choose which races show.
+          await pub.locator('[data-public-result-filters] select[name=category]').selectOption('').catch(() => {});
+          await page.waitForTimeout(800);
+          const boxes = pub.locator('[data-race-checks] input[type=checkbox]');
+          const nBoxes = await boxes.count();
+          for (let i = 0; i < nBoxes; i++) { const b = boxes.nth(i); const label = await b.evaluate(x => x.closest('label').textContent.trim()); if ((label === 'Cat Race') !== (await b.isChecked())) await b.click(); }
+          await page.waitForTimeout(300);
+          const onlyCat = await pub.locator('.table-scroll').innerText().catch(() => '');
+          if (nBoxes < 2 || !/PH-YB-1/.test(onlyCat) || !/PH-OC-1/.test(onlyCat) || /PH-ANA-9/.test(onlyCat)) failures.push(`${name}: race check boxes (${nBoxes} boxes; ${onlyCat.slice(0, 300)})`);
         } else failures.push(`${name}: public results club list missing Mayma Club`);
         // On a phone, results stay a table that scrolls left to right (not cards).
         await page.setViewportSize({ width: 390, height: 800 });
@@ -127,6 +172,13 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         if (hasYoung) await cat.selectOption('Young Bird');
         const text = await page.locator('#results-table').innerText().catch(() => '');
         if (!hasYoung || !/PH-YB-1/.test(text) || /PH-OC-1/.test(text) || !/#1/.test(text)) failures.push(`${name}: results filter by category (${hasYoung} | ${text.slice(0, 300)})`);
+        // "All races": check boxes choose which races show.
+        await cat.selectOption('').catch(() => {});
+        const aBoxes = page.locator('[data-admin-race-checks] input[type=checkbox]');
+        const aCount = await aBoxes.count();
+        for (let i = 0; i < aCount; i++) { const b = aBoxes.nth(i); const label = await b.evaluate(x => x.closest('label').textContent.trim()); if ((label === 'Cat Race') !== (await b.isChecked())) await b.click(); }
+        const aText = await page.locator('#results-table').innerText().catch(() => '');
+        if (aCount < 2 || !/PH-OC-1/.test(aText) || /PH-ANA-9/.test(aText)) failures.push(`${name}: race check boxes (${aCount}; ${aText.slice(0, 200)})`);
       }
       // Race schedule: a race with pigeons and a release time can still change its release point, with a warning.
       if (name === 'admin/races') {

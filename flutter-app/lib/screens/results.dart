@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../format.dart';
 import '../widgets/common.dart';
+import '../widgets/race_checks.dart';
 import '../widgets/result_filters.dart';
 import '../widgets/results_table.dart';
 import '../widgets/share_results.dart';
@@ -25,6 +26,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
   String? _error;
   Map<String, dynamic> _choices = const {};
   Map<String, String> _filters = {};
+  Set<String> _offRaces = {};
 
   @override
   void initState() {
@@ -130,7 +132,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                             title: '${rows.first['race_name'] ?? 'Race results'}',
                             subtitle: '${widget.club ?? ''} · $_date'.replaceFirst(RegExp(r'^ · '), ''),
                             rows: [
-                              for (final r in rows)
+                              for (final r in shownRows(rows, _offRaces))
                                 ShareRow(
                                     rank: r['rank'] == null ? '–' : '${r['rank']}',
                                     name: '${r['loft_name'] ?? '—'}',
@@ -142,8 +144,11 @@ class _ResultsScreenState extends State<ResultsScreen> {
                         label: const Text('Share as a picture'),
                       ),
                       const SizedBox(height: 10),
+                      // Several races that day: only the races ticked show.
+                      RaceChecks(names: raceNames(rows), off: _offRaces, onChanged: (v) => setState(() => _offRaces = v)),
+                      const SizedBox(height: 8),
                       // A table that scrolls left to right on a phone.
-                      Card(child: ResultsTable(rows: rows)),
+                      Card(child: ResultsTable(rows: shownRows(rows, _offRaces))),
                     ]);
                   },
                 ),
