@@ -18,7 +18,9 @@ export function resultFiltersHtml(choices, current = {}) {
     const text = v => name === 'pooling' ? (v === '1' ? 'Pooling: Yes' : 'Pooling: No') : v;
     return `<label class="field result-filter"><span>${label}</span><select name="${name}" data-result-filter="${name}"><option value="">${all}</option>${values.map(v => `<option value="${escapeHTML(v)}"${String(current[name] ?? '') === v ? ' selected' : ''}>${escapeHTML(text(v))}</option>`).join('')}</select></label>`;
   }).join('');
-  return selects ? `<div class="result-filters" data-result-filters>${selects}</div>` : '';
+  // One "Filters" button (with how many are on); the lists open under it.
+  const on = Object.values(current).filter(v => v != null && v !== '').length;
+  return selects ? `<details class="result-filters" data-result-filters><summary class="button secondary result-filters-summary">Filters${on ? ` · ${on}` : ''}</summary><div class="result-filters-body">${selects}</div></details>` : '';
 }
 
 // The chosen filters: { category, race_type, pooling ('0'/'1'), remark }, empty ones left out.
