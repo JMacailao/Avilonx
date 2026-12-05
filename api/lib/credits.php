@@ -107,6 +107,7 @@ function ensure_credits_schema(): void
     static $done = false;
     if ($done) return;
     $done = true;
+    if (schema_ready()) return;   // checked once per code version (schema.php)
     ensure_billing_schema();
     $have = rows("SELECT CONCAT(TABLE_NAME, '.', COLUMN_NAME) AS c FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
                   AND ((TABLE_NAME = 'clubs' AND COLUMN_NAME IN ('credit_balance', 'chat_clocking')) OR (TABLE_NAME = 'races' AND COLUMN_NAME = 'requires_bonding')

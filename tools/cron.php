@@ -12,6 +12,7 @@ require __DIR__ . '/../api/bootstrap.php';
 $storage = rtrim((string)config('storage_dir'), '/\\');
 if (!is_dir($storage)) @mkdir($storage, 0775, true);
 try {
+    schema_upgrade();
     ensure_credits_schema();
     ensure_ops_schema();
     $closed = close_ended_races(true);

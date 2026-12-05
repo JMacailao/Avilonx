@@ -37,6 +37,7 @@ function ensure_ops_schema(): void
     static $done = false;
     if ($done) return;
     $done = true;
+    if (schema_ready()) return;   // checked once per code version (schema.php)
     if (val("SELECT 1 FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'login_links'")) return;
     foreach (OPS_TABLES as $sql) db()->exec($sql);
 }

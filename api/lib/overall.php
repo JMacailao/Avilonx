@@ -36,6 +36,7 @@ function ensure_overall_schema(): void
     static $done = false;
     if ($done) return;
     $done = true;
+    if (schema_ready()) return;   // checked once per code version (schema.php)
     db()->exec(OVERALL_TABLE);
 }
 

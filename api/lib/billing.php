@@ -86,6 +86,7 @@ function ensure_billing_schema(): void
     static $done = false;
     if ($done) return;
     $done = true;
+    if (schema_ready()) return;   // checked once per code version (schema.php)
     if (val("SELECT 1 FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'billing_invoice_counter'")
         && val("SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'clubs' AND COLUMN_NAME = 'closed_at'")) return;
     $have = array_column(rows("SELECT COLUMN_NAME AS c FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'clubs'"), 'c');
