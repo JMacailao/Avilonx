@@ -19,7 +19,9 @@ export async function render(view) {
  const filter=view.querySelector('#race-filter');
  // Opens on the most recent race: the latest one already released, else the newest schedule. "All races" stays in the list.
  const releasedAt=r=>r.release_at_utc?new Date(r.release_at_utc+'Z').getTime():NaN,now=Date.now();
- const latest=[...races].filter(r=>releasedAt(r)<=now).sort((x,y)=>releasedAt(y)-releasedAt(x))[0]||races[0];
+ // The latest released race that has clocked birds (else the latest released, else the newest).
+ const withResults=new Set(rows.filter(r=>r.clock).map(r=>r.race_id)),released=[...races].filter(r=>releasedAt(r)<=now).sort((x,y)=>releasedAt(y)-releasedAt(x));
+ const latest=released.find(r=>withResults.has(r.id))||released[0]||races[0];
  if(latest)filter.value=String(latest.id);const raceOrder=new Map([...filter.options].map((o,i)=>[o.value,i]));
  // Category, race type, pooling, remark: only those birds, ranked again from 1 in each race.
  const filterBox=view.querySelector('[data-admin-result-filters]');filterBox.innerHTML=resultFiltersHtml(choicesFromEntries(entries));

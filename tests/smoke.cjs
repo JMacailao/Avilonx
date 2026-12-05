@@ -35,6 +35,10 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
     const wide = await page.evaluate(() => [...document.querySelectorAll('body *')].filter(el => !el.closest('.table-scroll') && el.getBoundingClientRect().right > innerWidth + 1 && getComputedStyle(el).position !== 'fixed').map(el => `${el.tagName}.${el.className}`).slice(0, 5));
     const rows = await page.locator('[data-login-results] .table-scroll tbody tr').count();
     if (!rows || wide.length) failures.push(`login: results on a phone make the page wider than the screen (${rows} rows; ${wide.join(', ')})`);
+    // The race check boxes on a touch phone: compact chips, no big gaps between rows.
+    const chipRows = await page.locator('[data-login-results] [data-race-checks] label').evaluateAll(ls => ls.map(l => { const r = l.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }));
+    const chipTops = [...new Set(chipRows.map(r => r[0]))].sort((a, b) => a - b);
+    if (chipRows.length < 2 || chipRows.some(r => r[1] > 44) || chipTops.some((t, i) => i && t - chipTops[i - 1] > 52)) failures.push(`login: race check boxes have big gaps on a phone (${JSON.stringify(chipRows)})`);
     console.log(`${!rows || wide.length ? '✗' : '✓'} visitor login (phone, results shown)`);
     await phone.close();
   }
@@ -103,6 +107,14 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
       }
       // My races in all clubs: same-day notice, race line with the club, my birds and "also in".
       if (name === 'member/dashboard') {
+        // UI: show-up reminders are one card listing the birds; the three counters sit in one row on a phone.
+        const showUps = await page.locator('.member-reminders li').filter({ hasText: 'Show up' }).count();
+        if (showUps !== 1) failures.push(`${name}: show-up reminders are not grouped (${showUps} cards)`);
+        await page.setViewportSize({ width: 390, height: 800 });
+        await page.waitForTimeout(200);
+        const statTops = await page.locator('.stats-grid .stat-card').evaluateAll(cs => cs.map(c => Math.round(c.getBoundingClientRect().top)));
+        await page.setViewportSize({ width: 1300, height: 900 });
+        if (statTops.length !== 3 || new Set(statTops).size !== 1) failures.push(`${name}: counters are not in one row on a phone (${statTops})`);
         const notice = await page.locator('[data-same-day]').innerText({ timeout: 5000 }).catch(() => '');
         if (!/One scan clocks both\./.test(notice)) failures.push(`${name}: same-day notice missing (${notice})`);
         const sundayCard = page.locator('[data-race]').filter({ hasText: 'Sunday Race · Mayma Club' }).first();
@@ -121,6 +133,16 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
       if (name === 'member/results') {
         const sections = page.locator('[data-my-results-club]');
         await sections.first().waitFor({ timeout: 5000 }).catch(() => {});
+        // UI: the public results open on my club and today, already shown.
+        const pubAuto = page.locator('[data-member-public-results]');
+        await pubAuto.locator('.table-scroll tbody tr').first().waitFor({ timeout: 5000 }).catch(() => {});
+        if (!(await pubAuto.locator('select[name=club_id]').inputValue().catch(() => '')) || !(await pubAuto.locator('.table-scroll tbody tr').count())) failures.push(`${name}: public results not shown for my club and today`);
+        // UI: My results show the arrival time only (the day is chosen above).
+        const arrivals = await page.locator('[data-my-results-club] tbody tr td:nth-child(3)').allInnerTexts();
+        if (!arrivals.length || arrivals.some(t => /20\d\d/.test(t))) failures.push(`${name}: My results arrival repeats the date (${arrivals.slice(0, 2).join(' | ')})`);
+        // UI: the filters sit behind one "Filters" button, closed at first.
+        const myFilters = page.locator('[data-my-result-filters] details.result-filters');
+        if (!(await myFilters.count()) || (await myFilters.getAttribute('open')) !== null || !/^Filters/.test((await myFilters.locator('summary').innerText().catch(() => '')).trim())) failures.push(`${name}: My results filters are not behind a Filters button`);
         const count = await sections.count();
         const first = await sections.first().innerText().catch(() => '');
         // Filters: My results, and the public results (Mayma Club, today: Young Bird only, ranked 1).
@@ -145,12 +167,16 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
           await pub.locator('input[name=race_date]').fill(new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10));
           await pub.locator('[type=submit]').click();
           const pubCat = pub.locator('[data-public-result-filters] select[name=category]');
-          await pubCat.waitFor({ timeout: 5000 }).catch(() => {});
+          await pub.locator('[data-public-result-filters] summary').first().waitFor({ timeout: 5000 }).catch(() => {});
+          await pub.locator('[data-public-result-filters] summary').first().click().catch(() => {});
           await pubCat.selectOption('Young Bird').catch(() => {});
           await page.waitForTimeout(800);
+          const filtersOn = (await pub.locator('[data-public-result-filters] summary').first().innerText().catch(() => '')).trim();
+          if (filtersOn !== 'Filters · 1') failures.push(`${name}: the Filters button does not count the filters on (${filtersOn})`);
           const pubText = await pub.innerText().catch(() => '');
           if (!/PH-YB-1/.test(pubText) || /PH-OC-1/.test(pubText)) failures.push(`${name}: public results filter by category (${pubText.slice(0, 300)})`);
           // More than one race that day: check boxes choose which races show.
+          if ((await pub.locator('[data-public-result-filters] details').getAttribute('open').catch(() => null)) === null) await pub.locator('[data-public-result-filters] summary').first().click().catch(() => {});
           await pub.locator('[data-public-result-filters] select[name=category]').selectOption('').catch(() => {});
           await page.waitForTimeout(800);
           const boxes = pub.locator('[data-race-checks] input[type=checkbox]');
@@ -162,10 +188,18 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
           // The race headers above the table: only the races ticked.
           const heads = await pub.locator('[data-public-race-summaries] [data-race-summary]').evaluateAll(els => els.filter(e => !e.hidden && e.offsetParent !== null).map(e => e.dataset.raceSummary));
           if (JSON.stringify(heads) !== JSON.stringify(['Cat Race'])) failures.push(`${name}: race headers show unticked races (${JSON.stringify(heads)})`);
+          // UI: a race header is one line (name · release · clocked) that opens for the details.
+          const head = pub.locator('[data-race-summary="Cat Race"] details.race-summary');
+          const headLine = (await head.locator('summary').innerText().catch(() => '')).replace(/\s+/g, ' ');
+          if ((await head.getAttribute('open').catch(() => 'x')) !== null || !/Cat Race .*Released [A-Z][a-z]{2} \d{1,2} · \d{1,2}:\d{2} [AP]M · 2\/2 clocked/.test(headLine)) failures.push(`${name}: race header is not one closed line (${headLine})`);
         } else failures.push(`${name}: public results club list missing Mayma Club`);
         // On a phone, results stay a table that scrolls left to right (not cards).
         await page.setViewportSize({ width: 390, height: 800 });
         await page.waitForTimeout(300);
+        // UI: the race check boxes are compact chips (no big gaps between rows).
+        const chipRows = await page.locator('[data-member-public-results] [data-race-checks] label').evaluateAll(ls => ls.map(l => { const r = l.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }));
+        const tops = [...new Set(chipRows.map(r => r[0]))].sort((a, b) => a - b);
+        if (!chipRows.length || chipRows.some(r => r[1] > 40) || tops.some((t, i) => i && t - tops[i - 1] > 48)) failures.push(`${name}: race check boxes have big gaps (${JSON.stringify(chipRows)})`);
         const phone = await page.evaluate(() => {
           const wraps = [...document.querySelectorAll('[data-member-public-results] .table-scroll, [data-my-results] .table-scroll')];
           const cards = [...document.querySelectorAll('[data-member-public-results] .public-cards')].filter(c => getComputedStyle(c).display !== 'none');
@@ -180,6 +214,15 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
       }
       // Results filters on the club's Results: Young Bird only, ranked #1 within the filter.
       if (name === 'admin/results') {
+        // UI: opens on a race that has results (not an empty one).
+        const firstTable = await page.locator('#results-table').innerText().catch(() => '');
+        if (/No race entries/.test(firstTable) || !(await page.locator('#results-table tbody tr td:not(.empty-cell)').count())) failures.push(`${name}: opens on a race with no results (${firstTable.slice(0, 120)})`);
+        // UI: season standings on a phone are a table that scrolls (labels kept), not a card of numbers.
+        await page.setViewportSize({ width: 390, height: 800 });
+        await page.locator('[data-season] table').first().waitFor({ timeout: 5000 }).catch(() => {});
+        const seasonCell = await page.locator('[data-season] table tbody td').first().evaluate(td => getComputedStyle(td).display).catch(() => null);
+        await page.setViewportSize({ width: 1300, height: 900 });
+        if (seasonCell !== 'table-cell') failures.push(`${name}: season standings on a phone are not a table (${seasonCell})`);
         // Recent races only (the last 60 days); "Show older races" brings back the old one.
         const hasAncient = async () => (await page.locator('#race-filter option', { hasText: 'Ancient Race' }).count()) > 0;
         const before = await hasAncient();
@@ -190,6 +233,7 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         await page.locator('[data-older-races="0"]').click().catch(() => {});
         await page.waitForSelector('[data-older-races="1"]', { timeout: 8000 }).catch(() => {});
         const cat = page.locator('[data-admin-result-filters] select[name=category]');
+        await page.locator('[data-admin-result-filters] summary').click().catch(() => {});
         await page.locator('#race-filter').selectOption({ label: 'All races' }).catch(() => {});
         const hasYoung = await cat.locator('option', { hasText: 'Young Bird' }).count().catch(() => 0);
         if (hasYoung) await cat.selectOption('Young Bird');

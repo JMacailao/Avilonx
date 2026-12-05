@@ -2397,3 +2397,42 @@ tr[hidden]{display:none!important}
    scrolls inside (contain), and the sign-in page's boxes may be narrower than it. */
 .table-scroll.scroll-x{max-width:100%;contain:inline-size}
 .login-layout>*,.login-results,[data-login-results],.public-results-content{min-width:0;max-width:100%}
+
+/* ---- Results on phones: less scrolling ---------------------------------------------- */
+/* Filters behind one button (with how many are on). */
+details.result-filters{display:block;margin:0 0 10px}
+.result-filters>summary{list-style:none;display:inline-flex;min-height:36px;padding:0 14px;cursor:pointer}
+.result-filters>summary::-webkit-details-marker{display:none}
+.result-filters-body{display:flex;flex-wrap:wrap;gap:8px 12px;margin-top:8px}
+/* Race check boxes: compact chips (also on touch phones). */
+.race-checks{gap:6px!important;padding:6px 8px!important}
+.race-checks .race-check{min-height:0!important;height:auto;padding:5px 10px;border:1px solid var(--line);border-radius:999px;background:#fff;line-height:1.2;font-size:13px}
+.race-checks .race-check:has(input:checked){background:#e8f0fb;border-color:#93c5fd}
+.race-checks .race-check input{width:16px;height:16px;min-height:0;margin:0}
+/* A race header is one line that opens for the location and coordinates. */
+details.race-summary>summary{list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;cursor:pointer}
+details.race-summary>summary::-webkit-details-marker{display:none}
+details.race-summary>summary::after{content:"▾";margin-left:auto;color:var(--muted)}
+details.race-summary[open]>summary::after{content:"▴"}
+.race-summary-name{font-size:15px}
+.race-summary-line{flex-basis:100%;color:var(--muted);font-size:12.5px}
+details.race-summary[open] dl{margin-top:8px}
+/* "Showing recent races": one small line. */
+.older-races-note{margin:2px 0 10px;color:var(--muted)}
+.older-races-note .text-button{min-height:0;padding:0 4px;font-size:12px}
+/* Member home: the three counters in one row on a phone; show-up birds listed in one card. */
+@media (max-width:720px){
+  .stats-grid.three{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+  .stats-grid.three .stat-card{display:block!important;padding:8px 10px!important;text-align:center}
+  .stats-grid.three .stat-label{justify-content:center;font-size:11px;line-height:1.25}
+  .stats-grid.three .stat-card strong{margin:2px 0 0;font-size:20px}
+  .stats-grid.three .stat-foot{display:none}
+}
+.reminder-birds{margin:4px 0 0;padding-left:18px}
+.reminder-more{margin-top:4px}
+/* The birds in the show-up card: a plain list (not reminder cards). */
+.member-reminders ul.reminder-birds{display:block;margin:6px 0 0;padding-left:18px;list-style:disc}
+.member-reminders ul.reminder-birds li{display:list-item;padding:1px 0;background:none;border-radius:0;font-size:13px}
+/* The race header's open/close arrow sits at the top right. */
+details.race-summary>summary{position:relative;padding-right:22px}
+details.race-summary>summary::after{position:absolute;right:0;top:2px;margin:0}
