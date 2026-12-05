@@ -22,13 +22,16 @@ async function mountPublicResults(panel) {
   const n=typeof av==='number'||(!Number.isNaN(Number(av))&&!Number.isNaN(Number(bv))&&key!=='pigeon_ring'&&key!=='barcode'&&key!=='loft_name'&&key!=='race_name'&&key!=='arrival_at_utc');
   return (n?Number(av)-Number(bv):String(av).localeCompare(String(bv),undefined,{numeric:true,sensitivity:'base'}))*sortDir;
  };
- let offRaces=new Set();
+ let offRaces=new Set(),summaryNames=[];
  const draw=()=>{
   // Several races that day: only the races ticked show.
   const checksBox=panel.querySelector('[data-public-race-checks]');
-  const names=[...new Set(rows.map(r=>r.race_name))];
+  // Every race of the day: those with a header (summaries) and those with results.
+  const names=[...new Set([...summaryNames,...rows.map(r=>r.race_name)])];
   checksBox.innerHTML=raceChecksHtml(names,offRaces);
   checksBox.querySelectorAll('input[type=checkbox]').forEach(b=>b.onchange=()=>{offRaces=uncheckedRaces(checksBox);draw();});
+  // The race headers above the table: only the races ticked.
+  panel.querySelectorAll('[data-race-summary]').forEach(h=>{h.hidden=offRaces.has(h.dataset.raceSummary);});
   const allRows=rows;rows=allRows.filter(r=>!offRaces.has(r.race_name));
   try{
   const manyRaces=new Set(rows.map(r=>r.race_name)).size>1;
@@ -88,7 +91,7 @@ async function mountPublicResults(panel) {
   refused=refusedResult?.error?[]:(refusedResult?.data||[]);
   // Race headers need public_race_summaries (entry-remarks.sql); without it the results still show.
   const summaryBox=panel.querySelector('[data-public-race-summaries]'),races=error?[]:(summaries?.data||[]);
-  summaryBox.innerHTML=races.map(race=>raceSummaryHtml({name:race.race_name,lap:race.lap,location:race.release_location,latitude:race.release_latitude,longitude:race.release_longitude,release_at_utc:race.release_at_utc,status:race.race_status,entered:race.birds_entered,clocked:race.birds_clocked})).join('');summaryBox.hidden=!races.length;
+  summaryNames=races.map(race=>race.race_name);summaryBox.innerHTML=races.map(race=>`<div data-race-summary="${escapeHTML(race.race_name)}"${offRaces.has(race.race_name)?' hidden':''}>`+raceSummaryHtml({name:race.race_name,lap:race.lap,location:race.release_location,latitude:race.release_latitude,longitude:race.release_longitude,release_at_utc:race.release_at_utc,status:race.race_status,entered:race.birds_entered,clocked:race.birds_clocked})+'</div>').join('');summaryBox.hidden=!races.length;
   button.disabled=false;button.textContent='Show results';
   if(error){setError('Could not load these results. Check your connection and try again.');table.innerHTML='';toolbar.hidden=true;console.error('Could not load public race results:',error);return;}
   rows=(data||[]).map(row=>({...row,speed_m_per_min:row.speed_m_per_min==null?null:Number(row.speed_m_per_min)}));sortKey='speed_m_per_min';sortDir=-1;toolbar.hidden=false;draw();

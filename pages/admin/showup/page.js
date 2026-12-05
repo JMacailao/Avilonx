@@ -2,6 +2,7 @@ import { supabase, escapeHTML, formatDate, message, number, ringLabel, formatDat
 import { normalizeNfcUid, formatNfcUid, phoneNfcSupported, startPhoneNfc, NFC_HELP, listenForReaderKeys, listenForDeviceScans, usbReaderStatus } from '../../../assets/js/nfc.js';
 import { birdPhotoUrls } from '../birds/photos.js';
 import { clockVideos, playClockVideo } from '../../../assets/js/clock-video.js';
+import { loadRaceData, olderRacesNote, bindOlderRaces } from '../../../assets/js/recent-races.js';
 
 const READER_KEY='avilonx.reader';
 const asUtc=value=>value?new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(String(value))?String(value).replace(' ','T'):`${String(value).replace(' ','T')}Z`):null;
@@ -22,15 +23,11 @@ export function showUpState(clock,entry,race){
 // disqualified.
 export async function render(view,identity,setPageCleanup=()=>{}) {
   const load=async()=>{
-    const [{data:races,error:a},{data:entries,error:b},{data:clocks,error:c},{data:members,error:d}]=await Promise.all([
-      supabase.from('races').select('*').order('id',{ascending:false}),
-      supabase.from('race_entries').select('*'),
-      supabase.from('clock_events').select('*'),
-      supabase.from('members').select('id,member_no,full_name,loft_name')
-    ]);if(a||b||c||d)throw a||b||c||d;
+    // Recent races only (the last 60 days), unless "Show older races" was chosen.
+    const {races,allRaces,entries,clocks,members}=await loadRaceData();
     let birds=[];try{const {data,error}=await supabase.from('pigeons').select('id,bird_name,color,photo_path');if(!error)birds=data||[];}catch{/* bird-bonding.sql not run */}
     const videos=await clockVideos((clocks||[]).map(clock=>clock.id));
-    return {races,entries,clocks,members,birds,videos};
+    return {races,allRaces,entries,clocks,members,birds,videos};
   };
   let state=await load();
   let photos=await birdPhotoUrls(state.birds.map(bird=>bird.photo_path));
@@ -44,6 +41,7 @@ export async function render(view,identity,setPageCleanup=()=>{}) {
   <div class="showup-manual"><div class="input-with-button"><input data-showup-input maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Or type the tag ID and press Enter"><button type="button" data-showup-phone aria-label="Read the tag with this phone" title="Read with this phone" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 9.5a4 4 0 0 1 0 5M11.5 7a8 8 0 0 1 0 10M15 4.5a12 12 0 0 1 0 15"/><circle cx="4.5" cy="12" r="1"/></svg></button></div></div></div></section>
   <section class="panel"><div class="panel-heading"><h3>Clocked pigeons</h3><span class="count-pill" data-showup-counts></span></div><div data-showup-table></div>
   <p class="small">Still waiting when the race closes: disqualified.</p></section>`;
+  view.querySelector('.split-heading').insertAdjacentHTML('afterend',olderRacesNote(state.allRaces.length,state.races.length));bindOlderRaces(view);
 
   const raceSelect=view.querySelector('[data-showup-race]'),input=view.querySelector('[data-showup-input]'),phoneButton=view.querySelector('[data-showup-phone]'),resultBox=view.querySelector('[data-showup-result]'),prompt=view.querySelector('[data-showup-prompt]');
   const readerChoice=()=>view.querySelector('[name=showup_reader]:checked')?.value||'';

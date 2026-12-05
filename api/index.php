@@ -15,6 +15,7 @@ $route = (string)($_GET['r'] ?? '');
 $rawRpc = null;
 if (preg_match('#^/?rest/v1/rpc/([a-z0-9_]+)$#', $route, $m)) { $rawRpc = $m[1]; $route = 'rpc/' . $m[1]; }
 try {
+    schema_upgrade();   // only the first request after an update checks the database structure
     // Files are opened by links (GET), everything else is POST.
     if ($route === 'storage/file') storage_file();
     if ($route === 'auth/link') open_login_link();   // one-time sign-in link from the app

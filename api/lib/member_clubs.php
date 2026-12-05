@@ -44,6 +44,7 @@ function ensure_member_clubs_schema(): void
     static $done = false;
     if ($done) return;
     $done = true;
+    if (schema_ready()) return;   // checked once per code version (schema.php)
     if (val("SELECT 1 FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'club_join_requests'")) {
         // A different loft for the new club: its location (added later).
         if (!val("SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'club_join_requests' AND COLUMN_NAME = 'latitude'"))

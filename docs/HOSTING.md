@@ -77,3 +77,10 @@ Members, club administrators and the Super Admin then get reset links by email
   that block direct access on Apache. On **nginx** hosting add the same rules
   (deny `/api/lib/`, `/api/config.php`, `/database/`, `/uploads/`).
 - Keep PHP and the hosting panel up to date; use a strong Super Admin password.
+
+## Speed
+
+- **PHP OPcache on.** Hostinger: hPanel → Advanced → PHP Configuration → PHP extensions → tick `opcache` (on by default on most plans). PHP then keeps the server code ready in memory instead of reading it on every request.
+- **Compression and browser caching** are in the top-level `.htaccess` (Apache `mod_deflate` and `mod_headers`, on at Hostinger). Pages, scripts and styles are checked for changes on each visit (a quick "not changed" answer); pictures and fonts are kept for 30 days.
+- **Database structure** is checked once after each update (the first request does it and leaves a `.schema-….php` marker in the storage folder). If the database is changed by hand, delete that marker so the next request checks again.
+- **Finding slow pages:** turn on MySQL's slow query log for a week (hPanel → Databases → phpMyAdmin → Variables: `slow_query_log` = ON, `long_query_time` = 1), then look at which queries are listed. Turn it off again afterwards.

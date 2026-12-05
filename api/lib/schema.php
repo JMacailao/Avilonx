@@ -10,11 +10,75 @@ const JSON_COLUMNS = ['race_entries.remarks', 'audit_log.old_data', 'audit_log.n
 // Never sent to the pages.
 const HIDDEN_COLUMNS = ['barcode_stickers.scratch_code', 'pigeons.active_nfc_tag', 'rfid_devices.key_hash'];
 
+// ---- Database structure: checked once per code version ------------------------------------
+// The first request after an update (or on a new server) checks and upgrades the
+// database (missing tables, columns, indexes), notes every table's columns, and leaves
+// a marker in the storage folder. Later requests use those notes and run no checks.
+const SCHEMA_VERSION = '2026-12-05.1';
+function schema_marker(): string
+{
+    static $file;
+    if ($file === null) {
+        // The code version: changes when any server file changes (an update).
+        $stamp = 0;
+        foreach (glob(__DIR__ . '/*.php') ?: [] as $f) $stamp = max($stamp, (int)@filemtime($f));
+        $key = md5(SCHEMA_VERSION . '|' . $stamp . '|' . config('db_host') . '|' . config('db_name'));
+        $file = rtrim((string)config('storage_dir'), '/\\') . "/.schema-$key.php";
+    }
+    return $file;
+}
+// True once the structure is checked for this code version (the marker exists).
+function schema_ready(): bool
+{
+    static $ready = null;
+    if ($ready === null) $ready = is_file(schema_marker());
+    return $ready;
+}
+// The notes kept in the marker: every table's columns.
+function schema_notes(): array
+{
+    static $notes = null;
+    if ($notes === null) $notes = schema_ready() ? ((@include schema_marker()) ?: []) : [];
+    return $notes;
+}
+// Run on each request: does the checks only when the marker is missing.
+function schema_upgrade(): void
+{
+    if (schema_ready()) return;
+    $lock = (bool)val('SELECT GET_LOCK(?, 30)', ['avilonx.schema.' . config('db_name')]);
+    try {
+        ensure_billing_schema(); ensure_credits_schema(); ensure_member_clubs_schema(); ensure_ops_schema(); ensure_overall_schema();
+        ensure_indexes();
+        table_columns('races');   // older databases: lap, end_time
+        $cols = [];
+        foreach (rows('SELECT TABLE_NAME AS t, COLUMN_NAME AS name, DATA_TYPE AS type, COLUMN_TYPE AS ctype, EXTRA AS extra, IS_NULLABLE AS nullable
+                         FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME, ORDINAL_POSITION') as $c) {
+            $t = $c['t']; unset($c['t']); $cols[$t][] = $c;
+        }
+        $file = schema_marker();
+        $dir = dirname($file);
+        if (!is_dir($dir)) @mkdir($dir, 0775, true);
+        foreach (glob("$dir/.schema-*.php") ?: [] as $old) @unlink($old);   // markers of older versions
+        if (@file_put_contents("$file.tmp", '<?php return ' . var_export($cols, true) . ";\n") !== false) @rename("$file.tmp", $file);
+    } finally {
+        if ($lock) val('SELECT RELEASE_LOCK(?)', ['avilonx.schema.' . config('db_name')]);
+    }
+}
+// Indexes that make common searches fast (added to older databases too).
+function ensure_indexes(): void
+{
+    // Entries by sticker number (one sticker in several clubs; the sticker scan).
+    if (!val("SELECT 1 FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'race_entries' AND INDEX_NAME = 'race_entries_barcode'")) {
+        q('ALTER TABLE race_entries ADD INDEX race_entries_barcode (barcode)');
+    }
+}
+
 function table_columns(string $table): array
 {
     static $cache = [];
     if (!isset($cache[$table])) {
-        $list = rows('SELECT COLUMN_NAME AS name, DATA_TYPE AS type, COLUMN_TYPE AS ctype, EXTRA AS extra, IS_NULLABLE AS nullable
+        $noted = schema_notes()[$table] ?? null;
+        $list = $noted ?? rows('SELECT COLUMN_NAME AS name, DATA_TYPE AS type, COLUMN_TYPE AS ctype, EXTRA AS extra, IS_NULLABLE AS nullable
                         FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION', [$table]);
         if (!$list) fail("Unknown table $table", 'PGRST205', 404);
         // Databases imported before laps were added get the column here.

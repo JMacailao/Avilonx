@@ -1,4 +1,5 @@
 import { supabase, escapeHTML, message, dbError, formatDate, ringLabel, pageUrl } from '../../../assets/js/shared.js';
+import { recentRaces, onlyIds, olderRacesNote, bindOlderRaces } from '../../../assets/js/recent-races.js';
 import { bindStickerScanner, stickerScannerDialogHtml } from '../../superadmin/stickers/shared.js';
 import { birdPhotoUrls } from '../birds/photos.js';
 import { normalizeNfcUid, formatNfcUid, startPhoneNfc, NFC_HELP, readerHelperLink, listenForReaderKeys, listenForDeviceScans, usbReaderStatus } from '../../../assets/js/nfc.js';
@@ -8,8 +9,10 @@ import { mountEntrySheetImport } from './sheet-import.js';
 // Race entries: the entry form (RFID entries and Sticker entries). The race
 // sheet scanner and Excel import live in sheet-import.js.
 export async function entriesPage(view,setPageCleanup=()=>{}) {
-  const [{data:races,error:a},{data:members,error:b}]=await Promise.all([supabase.from('races').select('*').order('id',{ascending:false}),supabase.from('members').select('id,member_no,full_name,loft_name,latitude,longitude').order('member_no')]);if(a||b)throw a||b;
-  const {data:entries,error}=await supabase.from('race_entries').select('*').order('id',{ascending:false});if(error)throw error;
+  let [{data:races,error:a},{data:members,error:b}]=await Promise.all([supabase.from('races').select('*').order('id',{ascending:false}),supabase.from('members').select('id,member_no,full_name,loft_name,latitude,longitude').order('member_no')]);if(a||b)throw a||b;
+  // Entries of recent races only (the last 60 days), unless "Show older races" was chosen.
+  const allRaces=races;races=recentRaces(allRaces);
+  const {data:entries,error}=await onlyIds(supabase.from('race_entries').select('*').order('id',{ascending:false}),'race_id',races.map(r=>r.id));if(error)throw error;
   // The club's remarks, ticked per entry (built on Entry remarks). Missing table = no remarks yet.
   let remarkOptions=[];
   try{const {data:options,error:remarkError}=await supabase.from('entry_remark_options').select('label').eq('is_active',true).order('sort_order').order('label');if(!remarkError)remarkOptions=(options||[]).map(option=>option.label);}catch{/* entry-remarks.sql not run yet */}
@@ -46,6 +49,7 @@ export async function entriesPage(view,setPageCleanup=()=>{}) {
    <section class="entries-card entries-options"><div class="entries-card-head"><span class="entries-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.5"/></svg></span><div><h3>Category</h3><p>Select the category and race type</p></div></div><div class="entries-options-row"><label class="field entries-ic-trophy"><span>Category</span><select name="category"><option>Open Category</option><option>Young Bird</option><option>Old Bird</option><option>Special Category</option></select></label><label class="field entries-ic-flag"><span>Race type</span><select name="race_type"><option>Regular Race/Set</option><option>Training Toss</option><option>Special Race</option></select></label><label class="field entries-ic-layers"><span>Pooling</span><select name="pooling"><option value="0">No</option><option value="1">Yes</option></select></label>${remarkOptions.length?`<div class="field entry-remarks" role="group" aria-labelledby="entry-remarks-label"><span id="entry-remarks-label">Remarks</span><div class="entry-remarks-options">${remarkOptions.map(label=>`<label><input type="checkbox" name="remarks" value="${escapeHTML(label)}"><span>${escapeHTML(label)}</span></label>`).join('')}</div></div>`:''}</div><div class="form-actions"><button class="button primary entries-save">Save entry</button></div></section>
   </form></div><div class="entry-tab-pane" data-entry-pane="import" role="tabpanel" hidden></div></section>
   <section class="entries-card entries-registered" data-registered-panel><div class="entries-card-head"><span class="entries-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18c3-1 5-3 6.5-6l2-4.5c1-2.4 4.2-2.7 5.6-.6l1.2.8 2.7.4-2.7 1.6c0 5-3.6 8.6-8.8 9l-3 2-.8-2.4c-1.2 0-2.5-.2-3.7-.3z"/></svg></span><div><h3>Registered pigeons</h3><p>The birds entered in this race</p></div></div><div data-registered-entries></div></section>`;
+  view.querySelector('.entries-head').insertAdjacentHTML('afterend',olderRacesNote(allRaces.length,races.length));bindOlderRaces(view);
   view.querySelector('#entry-form').onsubmit=async e=>{e.preventDefault();
     // Both RFID entries and Sticker entries need the pigeon's sticker.
     const mode=e.currentTarget.dataset.mode||'rfid';if(mode==='sticker'&&!birds)e.currentTarget.nfc_tag.value='';

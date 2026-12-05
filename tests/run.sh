@@ -32,4 +32,29 @@ echo "Notifications queued and sent after the answer: OK ($PUSH)"
 CRON=$(AVILONX_CONFIG="$TMP/config.php" php tools/cron.php)
 [ -f "$TMP/uploads/.cron-at" ] && ! grep -q '^Error' <<<"$CRON" || { echo "cron.php failed: $CRON"; exit 1; }
 echo "Every-minute job: OK ${CRON:+($CRON)}"
+# Speed: the sticker number has its own index (also added to older databases), and the
+# database structure is checked once per code version, not on every request.
+API="http://127.0.0.1:$PORT/api/index.php?r="
+call() { curl -s -o /dev/null -X POST -H 'Content-Type: application/json' -d "$2" "$API$1"; }
+IDX=$("${MYSQL[@]}" -N "$DB_NAME" -e "SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'race_entries' AND INDEX_NAME = 'race_entries_barcode'")
+[ "$IDX" = "1" ] || { echo "speed: race_entries_barcode index missing ($IDX)"; exit 1; }
+ls "$TMP/uploads"/.schema-* >/dev/null 2>&1 || { echo "speed: no schema marker in the storage folder"; exit 1; }
+"${MYSQL[@]}" -e "SET GLOBAL log_output = 'TABLE'; TRUNCATE mysql.general_log; SET GLOBAL general_log = 1;"
+call rpc/public_result_clubs '{}'; call rpc/public_race_results '{"p_club_id":1,"p_race_date":"2026-01-01"}'; call auth/session '{}'
+"${MYSQL[@]}" -e "SET GLOBAL general_log = 0;"
+CAT=$("${MYSQL[@]}" -N -e "SELECT COUNT(*) FROM mysql.general_log WHERE command_type IN ('Query', 'Prepare', 'Execute') AND argument LIKE '%INFORMATION_SCHEMA%'")
+ALLQ=$("${MYSQL[@]}" -N -e "SELECT COUNT(*) FROM mysql.general_log WHERE command_type IN ('Query', 'Prepare', 'Execute') AND argument LIKE '%clubs%'")
+[ "$ALLQ" -gt 0 ] || { echo "speed: the query log recorded nothing (cannot check)"; exit 1; }
+[ "$CAT" = "0" ] || { echo "speed: $CAT structure checks ran during normal requests (expected 0)"; exit 1; }
+# An older database (index missing, no marker): the next request adds the index again.
+"${MYSQL[@]}" "$DB_NAME" -e "ALTER TABLE race_entries DROP INDEX race_entries_barcode"
+rm -f "$TMP/uploads"/.schema-*
+call rpc/public_result_clubs '{}'
+IDX=$("${MYSQL[@]}" -N "$DB_NAME" -e "SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'race_entries' AND INDEX_NAME = 'race_entries_barcode'")
+[ "$IDX" = "1" ] || { echo "speed: index not added to an older database ($IDX)"; exit 1; }
+echo "Speed: sticker index, structure checked once: OK"
+# Website files on Apache (.htaccess): compressed, and kept by browsers (asked again only when changed).
+grep -q "AddOutputFilterByType DEFLATE.*text/css" .htaccess && grep -q 'Cache-Control "no-cache"' .htaccess && grep -q "max-age=2592000" .htaccess \
+  || { echo "speed: .htaccess has no compression or browser caching"; exit 1; }
+echo "Speed: compression and browser caching in .htaccess: OK"
 BASE=http://127.0.0.1:$PORT node tests/smoke.cjs

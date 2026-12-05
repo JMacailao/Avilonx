@@ -1,5 +1,6 @@
 import { supabase, escapeHTML, formatDate, formatDateSeconds, number, ringLabel, stateTag, message, pageUrl } from '../../../assets/js/shared.js';
 import { raceRows, exportRaceToExcel, flightText, clockedWith } from '../../../assets/js/race-export.js';
+import { loadRaceData, olderRacesNote, bindOlderRaces } from '../../../assets/js/recent-races.js';
 
 const RACE_KEY='avilonx.raceday.race';
 const REFRESH_MS=15000;
@@ -25,6 +26,7 @@ export async function render(view,identity,setPageCleanup=()=>{}){
   <aside class="raceday-side"><section class="panel"><div class="panel-heading"><h3 class="raceday-h"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Loft readers</h3></div><div data-readers></div></section>
   <section class="panel"><div class="panel-heading"><h3 class="raceday-h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-6M10 20V9M15 20v-8M20 20V5" stroke-width="3"/></svg>Show up</h3><a class="quiet-link" href="${pageUrl('pages/admin/showup/index.html')}">Open Show up ↗</a></div><div data-showup></div></section></aside></div>
   <div class="raceday-tv" data-tv-board hidden></div>`;
+  view.querySelector('.split-heading').insertAdjacentHTML('afterend',olderRacesNote(state.allRaces.length,state.races.length));bindOlderRaces(view);
 
   const select=view.querySelector('[data-race]'),tvBoard=view.querySelector('[data-tv-board]');
   if(!state.races.length){view.querySelector('[data-stats]').innerHTML='<div class="notice">Create a race on Race schedules first.</div>';return;}
@@ -88,15 +90,10 @@ export async function render(view,identity,setPageCleanup=()=>{}){
 }
 
 async function load(){
-  const [{data:races,error:a},{data:entries,error:b},{data:clocks,error:c},{data:members,error:d}]=await Promise.all([
-    supabase.from('races').select('*').order('id',{ascending:false}),
-    supabase.from('race_entries').select('*'),
-    supabase.from('clock_events').select('*'),
-    supabase.from('members').select('id,member_no,full_name,loft_name')
-  ]);
-  if(a||b||c||d)throw a||b||c||d;
+  // Recent races only (the last 60 days): this page reloads every few seconds.
+  const {races,allRaces,entries,clocks,members}=await loadRaceData();
   let birds=[],readers=[];
   try{const {data,error}=await supabase.from('pigeons').select('id,bird_name,color');if(!error)birds=data||[];}catch{/* bird-bonding.sql not run */}
   try{const {data,error}=await supabase.rpc('admin_list_rfid_devices');if(!error)readers=data||[];}catch{/* rfid-devices.sql not run */}
-  return {races:races||[],entries:entries||[],clocks:clocks||[],members:members||[],birds,readers};
+  return {races:races||[],allRaces,entries:entries||[],clocks:clocks||[],members:members||[],birds,readers};
 }

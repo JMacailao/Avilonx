@@ -264,6 +264,7 @@ CREATE TABLE IF NOT EXISTS race_entries (
   loft_longitude DECIMAL(10,7) NULL,
   UNIQUE KEY unique_race_ring (race_id, pigeon_ring),
   UNIQUE KEY unique_race_barcode (race_id, barcode),
+  KEY race_entries_barcode (barcode),
   UNIQUE KEY race_entries_race_nfc_tag_key (race_id, nfc_tag),
   UNIQUE KEY race_entries_race_pigeon_key (race_id, pigeon_id),
   CONSTRAINT race_entries_pooling CHECK (pooling IN (0, 1)),
