@@ -1,4 +1,5 @@
 import { supabase, escapeHTML, formatDate, stateTag, tableRows, message, ringLabel, pageUrl as url, formatDateSeconds } from '../../../assets/js/shared.js';
+import { recentRaces, onlyIds } from '../../../assets/js/recent-races.js';
 import { normalizeNfcUid, formatNfcUid, phoneNfcSupported, startPhoneNfc, nfcSetupGuideHtml, listenForReaderKeys, NFC_HELP } from '../../../assets/js/nfc.js';
 import { scanBoxHtml, bindScanBox, showScanResult } from '../../../assets/js/sticker-scan-box.js';
 import { createRadarScan } from '../../../assets/js/radar-scan.js';
@@ -8,12 +9,13 @@ import { icon } from '../../../assets/js/icons.js';
 // Club clocking: record an arriving pigeon by its NFC tag, its sticker
 // reference number or its ring number. Supabase stamps the receipt time.
 export async function render(view,identity,setPageCleanup=()=>{}) {
-  const [{data:races,error:a},{data:entries,error:b},{data:members},{data:allRaces}]=await Promise.all([
+  const [{data:races,error:a},{data:members},{data:allRaces}]=await Promise.all([
     supabase.from('races').select('id,name,status,release_at_utc,release_location').eq('status','open').order('id',{ascending:false}),
-    supabase.from('race_entries').select('*').order('id'),
     supabase.from('members').select('id,member_no,full_name'),
-    supabase.from('races').select('id,name')
-  ]);if(a||b)throw a||b;
+    supabase.from('races').select('id,name,status,release_at_utc')
+  ]);if(a)throw a;
+  // Entries of recent races only (open ones, and the latest receipts' races), not every season.
+  const {data:entries,error:b}=await onlyIds(supabase.from('race_entries').select('*').order('id'),'race_id',recentRaces(allRaces||[]).map(r=>r.id));if(b)throw b;
   const openIds=new Set(races.map(race=>race.id)),openEntries=entries.filter(entry=>openIds.has(entry.race_id));
   const raceOptions=races.map(race=>`<option value="${race.id}">${escapeHTML(race.name)}${race.release_location?` · ${escapeHTML(race.release_location)}`:''}</option>`).join('');
   const memberName=entry=>members?.find(member=>member.id===entry.member_id)?.full_name||'';

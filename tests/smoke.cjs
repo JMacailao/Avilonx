@@ -46,6 +46,17 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
     page.on('pageerror', e => errors.push(e.message));
     page.on('dialog', d => d.dismiss().catch(() => {}));
     page.on('response', r => { if (r.url().includes('/api/') && r.status() >= 500) errors.push(`API ${r.status()} ${r.url()}`); });
+    // Speed: entries and clockings are never loaded whole (all seasons, all races).
+    const wholeLoads = [];
+    page.on('request', r => {
+      if (!r.url().includes('r=query') || r.method() !== 'POST') return;
+      try {
+        const b = JSON.parse(r.postData() || '{}');
+        // Whole rows of every entry, or any clocking without a filter (small columns of entries are fine: Birds, Races).
+        const whole = b.table === 'clock_events' || (b.table === 'race_entries' && (b.columns || '*') === '*');
+        if (b.op === 'select' && whole && !(b.filters || []).length && !b.limit && !b.head) wholeLoads.push(b.table);
+      } catch { /* not JSON */ }
+    });
     const [user, pass, tab] = ACCOUNTS[role];
     await page.goto(`${BASE}/pages/login/index.html`);
     await page.waitForSelector('#login-form');
@@ -55,7 +66,7 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
     await page.click('#login-form [type=submit]');
     await page.waitForURL(u => !String(u).includes('/login/'), { timeout: 10000 }).catch(() => failures.push(`${role}: sign-in did not leave the login page`));
     for (const name of list) {
-      errors.length = 0;
+      errors.length = 0; wholeLoads.length = 0;
       await page.goto(`${BASE}/pages/${name}/index.html`);
       await page.waitForFunction(() => (document.querySelector('.page-view')?.innerText.trim().length || 0) > 20, null, { timeout: 10000 }).catch(() => {});
       await page.waitForTimeout(500);
@@ -169,6 +180,15 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
       }
       // Results filters on the club's Results: Young Bird only, ranked #1 within the filter.
       if (name === 'admin/results') {
+        // Recent races only (the last 60 days); "Show older races" brings back the old one.
+        const hasAncient = async () => (await page.locator('#race-filter option', { hasText: 'Ancient Race' }).count()) > 0;
+        const before = await hasAncient();
+        await page.locator('[data-older-races="1"]').click().catch(() => {});
+        await page.waitForSelector('[data-older-races="0"]', { timeout: 8000 }).catch(() => {});
+        const after = await hasAncient();
+        if (before || !after) failures.push(`${name}: recent races / show older races (before ${before}, after ${after})`);
+        await page.locator('[data-older-races="0"]').click().catch(() => {});
+        await page.waitForSelector('[data-older-races="1"]', { timeout: 8000 }).catch(() => {});
         const cat = page.locator('[data-admin-result-filters] select[name=category]');
         await page.locator('#race-filter').selectOption({ label: 'All races' }).catch(() => {});
         const hasYoung = await cat.locator('option', { hasText: 'Young Bird' }).count().catch(() => 0);
@@ -247,6 +267,7 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         if (rows.length !== 3 || !/^1\s+Alpha Loft\s+OV-1\s+1,000\.000\s+1\.0\s+900\.000\s+1\.3\s+2\.3\s+1,900\.000/.test(rows[0]) || !/^2\s+Beta Loft/.test(rows[1])) failures.push(`${name}: results table (${JSON.stringify(rows)})`);
         if (!/Alpha Loft\) and OV-1 \(Delta Loft/.test(flags)) failures.push(`${name}: ring under two lofts not flagged (${flags})`);
       }
+      if (wholeLoads.length) failures.push(`${name}: loads every ${[...new Set(wholeLoads)].join(' and ')} row (no race filter)`);
       console.log(`${failures.some(f => f.startsWith(name)) ? '✗' : '✓'} ${role} ${name}`);
     }
     await context.close();
