@@ -53,4 +53,8 @@ call rpc/public_result_clubs '{}'
 IDX=$("${MYSQL[@]}" -N "$DB_NAME" -e "SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'race_entries' AND INDEX_NAME = 'race_entries_barcode'")
 [ "$IDX" = "1" ] || { echo "speed: index not added to an older database ($IDX)"; exit 1; }
 echo "Speed: sticker index, structure checked once: OK"
+# Website files on Apache (.htaccess): compressed, and kept by browsers (asked again only when changed).
+grep -q "AddOutputFilterByType DEFLATE.*text/css" .htaccess && grep -q 'Cache-Control "no-cache"' .htaccess && grep -q "max-age=2592000" .htaccess \
+  || { echo "speed: .htaccess has no compression or browser caching"; exit 1; }
+echo "Speed: compression and browser caching in .htaccess: OK"
 BASE=http://127.0.0.1:$PORT node tests/smoke.cjs
