@@ -148,6 +148,9 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
           await page.waitForTimeout(300);
           const onlyCat = await pub.locator('.table-scroll').innerText().catch(() => '');
           if (nBoxes < 2 || !/PH-YB-1/.test(onlyCat) || !/PH-OC-1/.test(onlyCat) || /PH-ANA-9/.test(onlyCat)) failures.push(`${name}: race check boxes (${nBoxes} boxes; ${onlyCat.slice(0, 300)})`);
+          // The race headers above the table: only the races ticked.
+          const heads = await pub.locator('[data-public-race-summaries] [data-race-summary]').evaluateAll(els => els.filter(e => !e.hidden && e.offsetParent !== null).map(e => e.dataset.raceSummary));
+          if (JSON.stringify(heads) !== JSON.stringify(['Cat Race'])) failures.push(`${name}: race headers show unticked races (${JSON.stringify(heads)})`);
         } else failures.push(`${name}: public results club list missing Mayma Club`);
         // On a phone, results stay a table that scrolls left to right (not cards).
         await page.setViewportSize({ width: 390, height: 800 });
