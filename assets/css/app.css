@@ -2060,6 +2060,8 @@ th{color:#4d6a99}
 .select-with-icon>svg{position:absolute;left:14px;top:50%;width:20px;height:20px;transform:translateY(-50%);color:#0f2a5c;pointer-events:none}
 .select-with-icon select{padding-left:44px!important}
 .nfc-start-row{display:grid;gap:10px}
+/* Club Clocking on a phone: the top bar has Start scanning, so the page button hides; hide its row and the OR line too. */
+.nfc-start-row:not(:has(>:not(.tb-duplicate))),.nfc-start-row:not(:has(>:not(.tb-duplicate)))+.or-divider{display:none}
 .nfc-start-big{min-height:56px;font-size:17px;gap:10px}
 .nfc-start-big svg{width:22px;height:22px}
 .or-divider{display:flex;align-items:center;gap:12px;color:var(--green);font-size:13px;font-weight:700}
