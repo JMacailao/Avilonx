@@ -3,11 +3,15 @@
 // member_results_all); the club's Results page filters its own rows with entryMatches.
 import { escapeHTML } from './shared.js';
 
+const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const FIELDS = [
-  ['category', 'Category', 'All categories', 'categories', 'entries-ic-trophy'],
-  ['race_type', 'Race type', 'All race types', 'race_types', 'entries-ic-flag'],
-  ['pooling', 'Pooling', 'All', 'pooling', 'entries-ic-layers'],
+  ['category', 'Category', 'All', 'categories', svg('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>')],
+  ['race_type', 'Race type', 'All', 'race_types', svg('<path d="M5 21V4h13l-2.5 4.5L18 13H5"/>')],
+  ['pooling', 'Pooling', 'All', 'pooling', svg('<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>')],
 ];
+const REMARK_ICON = svg('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>');
+const CHEVRON = svg('<path d="m6 15 6-6 6 6"/>');
+let collapsed = false;   // the card stays folded or open when the page draws it again
 // The same lists as the Category card of Race entries, so every choice shows
 // even when no bird of the day has it (values from older entries are added).
 const STANDARD = {
@@ -15,7 +19,7 @@ const STANDARD = {
   race_types: ['Regular Race/Set', 'Training Toss', 'Special Race'],
   pooling: [false, true],
 };
-const TAG_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.5"/></svg>';
+const FUNNEL_ICON = svg('<path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/>');
 const remarkList = value => Array.isArray(value) ? value.map(String) : value != null && value !== '' ? [String(value)] : [];
 
 // A card like the Category card of Race entries: Category, Race type and
@@ -25,15 +29,22 @@ export function resultFiltersHtml(choices, current = {}) {
   const selects = FIELDS.map(([name, label, all, key, icon]) => {
     const values = [...new Set([...STANDARD[key], ...(choices?.[key] || [])].map(v => name === 'pooling' ? (v ? '1' : '0') : String(v)).filter(v => v !== ''))];
     const text = v => name === 'pooling' ? (v === '1' ? 'Yes' : 'No') : v;
-    return `<label class="field result-filter ${icon}"><span>${label}</span><select name="${name}" data-result-filter="${name}"><option value="">${all}</option>${values.map(v => `<option value="${escapeHTML(v)}"${String(current[name] ?? '') === v ? ' selected' : ''}>${escapeHTML(text(v))}</option>`).join('')}</select></label>`;
+    return `<label class="field result-filter"><span>${icon}${label}</span><select name="${name}" data-result-filter="${name}"><option value="">${all}</option>${values.map(v => `<option value="${escapeHTML(v)}"${String(current[name] ?? '') === v ? ' selected' : ''}>${escapeHTML(text(v))}</option>`).join('')}</select></label>`;
   }).join('');
   const ticked = new Set(remarkList(current.remark));
   const remarks = (choices?.remarks || []).map(String);
-  const remarkBox = remarks.length ? `<div class="field entry-remarks result-filter-remarks" role="group" aria-label="Remarks"><span>Remarks</span><div class="entry-remarks-options">${remarks.map(r => `<label><input type="checkbox" data-result-filter="remark" value="${escapeHTML(r)}"${ticked.has(r) ? ' checked' : ''}><span>${escapeHTML(r)}</span></label>`).join('')}</div></div>` : '';
+  const remarkBox = remarks.length ? `<div class="field entry-remarks result-filter-remarks" role="group" aria-label="Remarks"><span>${REMARK_ICON}Remarks</span><div class="entry-remarks-options">${remarks.map(r => `<label><input type="checkbox" data-result-filter="remark" value="${escapeHTML(r)}"${ticked.has(r) ? ' checked' : ''}><span>${escapeHTML(r)}</span></label>`).join('')}</div></div>` : '';
   const on = FIELDS.filter(([name]) => current[name] != null && current[name] !== '').length + (ticked.size ? 1 : 0);
-  return `<section class="entries-card entries-options result-filters-card" data-result-filters><div class="entries-card-head"><span class="entries-card-icon" aria-hidden="true">${TAG_ICON}</span><div><h3>Filter results</h3><p data-result-filters-note>${filtersNote(on)}</p></div><button type="button" class="button secondary result-filters-clear" data-result-clear${on ? '' : ' hidden'}>Clear</button></div><div class="entries-options-row">${selects}${remarkBox}</div></section>`;
+  return `<section class="entries-card entries-options result-filters-card${collapsed ? ' is-collapsed' : ''}" data-result-filters><div class="entries-card-head"><span class="entries-card-icon" aria-hidden="true">${FUNNEL_ICON}</span><div><h3>Filter results</h3><p data-result-filters-note>${filtersNote(on)}</p></div><button type="button" class="button secondary result-filters-clear" data-result-clear${on ? '' : ' hidden'}>Clear</button><button type="button" class="result-filters-toggle" data-result-filters-toggle aria-expanded="${!collapsed}" aria-label="Show or hide the filters">${CHEVRON}</button></div><div class="entries-options-row">${selects}${remarkBox}</div></section>`;
 }
-const filtersNote = on => on ? `${on} filter${on === 1 ? '' : 's'} on · places counted again within them` : 'Select the category and race type';
+const filtersNote = on => on ? `${on} filter${on === 1 ? '' : 's'} on · places counted again within them` : 'Refine by category, race type, pooling, and more.';
+// Fold or open the card (the chevron in its heading).
+document.addEventListener('click', event => {
+  const button = event.target.closest?.('[data-result-filters-toggle]');
+  if (!button) return;
+  collapsed = button.closest('[data-result-filters]').classList.toggle('is-collapsed');
+  button.setAttribute('aria-expanded', String(!collapsed));
+});
 // The card's heading follows the choices (pages that only redraw the table).
 document.addEventListener('change', event => {
   const card = event.target.closest?.('[data-result-filters]');
@@ -85,7 +96,7 @@ export function choicesFromEntries(entries) {
 // All are ticked at first; a race unticked before stays unticked (offRaces).
 export function raceChecksHtml(names, offRaces = new Set()) {
   if (names.length < 2) return '';
-  return `<fieldset class="race-checks" data-race-checks><legend class="small">Races to show</legend>${names.map(n => `<label class="race-check"><input type="checkbox" value="${escapeHTML(n)}"${offRaces.has(n) ? '' : ' checked'}> ${escapeHTML(n)}</label>`).join('')}</fieldset>`;
+  return `<fieldset class="race-checks" data-race-checks><legend class="small">${svg('<path d="M5 21V4h13l-2.5 4.5L18 13H5"/><path d="M9 4v9M13 4v9M5 8.5h13"/>')}Races to show</legend>${names.map(n => `<label class="race-check"><input type="checkbox" value="${escapeHTML(n)}"${offRaces.has(n) ? '' : ' checked'}> <span>${escapeHTML(n)}</span></label>`).join('')}</fieldset>`;
 }
 // The races unticked in a box (a Set of race names); empty when there are no check boxes.
 export const uncheckedRaces = root => new Set([...(root?.querySelectorAll('[data-race-checks] input[type=checkbox]') || [])].filter(b => !b.checked).map(b => b.value));
