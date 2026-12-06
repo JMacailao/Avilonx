@@ -78,14 +78,15 @@ function memberNav(active) {
 // Phones: the four main pages of each role, plus More, which opens the full
 // menu (every page, language and sign out). Same links as the sidebar.
 const BOTTOM_NAV={
-  member:[['dashboard','My races','pages/member/dashboard/index.html','home'],['clocking','Clocking','pages/member/clocking/index.html','clocking'],['history','History','pages/member/history/index.html','history'],['results','Results','pages/member/results/index.html','trend']],
+  // Clocking sits in the middle of the member's bar, a little bigger (is-center).
+  member:[['dashboard','My races','pages/member/dashboard/index.html','home'],['history','History','pages/member/history/index.html','history'],['clocking','Clocking','pages/member/clocking/index.html','clocking','center'],['results','Results','pages/member/results/index.html','trend']],
   admin:[['overview','Overview','pages/admin/dashboard/index.html','home'],['races','Races','pages/admin/races/index.html','clock'],['clocking','Clocking','pages/admin/clocking/index.html','clocking'],['results','Results','pages/admin/results/index.html','trend']],
   superadmin:[['clubs','Clubs','pages/superadmin/clubs/index.html','users'],['sticker-register','Stickers','pages/superadmin/stickers/register/index.html','sticker'],['nfc-register','NFC','pages/superadmin/nfc/index.html','nfc'],['rfid-register','Readers','pages/superadmin/readers/index.html','wifi']]
 };
 const bottomIcon=name=>`<span class="member-bottom-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none">${ICON_PATHS[name]||ICON_PATHS.list}</svg></span>`;
 function bottomNav(active, role) {
   const links=BOTTOM_NAV[role]||[],inBar=links.some(([key])=>key===active);
-  return `<nav class="member-bottom-nav" aria-label="Main">${links.map(([key,label,href,icon])=>`<a class="member-bottom-link" href="${url(href)}" ${active===key?'aria-current="page"':''}>${bottomIcon(icon)}<span class="member-bottom-label">${label}</span></a>`).join('')}<button type="button" class="member-bottom-link${inBar?'':' is-active'}" data-open-menu aria-expanded="false" aria-controls="app-sidebar"><span class="member-bottom-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 7h14M5 12h14M5 17h14"/></svg></span><span class="member-bottom-label">More</span></button></nav>`;
+  return `<nav class="member-bottom-nav" aria-label="Main">${links.map(([key,label,href,icon,place])=>`<a class="member-bottom-link${place==='center'?' is-center':''}" href="${url(href)}" ${active===key?'aria-current="page"':''}>${bottomIcon(icon)}<span class="member-bottom-label">${label}</span></a>`).join('')}<button type="button" class="member-bottom-link${inBar?'':' is-active'}" data-open-menu aria-expanded="false" aria-controls="app-sidebar"><span class="member-bottom-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 7h14M5 12h14M5 17h14"/></svg></span><span class="member-bottom-label">More</span></button></nav>`;
 }
 async function guard(role,active) {
   try {

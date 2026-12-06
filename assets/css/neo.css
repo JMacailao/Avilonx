@@ -115,6 +115,12 @@ details>summary{cursor:pointer}
   .member-bottom-link{border:2px solid transparent!important;border-radius:var(--neo-r-sm)!important;color:var(--neo-ink)!important;font-weight:800!important;background:none!important}
   .member-bottom-link[aria-current="page"],.member-bottom-link.is-active{background:var(--neo-blue)!important;color:#fff!important;border-color:var(--neo-ink)!important;box-shadow:var(--neo-shadow-sm)!important}
   .member-bottom-link[aria-current="page"]::before,.member-bottom-link.is-active::before{display:none!important}
+  /* Member's Clocking: the middle button, orange and a little bigger, raised above the bar. */
+  .member-bottom-nav{overflow:visible!important}
+  .member-bottom-link.is-center{margin-top:-18px;min-height:70px;background:var(--neo-orange)!important;color:#fff!important;border-color:var(--neo-ink)!important;box-shadow:var(--neo-shadow-sm)!important;font-size:12px}
+  .member-bottom-link.is-center .member-bottom-icon{width:30px;height:30px}
+  .member-bottom-link.is-center .member-bottom-icon svg{width:28px;height:28px;stroke-width:2}
+  .member-bottom-link.is-center[aria-current="page"]{background:var(--neo-orange)!important;box-shadow:var(--neo-shadow)!important}
   body.has-bottom-nav .page-content{padding-bottom:calc(var(--bottom-nav) + 34px + env(safe-area-inset-bottom))}
 }
 
