@@ -114,9 +114,19 @@ export const PAPERS={
   a4:{label:'A4',width:210,height:297},
   letter:{label:'Letter (8.5 × 11 in)',width:215.9,height:279.4}
 };
-const MARGIN=11;// millimetres from the paper edge to the corner squares' centres
+export const FORM_MARGIN=11;// millimetres from the paper edge to the corner squares' centres
+const MARGIN=FORM_MARGIN;
 
 const rowHeight=L=>(L.table.bottom-L.table.top-L.table.header)/L.rows;
+
+// How to write the digits so the reader gets them (printed in the heading, left
+// of LOADING FORM): 1 one stroke, 4 open at the top, 7 with a bar, 9 with a
+// straight tail. Each digit is drawn in a 10 × 14 cell.
+const SAMPLE_DIGITS=['<ellipse cx="5" cy="7" rx="3.4" ry="5.5"/>','<path d="M5 1.5V12.5"/>','<path d="M2 4C2 1.3 8 1.1 8 4.2C8 6.6 3 9 2 12.5H8.5"/>',
+  '<path d="M2 1.8H8L4.6 6C7.8 6 8.6 8 8.4 9.6C8 12.6 3.6 13 2 11"/>','<path d="M6.5 1.5L2 9H8.6M6.6 5V12.5"/>','<path d="M8 1.6H3.1L2.6 6.5C6 5.2 8.5 7 8.3 9.6C8 12.6 3.6 13 2 11"/>',
+  '<path d="M7.6 1.6C4 2.6 2 6 2 9.2C2 11.5 3.5 12.8 5.1 12.8C7 12.8 8.3 11.3 8.3 9.6C8.3 7.6 6.8 6.4 5.1 6.4C3.6 6.4 2.4 7.4 2 8.6"/>',
+  '<path d="M2 1.6H8.5L4 12.5M3.4 7H7.8"/>','<circle cx="5" cy="4.1" r="2.7"/><circle cx="5" cy="9.7" r="3.1"/>','<circle cx="5" cy="4.8" r="3"/><path d="M8 4.8V12.5"/>'];
+export const sampleDigitsSvg=()=>`<svg viewBox="0 0 ${SAMPLE_DIGITS.length*12} 14" fill="none" stroke="#000" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SAMPLE_DIGITS.map((digit,i)=>`<g transform="translate(${i*12+1} 0)">${digit}</g>`).join('')}</svg>`;
 const rowTop=(L,index)=>L.table.top+L.table.header+index*rowHeight(L);
 const boxX=(field,k)=>field.x+k*(field.width+field.gap);
 
@@ -142,6 +152,9 @@ export function loadingFormHtml({clubName='',race=null,layout=FORM_LAYOUT,paper=
     let html=mark(0,0,L.marks.big)+mark(1,0,L.marks.small)+mark(1,1,L.marks.small)+mark(0,1,L.marks.small);
     html+=`<div class="title" style="${at(.15,.004)};width:${(.7*FW).toFixed(2)}mm">${escapeHTML(clubName||'Pigeon racing club')}</div>`;
     html+=`<div class="subtitle" style="${at(.15,.036)};width:${(.7*FW).toFixed(2)}mm">LOADING FORM${pages>1?` · PAGE ${index+1} OF ${pages}`:''}</div>`;
+    // Writing help: the digits as the reader knows them, and the pen to use.
+    html+=`<div class="sample" style="${at(.035,.033)};width:${(.22*FW).toFixed(2)}mm"><span>WRITE DIGITS LIKE THIS</span>${sampleDigitsSvg()}</div>`;
+    html+=`<div class="pen" style="${at(.64,.04)};width:${(.21*FW).toFixed(2)}mm">Dark pen (black or blue) · one digit per box · don't touch the box lines</div>`;
     if(qrSvgs[index])html+=`<div class="qr" style="${at(qr.x0,qr.y0)};${size(qr.x1-qr.x0,qr.y1-qr.y0)}">${qrSvgs[index]}</div>`;
     const field=(label,value,fx,fy,fw)=>`<div class="field" style="${at(fx,fy)};width:${(fw*FW).toFixed(2)}mm"><span>${label}:</span><b>${escapeHTML(value||'')}</b></div>`;
     html+=field('LAP',lap,.04,.068,.44)+field('DATE',releaseDate,.53,.068,.43)+field('RACE POINT',race?.release_location,.04,.098,.44)+field('RACE CATEGORY','',.53,.098,.43);
@@ -181,6 +194,8 @@ export function loadingFormHtml({clubName='',race=null,layout=FORM_LAYOUT,paper=
   .hint{font-size:2mm;color:#666}
   .foot{font-size:2.1mm;line-height:1.25;color:#555;text-align:left}
   .code{background:#000}
+  .sample{display:flex;flex-direction:column;gap:.5mm}.sample span{font-size:1.9mm;font-weight:700;letter-spacing:.2mm;color:#333}.sample svg{display:block;width:100%;height:auto}
+  .pen{font-size:2.2mm;line-height:1.25;color:#333;text-align:right}
   .qr svg{display:block;width:100%;height:100%}
   @media screen{body{background:#e9edf2}.page{margin:8mm auto;background:#fff;box-shadow:0 2px 12px #0003}}
   </style></head><body>${Array.from({length:pages},page).join('')}</body></html>`;

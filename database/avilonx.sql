@@ -663,4 +663,19 @@ CREATE TABLE IF NOT EXISTS member_sticker_attempts (
   locked_until DATETIME(6) NULL
 ) ENGINE=InnoDB;
 
+-- ---- Handwriting samples from the Scan race sheet (handwriting.php) --------------------------------
+CREATE TABLE IF NOT EXISTS handwriting_samples (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  club_id BIGINT NOT NULL,
+  field VARCHAR(10) NOT NULL,
+  digit CHAR(1) NOT NULL,
+  read_digit CHAR(1) NULL,
+  confidence DECIMAL(5,4) NULL,
+  pixels VARCHAR(1100) NOT NULL,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  KEY handwriting_samples_club (club_id, id),
+  CONSTRAINT handwriting_samples_field CHECK (field IN ('member', 'ring')),
+  CONSTRAINT handwriting_samples_digit CHECK (digit REGEXP '^[0-9]$')
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;

@@ -2,10 +2,11 @@ import { supabase, escapeHTML, message, dbError, number, distanceKm, formatDate,
 import { formatNfcUid } from '../../../assets/js/nfc.js';
 import { entrySheetRowsFromWorksheet, extractExcelBarcodeImages, decodeExcelBarcodeImages } from './excel-import.js';
 import { formLayout, rowBoxes, PAPERS, printLoadingForm, formCodeCells, readFormCodeBits, remarksCheck, formQrSvgs, formQrBox, parseFormQr } from './loading-form.js';
-import { matchFormRows } from './form-match.js';
+import { matchFormRows, stickerSequenceGuesses } from './form-match.js';
+import { sendHandwritingSamples } from './handwriting-samples.js';
 import { printBasketingSheet } from './basketing-sheet.js';
 import { unsureFields, rowNeedsCheck, nextRowToCheck } from './sheet-check.js';
-import { findFormMarks, orientForm, readFormQr, formSharpness, readFormLayout, readFormHandwriting, FORM_GUIDE, tableCorners, quadPoint, straightenTable, entrySheetRowsFromGuide, loadDocumentOCR, loadDocumentBarcodeReader, scanSheetBarcodes, documentFileToCanvas, rotateDocumentCanvas, detectTableGrid, entrySheetRowsFromGrid, entrySheetRowsFromOCR, refineHandwrittenEntryFields } from './sheet-reader.js';
+import { findFormMarks, straightenForm, orientForm, readFormQr, formSharpness, readFormLayout, readFormHandwriting, FORM_GUIDE, tableCorners, quadPoint, straightenTable, entrySheetRowsFromGuide, loadDocumentOCR, loadDocumentBarcodeReader, scanSheetBarcodes, documentFileToCanvas, rotateDocumentCanvas, detectTableGrid, entrySheetRowsFromGrid, entrySheetRowsFromOCR, refineHandwrittenEntryFields } from './sheet-reader.js';
 import { sheetRemarks, sheetMember, sheetBird } from './sheet-parse.js';
 import { tagExpired, clockWays, distanceMeters } from './entry-helpers.js';
 import { icon } from '../../../assets/js/icons.js';
@@ -21,7 +22,6 @@ export function mountEntrySheetImport(view,races,members,entries,readerByMember=
   else if(existingForm)existingForm.closest('section').insertAdjacentHTML('beforebegin',importPanel);
   else view.insertAdjacentHTML('afterbegin',importPanel);
   const fileInput=view.querySelector('[data-sheet-file]'),excelFileInput=view.querySelector('[data-entry-excel]'),raceSelect=view.querySelector('[data-sheet-race]'),readButton=view.querySelector('[data-read-sheet]'),rotateButton=view.querySelector('[data-rotate-sheet]'),status=view.querySelector('[data-sheet-status]'),preview=view.querySelector('[data-sheet-preview]'),previewCanvas=view.querySelector('[data-sheet-preview-canvas]'),review=view.querySelector('[data-sheet-review]'),table=view.querySelector('[data-sheet-table]'),count=view.querySelector('[data-sheet-count]'),saveButton=view.querySelector('[data-save-sheet]'),gridNote=view.querySelector('[data-sheet-grid-note]'),cameraButton=view.querySelector('[data-sheet-camera]'),alignButton=view.querySelector('[data-sheet-align]');
-  clubForm().catch(()=>{});
   // Print the AvilonX loading form for the chosen race (reads best when scanned).
   const paperSelect=view.querySelector('[data-form-paper]');
   try{const saved=localStorage.getItem('avilonx.formPaper');if(saved&&PAPERS[saved])paperSelect.value=saved;}catch{/* storage unavailable */}
@@ -45,11 +45,25 @@ export function mountEntrySheetImport(view,races,members,entries,readerByMember=
   // The club's loading form: its name, box counts (Club settings) and all its remarks.
   let clubFormCache=null;
   const readPages=new Set();// "race:page" read in this visit
+  let offlineNote='';// set when the text reader could not load
+  clubForm().catch(()=>{});// ready before a photo is chosen (the preview uses it)
   async function clubForm(){
     if(clubFormCache)return clubFormCache;
     let club={};try{const {data}=await supabase.from('clubs').select('*').limit(1).maybeSingle();club=data||{};}catch{/* defaults */}
     const layout=formLayout({memberBoxes:club.form_member_boxes,prefixBoxes:club.form_prefix_boxes,numberBoxes:club.form_number_boxes,remarks:remarkLabels});
     clubFormCache={clubName:club.name||'',clubId:club.id,layout,boxesOf:index=>rowBoxes(index,layout)};return clubFormCache;
+  }
+  // Rings each member entered in earlier races (not the one chosen), for matching
+  // what was read when the club does not bond birds.
+  const pastRingsByMember=()=>{const raceId=Number(raceSelect.value),out=new Map();for(const entry of entries){if(Number(entry.race_id)===raceId||!entry.pigeon_ring)continue;const list=out.get(entry.member_id)||[];list.push(String(entry.pigeon_ring));out.set(entry.member_id,list);}return out;};
+  // Stickers whose barcode was not read: the number their neighbours' barcodes say
+  // (stuck in order), if that sticker is registered. Shown yellow to check.
+  async function fillStickersFromSequence(){
+    const guesses=stickerSequenceGuesses(rows);if(!guesses.length)return 0;
+    const {data,error}=await supabase.from('barcode_stickers').select('barcode_number').in('barcode_number',[...new Set(guesses.map(g=>g.number))]);if(error)return 0;
+    const registered=new Set((data||[]).map(sticker=>sticker.barcode_number)),taken=new Set(rows.map(row=>String(row.barcode||'').trim()).filter(Boolean));let filled=0;
+    for(const {row,number} of guesses){if(!registered.has(number)||(taken.has(number)&&String(row.barcode).trim()!==number))continue;row.barcodeRead=row.barcode;row.barcode=number;row.barcodeScanError='';row.barcodeFromSequence=true;row.barcodeConfidence=50;taken.add(number);filled++;}
+    return filled;
   }
   // After Align on guide: the straightened table and its row count, used when its lines are not found.
   let alignedGuide=null;
@@ -111,10 +125,11 @@ export function mountEntrySheetImport(view,races,members,entries,readerByMember=
   const cellImage=(row,key)=>{const g=row[key];if(!cellSource||!g)return '';if(!row.pictures)row.pictures={};if(!(key in row.pictures)){try{const w=Math.max(1,Math.round(g.right-g.left)),h=Math.max(1,Math.round(g.bottom-g.top)),scale=Math.min(1,220/w),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));c.getContext('2d').drawImage(cellSource,g.left,g.top,w,h,0,0,c.width,c.height);row.pictures[key]=c.toDataURL('image/jpeg',.7);}catch{row.pictures[key]='';}}return row.pictures[key]?`<img class="entry-sheet-cell" src="${row.pictures[key]}" alt="">`:'';};
   // What the digit reader saw in each box (orange = not sure), and whether a
   // registered member or bonded ring was matched.
-  const readDigitsHtml=(digits,read,matched,sure,kind)=>{
+  const readDigitsHtml=(digits,read,matched,sure,kind,prefixRead='')=>{
     if(!digits?.length)return '';
     const boxes=digits.map(d=>`<span class="${d.confidence<.8?'is-unsure':''}" title="${Math.round(d.confidence*100)}% sure">${d.digit}</span>`).join('');
-    const note=matched?`<span class="sheet-match">matched to a ${kind==='member'?'registered member':'bonded ring'}</span>`:sure===false?`<span class="sheet-unsure">${kind==='member'?'no registered member fits clearly':'no bonded ring fits clearly'}</span>`:'';
+    const what={member:'registered member',ring:'bonded ring',earlier:'ring from this member\'s earlier races'}[kind];
+    const note=(matched?`<span class="sheet-match">matched to a ${what}</span>`:sure===false?`<span class="sheet-unsure">no ${what} fits clearly</span>`:'')+(prefixRead?`<span class="sheet-match">letters read ${escapeHTML(prefixRead)}, set to the club's prefix</span>`:'');
     return `<div class="sheet-digits" data-sheet-digits><span class="sheet-digits-label">Read</span>${boxes}${note}</div>`;
   };
   // Yellow input: the reader was not sure about this box.
@@ -141,7 +156,7 @@ export function mountEntrySheetImport(view,races,members,entries,readerByMember=
   view.querySelector('[data-sheet-prev]').onclick=()=>goToRow(-1);
   const redrawRows=()=>{currentRowId=null;
     review.hidden=!rows.length;count.textContent=`${rows.length} row${rows.length===1?'':'s'}`;
-    table.innerHTML=rows.length?`<div class="table-scroll entry-sheet-table"><table><thead><tr><th>Sheet row</th><th>Member ID</th><th>Ring</th><th>Remarks</th><th>Sticker</th><th>Error / status</th><th></th></tr></thead><tbody>${rows.map(row=>`<tr data-sheet-row="${escapeHTML(row.id)}" class="${row.saved?'is-saved':row.errors?.length?'has-errors':''}"><td data-label="Sheet row"><span class="entry-sheet-row-number">${escapeHTML(row.sheetRow)}</span></td><td data-label="Member ID">${cellImage(row,'memberRegion')}<input class="entry-sheet-input${unsureAttr(row,'member_no')}" data-sheet-field="member_no" data-sheet-id="${escapeHTML(row.id)}" maxlength="120" value="${escapeHTML(row.member_no)}" aria-label="Member ID, source row ${escapeHTML(row.sheetRow)}" ${row.saved?'disabled':''}>${readDigitsHtml(row.member_no_digits,row.memberRead,row.memberMatched,row.memberSure,'member')}</td><td data-label="Ring">${cellImage(row,'ringRegion')}<input class="entry-sheet-input${unsureAttr(row,'pigeon_ring')}" data-sheet-field="pigeon_ring" data-sheet-id="${escapeHTML(row.id)}" maxlength="80" value="${escapeHTML(row.pigeon_ring)}" aria-label="Ring number, source row ${escapeHTML(row.sheetRow)}" ${row.saved?'disabled':''}>${readDigitsHtml(row.ring_number_digits,row.ringRead,row.ringMatched,row.ringSure,'ring')}</td><td data-label="Remarks">${cellImage(row,'remarksRegion')}<input class="entry-sheet-input entry-sheet-remarks${unsureAttr(row,'remarks_text')}" data-sheet-field="remarks_text" data-sheet-id="${escapeHTML(row.id)}" maxlength="120" value="${escapeHTML(row.remarks_text||'')}" placeholder="P1/P2" aria-label="Remarks, source row ${escapeHTML(row.sheetRow)}" ${row.saved?'disabled':''}></td><td data-label="Sticker">${cellImage(row,'barcodeRegion')}<input class="entry-sheet-input${unsureAttr(row,'barcode')}" data-sheet-field="barcode" data-sheet-id="${escapeHTML(row.id)}" maxlength="120" value="${escapeHTML(row.barcode)}" aria-label="Barcode, source row ${escapeHTML(row.sheetRow)}" ${row.saved?'disabled':''}></td><td data-label="Error / status"><span class="entry-sheet-row-status ${row.saved?'is-saved':row.errors?.length?'has-error':''}" data-sheet-row-status="${escapeHTML(row.id)}">${row.saved?'Saved':'Checking…'}</span></td><td data-label="Remove"><button class="text-button" type="button" data-sheet-ok="${escapeHTML(row.id)}" ${unsureFields(row).length?'':'hidden'}>Looks right</button> <button class="text-button danger-text" type="button" data-remove-sheet-row="${escapeHTML(row.id)}" ${row.saved?'disabled':''}>Remove</button></td></tr>`).join('')}</tbody></table></div>`:'';
+    table.innerHTML=rows.length?`<div class="table-scroll entry-sheet-table"><table><thead><tr><th>Sheet row</th><th>Member ID</th><th>Ring</th><th>Remarks</th><th>Sticker</th><th>Error / status</th><th></th></tr></thead><tbody>${rows.map(row=>`<tr data-sheet-row="${escapeHTML(row.id)}" class="${row.saved?'is-saved':row.errors?.length?'has-errors':''}"><td data-label="Sheet row"><span class="entry-sheet-row-number">${escapeHTML(row.sheetRow)}</span></td><td data-label="Member ID">${cellImage(row,'memberRegion')}<input class="entry-sheet-input${unsureAttr(row,'member_no')}" data-sheet-field="member_no" data-sheet-id="${escapeHTML(row.id)}" maxlength="120" value="${escapeHTML(row.member_no)}" aria-label="Member ID, source row ${escapeHTML(row.sheetRow)}" ${row.saved?'disabled':''}>${readDigitsHtml(row.member_no_digits,row.memberRead,row.memberMatched,row.memberSure,'member')}</td><td data-label="Ring">${cellImage(row,'ringRegion')}<input class="entry-sheet-input${unsureAttr(row,'pigeon_ring')}" data-sheet-field="pigeon_ring" data-sheet-id="${escapeHTML(row.id)}" maxlength="80" value="${escapeHTML(row.pigeon_ring)}" aria-label="Ring number, source row ${escapeHTML(row.sheetRow)}" ${row.saved?'disabled':''}>${readDigitsHtml(row.ring_number_digits,row.ringRead,row.ringMatched,row.ringSure,row.ringMatchKind==='earlier'?'earlier':'ring',row.prefixRead)}</td><td data-label="Remarks">${cellImage(row,'remarksRegion')}<input class="entry-sheet-input entry-sheet-remarks${unsureAttr(row,'remarks_text')}" data-sheet-field="remarks_text" data-sheet-id="${escapeHTML(row.id)}" maxlength="120" value="${escapeHTML(row.remarks_text||'')}" placeholder="P1/P2" aria-label="Remarks, source row ${escapeHTML(row.sheetRow)}" ${row.saved?'disabled':''}></td><td data-label="Sticker">${cellImage(row,'barcodeRegion')}<input class="entry-sheet-input${unsureAttr(row,'barcode')}" data-sheet-field="barcode" data-sheet-id="${escapeHTML(row.id)}" maxlength="120" value="${escapeHTML(row.barcode)}" aria-label="Barcode, source row ${escapeHTML(row.sheetRow)}" ${row.saved?'disabled':''}></td><td data-label="Error / status"><span class="entry-sheet-row-status ${row.saved?'is-saved':row.errors?.length?'has-error':''}" data-sheet-row-status="${escapeHTML(row.id)}">${row.saved?'Saved':'Checking…'}</span></td><td data-label="Remove"><button class="text-button" type="button" data-sheet-ok="${escapeHTML(row.id)}" ${unsureFields(row).length?'':'hidden'}>Looks right</button> <button class="text-button danger-text" type="button" data-remove-sheet-row="${escapeHTML(row.id)}" ${row.saved?'disabled':''}>Remove</button></td></tr>`).join('')}</tbody></table></div>`:'';
     table.querySelectorAll('[data-sheet-field]').forEach(input=>input.addEventListener('input',()=>{const row=rows.find(item=>item.id===input.dataset.sheetId);if(row){row[input.dataset.sheetField]=input.value;row.checked={...row.checked,[input.dataset.sheetField]:true};currentRowId=row.id;updateCheckNav();if(input.dataset.sheetField==='barcode')row.barcodeScanError='';}clearTimeout(validationTimer);validationTimer=setTimeout(()=>validateRows(),400);}));
     table.querySelectorAll('[data-sheet-ok]').forEach(button=>button.onclick=()=>{const row=rows.find(item=>item.id===button.dataset.sheetOk);if(!row)return;row.checked={...row.checked,...Object.fromEntries(unsureFields(row).map(field=>[field,true]))};currentRowId=row.id;updateCheckNav();if(rows.some(rowNeedsCheck))goToRow(1);});
     updateCheckNav();
@@ -196,7 +211,9 @@ export function mountEntrySheetImport(view,races,members,entries,readerByMember=
     // An AvilonX loading form (corner squares): shown straightened, with its boxes.
     const marks=findFormMarks(sourceCanvas);
     if(marks&&clubFormCache){const oriented=orientForm(sourceCanvas,marks,{layout:clubFormCache.layout,boxesOf:clubFormCache.boxesOf,codeCells:formCodeCells(),decode:readFormCodeBits}),shown=oriented.code?formLayout({...oriented.code,remarks:remarkLabels}):clubFormCache.layout,form=readFormLayout(sourceCanvas,oriented.corners,shown,index=>rowBoxes(index,shown),oriented.page);previewCanvas.width=form.page.width;previewCanvas.height=form.page.height;const formContext=previewCanvas.getContext('2d');formContext.drawImage(form.page,0,0);drawGridOverlay(formContext,form.rows);
-      gridNote.hidden=false;gridNote.className='entry-sheet-grid-note is-ok';gridNote.innerHTML=`<strong>AvilonX loading form found: ${form.rows.length} row${form.rows.length===1?'':'s'} filled in.</strong> It was straightened using its 4 corner squares; no rotating or aligning needed.`;return;}
+      // A blurry photo is said before reading (it can still be read).
+      const blurry=formSharpness(form.page)<.1;
+      gridNote.hidden=false;gridNote.className=`entry-sheet-grid-note ${blurry?'is-warn':'is-ok'}`;gridNote.innerHTML=`<strong>AvilonX loading form found: ${form.rows.length} row${form.rows.length===1?'':'s'} filled in.</strong> It was straightened using its 4 corner squares; no rotating or aligning needed.${blurry?' <strong>This photo looks blurry:</strong> digits may be read wrong. Take it again closer, holding still, in good light (or use a scanner app).':''}`;return;}
     let found=[];try{const grid=detectTableGrid(rotated);found=grid?entrySheetRowsFromGrid(grid,rotated):[];}catch(error){console.warn('Table check failed:',error);}
     if(!found.length&&alignedGuide&&!rotation)found=entrySheetRowsFromGuide(rotated,alignedGuide);
     if(found.length)drawGridOverlay(context,found);
@@ -238,26 +255,57 @@ export function mountEntrySheetImport(view,races,members,entries,readerByMember=
     if(!navigator.mediaDevices?.getUserMedia){message('This browser cannot open the camera here. Use Choose File (it can take a photo on phones).','error');return;}
     let stream=null,timer=null,busy=false;
     const dialog=document.createElement('dialog');dialog.className='sheet-camera';
-    dialog.innerHTML='<div class="sheet-camera-stage"><video playsinline muted autoplay></video><canvas class="sheet-camera-overlay"></canvas><div class="sheet-camera-frame" aria-hidden="true"><span>Member ID</span><span>Ring</span><span>Remarks</span><span>Sticker</span></div></div><p class="sheet-camera-status" data-camera-status>Hold the form upright inside the frame, straight on, with good light.</p><div class="sheet-camera-actions"><button type="button" class="button secondary" data-camera-cancel>Cancel</button><button type="button" class="button primary" data-camera-take>Take photo</button></div>';
+    dialog.innerHTML='<div class="sheet-camera-stage"><video playsinline muted autoplay></video><canvas class="sheet-camera-overlay"></canvas><div class="sheet-camera-frame" aria-hidden="true"><span>Member ID</span><span>Ring</span><span>Remarks</span><span>Sticker</span></div></div><p class="sheet-camera-status" data-camera-status>Hold the form upright inside the frame, straight on, with good light. An AvilonX form is photographed by itself when all 4 corner squares show and the phone is still.</p><div class="sheet-camera-actions"><button type="button" class="button secondary" data-camera-cancel>Cancel</button><button type="button" class="button primary" data-camera-take>Take photo</button></div>';
     document.body.append(dialog);
     const video=dialog.querySelector('video'),overlay=dialog.querySelector('.sheet-camera-overlay'),cameraStatus=dialog.querySelector('[data-camera-status]');
     const close=()=>{clearInterval(timer);stream?.getTracks().forEach(track=>track.stop());dialog.close();dialog.remove();};
     dialog.querySelector('[data-camera-cancel]').onclick=close;dialog.addEventListener('cancel',close);
     try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:2560},height:{ideal:1920}},audio:false});}catch(error){dialog.remove();message('The camera could not be opened. Allow camera access, or use Choose File.','error');return;}
     video.srcObject=stream;try{dialog.showModal();}catch{dialog.setAttribute('open','');}
-    // Live check: find the table in the camera picture about twice a second.
+    // Live check, about twice a second. An AvilonX loading form: its 4 corner
+    // squares are followed; when they stay still for a moment the photo is taken
+    // by itself, and a blurry one is refused (the camera stays open). Other
+    // forms: the table's ruled lines are shown, and Take photo is pressed.
+    let steady=0,lastMarks=null,taking=false;
+    const BLURRY=.1;// formSharpness below this reads badly (same rule as when reading)
+    const markSpread=marks=>Math.max(...marks.map(([x,y],i)=>Math.hypot(x-lastMarks[i][0],y-lastMarks[i][1])));
     timer=setInterval(()=>{
-      if(busy||!video.videoWidth)return;busy=true;
+      if(busy||taking||!video.videoWidth)return;busy=true;
       try{const scale=Math.min(1,900/Math.max(video.videoWidth,video.videoHeight)),frame=document.createElement('canvas');frame.width=Math.round(video.videoWidth*scale);frame.height=Math.round(video.videoHeight*scale);frame.getContext('2d').drawImage(video,0,0,frame.width,frame.height);
-        const grid=detectTableGrid(frame),found=grid?entrySheetRowsFromGrid(grid,frame):[];
-        overlay.width=frame.width;overlay.height=frame.height;const context=overlay.getContext('2d');context.clearRect(0,0,overlay.width,overlay.height);if(found.length)drawGridOverlay(context,found);
-        dialog.classList.toggle('is-found',found.length>0);cameraStatus.textContent=found.length?`Table found: ${found.length} row${found.length===1?'':'s'}. Hold still and take the photo.`:'Looking for the table… keep the whole form inside the frame, upright and straight on.';
+        overlay.width=frame.width;overlay.height=frame.height;const context=overlay.getContext('2d');context.clearRect(0,0,overlay.width,overlay.height);
+        const marks=findFormMarks(frame);
+        if(marks){
+          const still=lastMarks&&markSpread(marks)<Math.max(frame.width,frame.height)*.012;lastMarks=marks;steady=still?steady+1:0;
+          context.fillStyle='#16a34acc';marks.forEach(([x,y])=>{context.beginPath();context.arc(x,y,Math.max(8,frame.width/60),0,Math.PI*2);context.fill();});
+          dialog.classList.add('is-found');
+          cameraStatus.textContent=steady>=3?'Taking the photo…':`AvilonX form found: all 4 corners. Hold still${'.'.repeat(steady+1)}`;
+          if(steady>=3){busy=false;take(true);return;}
+        }else{
+          lastMarks=null;steady=0;
+          const grid=detectTableGrid(frame),found=grid?entrySheetRowsFromGrid(grid,frame):[];
+          if(found.length)drawGridOverlay(context,found);
+          dialog.classList.toggle('is-found',found.length>0);
+          cameraStatus.textContent=found.length?`Table found: ${found.length} row${found.length===1?'':'s'}. On an AvilonX form, move back until all 4 black corner squares show; otherwise hold still and take the photo.`:'Looking for the form… keep the whole page inside the frame, upright and straight on, with good light.';
+        }
       }catch(error){console.warn('Live table check failed:',error);}finally{busy=false;}
     },500);
-    dialog.querySelector('[data-camera-take]').onclick=()=>{
-      if(!video.videoWidth)return;const scale=Math.min(1,2600/Math.max(video.videoWidth,video.videoHeight)),canvas=document.createElement('canvas');canvas.width=Math.round(video.videoWidth*scale);canvas.height=Math.round(video.videoHeight*scale);canvas.getContext('2d',{willReadFrequently:true}).drawImage(video,0,0,canvas.width,canvas.height);
-      close();rows=[];redrawRows();sourceCanvas=canvas;rotation=0;alignedGuide=null;fileInput.value='';drawPreview();status.textContent='Photo taken. Check the boxes on the preview, then read it.';
+    // auto: taken by the live check. A blurry AvilonX form is refused then (and
+    // when Take photo is pressed, the admin is told and may keep it).
+    const take=auto=>{
+      if(!video.videoWidth||taking)return;taking=true;
+      try{
+        const scale=Math.min(1,2600/Math.max(video.videoWidth,video.videoHeight)),canvas=document.createElement('canvas');canvas.width=Math.round(video.videoWidth*scale);canvas.height=Math.round(video.videoHeight*scale);canvas.getContext('2d',{willReadFrequently:true}).drawImage(video,0,0,canvas.width,canvas.height);
+        const marks=findFormMarks(canvas),sharp=marks?formSharpness(straightenForm(canvas,marks)):null;
+        if(marks&&sharp<BLURRY){
+          if(auto){steady=0;cameraStatus.textContent='That photo was blurry. Hold the phone still, a little closer, in good light…';navigator.vibrate?.(60);return;}
+          if(!confirm('This photo looks blurry, so digits may be read wrong. Use it anyway?'))return;
+        }
+        close();rows=[];redrawRows();sourceCanvas=canvas;rotation=0;alignedGuide=null;fileInput.value='';drawPreview();
+        status.textContent=marks?`Photo taken${auto?' by itself':''}: AvilonX form, sharp enough to read. Read it now.`:'Photo taken. Check the boxes on the preview, then read it.';
+        navigator.vibrate?.(120);
+      }finally{taking=false;}
     };
+    dialog.querySelector('[data-camera-take]').onclick=()=>take(false);
   };
   // Align on guide: drag the 4 corners onto the table's corners; the guide's
   // columns and rows follow, then the table is straightened before reading.
@@ -306,7 +354,7 @@ export function mountEntrySheetImport(view,races,members,entries,readerByMember=
   rotateButton.onclick=()=>{rotation=(rotation+90)%360;drawPreview();status.textContent=`Preview rotated ${rotation}°. Read it when the text is upright.`;};
   // Reading an AvilonX loading form: boxes, ticks and stickers at known places.
   async function readAvilonxForm(worker,marks){
-    const club=await clubForm(),notes=[];
+    const club=await clubForm(),notes=offlineNote?[offlineNote]:[];
     // The page the right way up; the form code says how it was printed (race, boxes, remarks).
     const {corners,page,code}=orientForm(sourceCanvas,marks,{layout:club.layout,boxesOf:club.boxesOf,codeCells:formCodeCells(),decode:readFormCodeBits});let layout=club.layout;
     if(formSharpness(page)<.1)notes.push('This photo looks blurry: if the digits are wrong, take it again closer, in focus and with good light.');
@@ -337,17 +385,24 @@ export function mountEntrySheetImport(view,races,members,entries,readerByMember=
     status.textContent='Reading the boxes…';
     try{await readFormHandwriting(worker,form.page,rows,label=>{status.textContent=`Reading ${label.toLowerCase()}…`;},form.inkPage);}catch(error){console.warn('Box reading failed:',error);}
     // Each member ID and ring settled against the registered members and bonded rings.
-    matchFormRows(rows,members,birds);
+    // Rings: the member's bonded birds when this race needs bonding, else the rings of their earlier races.
+    const bonding=Boolean(birds?.length)&&races.find(race=>race.id===Number(raceSelect.value))?.requires_bonding!==false;
+    matchFormRows(rows,members,bonding?birds:null,bonding?null:pastRingsByMember());
     try{await refineHandwrittenEntryFields(worker,form.page,rows,members,()=>{},['barcode']);}catch(error){console.warn('Sticker number reading failed:',error);}
+    try{const filled=await fillStickersFromSequence();if(filled)notes.push(`${filled} sticker number${filled===1?' was':'s were'} filled in from the stickers around ${filled===1?'it':'them'} (in number order): check the yellow ones.`);}catch(error){console.warn('Sticker sequence check failed:',error);}
     rows.forEach(row=>{if(!row.barcode&&!row.barcodeScanError)row.barcodeScanError='Sticker not read. Type the number printed on it.';});
     redrawRows();status.textContent=`Read ${rows.length} row${rows.length===1?'':'s'} from the AvilonX loading form${qr?` (page ${qr.page})`:''}. Fix the red rows and check the yellow boxes (Next to check), then save.${notes.length?` ${notes.join(' ')}`:''}`;await validateRows();review.scrollIntoView({behavior:'smooth',block:'start'});
   }
   readButton.onclick=async()=>{
     if(!sourceCanvas)return;if(!Number(raceSelect.value)){message('Choose the race schedule for this sheet first.','error');raceSelect.focus();return;}
-    readButton.disabled=true;rotateButton.disabled=true;status.textContent='Loading the document reader…';let worker=null;
+    readButton.disabled=true;rotateButton.disabled=true;status.textContent='Loading the document reader…';let worker=null;offlineNote='';
     try{
-      const OCR=await loadDocumentOCR();worker=await OCR.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int',logger:progress=>{if(progress.status==='recognizing text')status.textContent=`Reading document… ${Math.round((progress.progress||0)*100)}%`;else if(progress.status)status.textContent=`${progress.status}…`;}});
+      // An AvilonX form's digits are read without Tesseract (the digit reader runs
+      // offline), so a missing Tesseract (no internet) only leaves out the ring
+      // letters and printed sticker numbers.
       const marks=findFormMarks(sourceCanvas);
+      try{const OCR=await loadDocumentOCR();worker=await OCR.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int',logger:progress=>{if(progress.status==='recognizing text')status.textContent=`Reading document… ${Math.round((progress.progress||0)*100)}%`;else if(progress.status)status.textContent=`${progress.status}…`;}});}
+      catch(error){if(!marks)throw error;worker=null;console.warn('Tesseract unavailable:',error);offlineNote='Ring letters and printed sticker numbers were not read (the text reader needs the internet): type them in.';}
       if(marks){await readAvilonxForm(worker,marks);return;}
       const rotated=rotateDocumentCanvas(sourceCanvas,rotation),grid=detectTableGrid(rotated);cellSource=rotated;
       // A photo of the loading form: rows from its ruled table, then each cell read on its own.
@@ -361,6 +416,7 @@ export function mountEntrySheetImport(view,races,members,entries,readerByMember=
       catch(error){console.warn('Race-sheet barcode decoding is unavailable:',error);rows.forEach(row=>{row.barcodeDetected=false;row.barcodeScanError='Barcode scanner could not load. Type or confirm this barcode manually.';});}
       status.textContent='Reading the handwriting…';
       try{await refineHandwrittenEntryFields(worker,rotated,rows,members,(field,current,total)=>{status.textContent=`Reading ${field.toLowerCase()}… ${current} of ${total}`;});}catch(error){console.warn('Handwriting OCR refinement failed:',error);}
+      try{await fillStickersFromSequence();}catch(error){console.warn('Sticker sequence check failed:',error);}
       redrawRows();
       redrawRows();status.textContent=`Scanned ${rows.length} item${rows.length===1?'':'s'}. Red rows show the errors to fix; review the OCR values before saving.`;await validateRows();review.scrollIntoView({behavior:'smooth',block:'start'});
     }catch(error){status.textContent=error.message||'Could not read this document.';message(status.textContent,'error');}
@@ -374,7 +430,7 @@ export function mountEntrySheetImport(view,races,members,entries,readerByMember=
     // Prepaid credits (credits.sql): check the balance before saving them all.
     if(!race.is_practice){try{const {data:credit}=await supabase.rpc('club_credit_status');const price=Number(credit?.bird_price)||0,need=price*payload.length;if(credit&&price>0&&Number(credit.balance)<need){message(`Not enough credits: these ${payload.length} birds use ${need.toLocaleString('en-PH')} credits and the club has ${Number(credit.balance).toLocaleString('en-PH')}. Buy credits on Billing, or save fewer rows.`,'error');return;}}catch{/* credits not set up: the database decides */}}
     saveButton.disabled=true;saveButton.textContent='Saving…';const {error}=await supabase.from('race_entries').insert(payload);if(error){message(dbError(error),'error');await validateRows();return;}
-    valid.forEach(row=>{row.saved=true;row.errors=[];});entries.unshift(...payload.map((entry,index)=>({...entry,id:`sheet-entry-${Date.now()}-${index}`})));drawRegistered();redrawRows();await validateRows();
+    valid.forEach(row=>{row.saved=true;row.errors=[];});sendHandwritingSamples(valid).catch(()=>{});// teaches the digit reader (handwriting-samples.js)entries.unshift(...payload.map((entry,index)=>({...entry,id:`sheet-entry-${Date.now()}-${index}`})));drawRegistered();redrawRows();await validateRows();
     const errorsLeft=rows.filter(row=>!row.saved).length;status.textContent=errorsLeft?`Saved ${valid.length} pigeon${valid.length===1?'':'s'}; ${errorsLeft} row${errorsLeft===1?'':'s'} still have errors.`:`Saved ${valid.length} pigeon${valid.length===1?'':'s'}. All scanned items remain visible in the table.`;message(status.textContent,errorsLeft?'info':'success');
   };
 }
