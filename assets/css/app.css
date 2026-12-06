@@ -2461,3 +2461,44 @@ details.race-summary>summary::after{position:absolute;right:0;top:2px;margin:0}
 }
 @keyframes bird-glide{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-3px) rotate(-3deg)}}
 @keyframes bird-flap{0%{transform:rotate(0)}8%{transform:rotate(16deg) scaleY(.85)}16%{transform:rotate(-14deg)}24%{transform:rotate(16deg) scaleY(.85)}32%{transform:rotate(-14deg)}40%,100%{transform:rotate(0)}}
+
+/* Result cards: phones only (up to 720px) show one compact card per bird in place of
+   the results table (assets/js/result-cards.js); laptops and computers keep the table. */
+.result-cards,.result-search{display:none}
+@media screen and (max-width:720px){
+  .has-result-cards>.table-scroll{display:none!important}
+  .result-cards{display:grid;gap:7px;margin-top:4px}
+  .result-cards-empty{margin:6px 2px;color:var(--muted);font-size:14px}
+  .result-card{padding:7px 9px;background:#fff;border:1.5px solid var(--neo-ink,#111);border-radius:12px;box-shadow:2px 2px 0 var(--neo-ink,#111)}
+  .result-card[hidden]{display:none}
+  .result-card.is-bad{background:#fff6f7}
+  .result-card-top{display:flex;align-items:center;gap:8px;min-width:0}
+  .result-card-rank{flex:none;display:grid;place-items:center;width:30px;height:30px;border:1.5px solid var(--neo-ink,#111);border-radius:50%;background:#eef3fb;font-weight:800;font-size:13px;font-variant-numeric:tabular-nums}
+  .result-card-rank.is-gold{background:var(--neo-gold,#ffc21a)}
+  .result-card-rank.is-silver{background:var(--neo-silver,#c9d2e0)}
+  .result-card-rank.is-bronze{background:var(--neo-bronze,#e08a4b);color:#fff}
+  .result-card-rank.is-dq{background:var(--neo-bad,#ef233c);color:#fff;font-size:9.5px}
+  .result-card-rank.is-none{background:#f1f4f8;color:#8592a3}
+  .result-card-who{flex:1;min-width:0}
+  .result-card-who b{display:block;overflow:hidden;font-size:12.5px;font-weight:800;line-height:1.2;text-overflow:ellipsis;text-transform:uppercase;white-space:nowrap}
+  .result-card-who span{display:flex;align-items:center;gap:5px;overflow:hidden;color:#24324a;font-size:11px;font-weight:700;white-space:nowrap;text-overflow:ellipsis}
+  .result-card-who span::before{content:"";flex:none;width:7px;height:7px;border:1.5px solid currentColor;border-radius:50%}
+  .result-card-tag{flex:none;padding:2px 6px;border:1.5px solid;border-radius:999px;font-size:9.5px;font-weight:800;white-space:nowrap}
+  .result-card-tag.is-ok{color:#0d6b2f;background:#e3f8ea;border-color:#7fd39b}
+  .result-card-tag.is-pr{color:#1d4ed8;background:#e8efff;border-color:#9db5f5}
+  .result-card-tag.is-bad{color:#b4141f;background:#fde8ea;border-color:#f3a2aa}
+  .result-card-tag.is-mu{color:#5b6575;background:#f1f4f8;border-color:#cdd5e0}
+  .result-card-chips{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0 0 38px}
+  .result-card-chip{display:inline-flex;align-items:center;gap:3px;padding:2px 5px;border:1.5px solid #d7dfeb;border-radius:6px;background:#fff;font-size:10.5px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .result-card-chip svg{flex:none;width:10px;height:10px}
+  .result-card-chip.is-speed{color:#0d6b2f;background:#effbf2;border-color:#a9e2bb}
+  .result-card.is-bad .result-card-chip.is-speed{color:#8a95a5;background:#f5f7fa;border-color:#dde3ec;text-decoration:line-through}
+  .result-card.is-none .result-card-chip{color:#9aa5b4}
+  .result-card-extra{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 0 38px;color:var(--muted);font-size:9.5px;font-weight:700}
+  .result-card-extra em{padding:1px 5px;border-radius:6px;background:#f3f6fb;font-style:normal}
+  .result-search{display:flex;align-items:center;gap:8px;height:42px;margin:0 0 6px;padding:0 12px;border:1.5px solid var(--neo-ink,#111);border-radius:12px;background:#fff}
+  .result-search svg{flex:none;width:18px;height:18px;color:var(--muted)}
+  .result-search input[type=search]{flex:1;width:auto;min-width:0;height:100%;min-height:0!important;margin:0;padding:0!important;border:0!important;border-radius:0!important;outline:0;background:none!important;box-shadow:none!important;font-weight:600}
+  .result-search:focus-within{outline:3px solid #9db5f5;outline-offset:1px}
+}
+@media print{.result-cards,.result-search{display:none!important}.has-result-cards>.table-scroll{display:block!important}}

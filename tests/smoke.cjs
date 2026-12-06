@@ -42,6 +42,10 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
       .filter(el => el.getBoundingClientRect().width && parseFloat(getComputedStyle(el).fontSize) < 16).map(el => `${el.name || el.type} ${getComputedStyle(el).fontSize}`));
     if (tiny.length) failures.push(`login on a phone: form text under 16px (iPhone zooms in): ${tiny.join(', ')}`);
     if (!rows || wide.length) failures.push(`login: results on a phone make the page wider than the screen (${rows} rows; ${wide.join(', ')})`);
+    // Phones: compact cards in place of the results table (laptops keep the table).
+    const look = await page.evaluate(() => ({ cards: [...document.querySelectorAll('[data-login-results] .result-card')].filter(e => e.offsetParent).length,
+      table: [...document.querySelectorAll('[data-login-results] .has-result-cards > .table-scroll')].some(e => e.offsetParent) }));
+    if (!look.cards || look.table) failures.push(`login on a phone: results should be cards, not the table (${JSON.stringify(look)})`);
     // The race check boxes on a touch phone: compact chips, no big gaps between rows.
     const chipRows = await page.locator('[data-login-results] [data-race-checks] label').evaluateAll(ls => ls.map(l => { const r = l.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }));
     const chipTops = [...new Set(chipRows.map(r => r[0]))].sort((a, b) => a - b);
@@ -200,21 +204,18 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
           const headLine = (await head.locator('summary').innerText().catch(() => '')).replace(/\s+/g, ' ');
           if ((await head.getAttribute('open').catch(() => 'x')) !== null || !/Cat Race .*Released [A-Z][a-z]{2} \d{1,2} · \d{1,2}:\d{2} [AP]M (· )?2\/2 clocked/.test(headLine)) failures.push(`${name}: race header is not one closed card (${headLine})`);
         } else failures.push(`${name}: public results club list missing Mayma Club`);
-        // On a phone, results stay a table that scrolls left to right (not cards).
+        // On a phone, results are compact cards (assets/js/result-cards.js); the tables hide.
         await page.setViewportSize({ width: 390, height: 800 });
         await page.waitForTimeout(300);
         // UI: the race check boxes are compact chips (no big gaps between rows).
         const chipRows = await page.locator('[data-member-public-results] [data-race-checks] label').evaluateAll(ls => ls.map(l => { const r = l.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }));
         const tops = [...new Set(chipRows.map(r => r[0]))].sort((a, b) => a - b);
         if (!chipRows.length || chipRows.some(r => r[1] > 40) || tops.some((t, i) => i && t - tops[i - 1] > 48)) failures.push(`${name}: race check boxes have big gaps (${JSON.stringify(chipRows)})`);
-        const phone = await page.evaluate(() => {
-          const wraps = [...document.querySelectorAll('[data-member-public-results] .table-scroll, [data-my-results] .table-scroll')];
-          const cards = [...document.querySelectorAll('[data-member-public-results] .public-cards')].filter(c => getComputedStyle(c).display !== 'none');
-          return wraps.map(w => { const td = w.querySelector('tbody td:not([colspan])'); return { cell: td ? getComputedStyle(td).display : null, head: getComputedStyle(w.querySelector('thead')).position, scrolls: w.scrollWidth > w.clientWidth, overflow: getComputedStyle(w).overflowX }; }).concat([{ cards: cards.length }]);
-        });
+        const phone = await page.evaluate(() => ['[data-member-public-results]', '[data-my-results]'].map(box => ({
+          cards: [...document.querySelectorAll(`${box} .result-card`)].filter(c => c.offsetParent).length,
+          tables: [...document.querySelectorAll(`${box} .has-result-cards > .table-scroll`)].filter(t => t.offsetParent).length })));
         await page.setViewportSize({ width: 1300, height: 900 });
-        const tables = phone.filter(t => 'cell' in t && t.cell), cardsShown = phone.at(-1).cards;
-        if (!tables.length || tables.some(t => t.cell !== 'table-cell' || t.head === 'absolute' || t.overflow !== 'auto' || !t.scrolls) || cardsShown) failures.push(`${name}: results on a phone are not a sideways-scrolling table (${JSON.stringify(phone)})`);
+        if (phone.some(x => !x.cards || x.tables)) failures.push(`${name}: results on a phone should be cards, not tables (${JSON.stringify(phone)})`);
         // The public results: one club at a time, chosen in a club list.
         if (!(await page.locator('[data-member-public-results] select').count())) failures.push(`${name}: public results have no club list`);
         if (count !== 2 || !/Mayma Club/i.test(first) || !/2 of 2/.test(first) || /Lipa Derby/.test(first) || /Fast/.test(first)) failures.push(`${name}: my results per club (${count} sections; ${first})`);
@@ -334,6 +335,11 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         if (!/No entry has the code ZZ/.test(hint) || !/\bSS \(\d+\)/.test(hint)) failures.push(`${name}: empty standing does not list the codes (${hint})`);
         await saveAs('SS');
         if ((await page.locator('[data-ov-row]').count()) !== 3) failures.push(`${name}: back to SS, rows not shown again`);
+      }
+      if (/results$/.test(name)) {
+        const look = await page.evaluate(() => ({ cards: [...document.querySelectorAll('.result-card')].filter(e => e.offsetParent).length,
+          tables: [...document.querySelectorAll('.has-result-cards > .table-scroll')].filter(e => e.offsetParent).length }));
+        if (look.cards || !look.tables) failures.push(`${name}: on a laptop the results should be the table, not cards (${JSON.stringify(look)})`);
       }
       if (wholeLoads.length) failures.push(`${name}: loads every ${[...new Set(wholeLoads)].join(' and ')} row (no race filter)`);
       console.log(`${failures.some(f => f.startsWith(name)) ? '✗' : '✓'} ${role} ${name}`);
