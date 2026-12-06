@@ -2467,9 +2467,9 @@ details.race-summary>summary::after{position:absolute;right:0;top:2px;margin:0}
 .result-cards,.result-search{display:none}
 @media screen and (max-width:720px){
   .has-result-cards>.table-scroll{display:none!important}
-  .result-cards{display:grid;gap:7px;margin-top:4px}
+  .result-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;margin-top:4px;min-width:0}
   .result-cards-empty{margin:6px 2px;color:var(--muted);font-size:14px}
-  .result-card{padding:7px 9px;background:#fff;border:1.5px solid var(--neo-ink,#111);border-radius:12px;box-shadow:2px 2px 0 var(--neo-ink,#111)}
+  .result-card{min-width:0;padding:7px 9px;background:#fff;border:1.5px solid var(--neo-ink,#111);border-radius:12px;box-shadow:2px 2px 0 var(--neo-ink,#111)}
   .result-card[hidden]{display:none}
   .result-card.is-bad{background:#fff6f7}
   .result-card-top{display:flex;align-items:center;gap:8px;min-width:0}

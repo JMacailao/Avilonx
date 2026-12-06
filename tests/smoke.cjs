@@ -46,6 +46,11 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
     const look = await page.evaluate(() => ({ cards: [...document.querySelectorAll('[data-login-results] .result-card')].filter(e => e.offsetParent).length,
       table: [...document.querySelectorAll('[data-login-results] .has-result-cards > .table-scroll')].some(e => e.offsetParent) }));
     if (!look.cards || look.table) failures.push(`login on a phone: results should be cards, not the table (${JSON.stringify(look)})`);
+    // A long loft or race name is cut with "…": no card is wider than the screen.
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.evaluate(() => { const b = document.querySelector('.result-card-who b'); if (b) b.textContent = 'BATANGAS KASTILA LOFT – LASPIÑAS CITY PIGEON RACING TEAM'; });
+    const wideCards = await page.evaluate(() => [...document.querySelectorAll('.result-card')].filter(c => c.offsetParent && c.getBoundingClientRect().right > innerWidth).length);
+    if (wideCards) failures.push(`login on a 320px phone: ${wideCards} result cards are wider than the screen`);
     // The race check boxes on a touch phone: compact chips, no big gaps between rows.
     const chipRows = await page.locator('[data-login-results] [data-race-checks] label').evaluateAll(ls => ls.map(l => { const r = l.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }));
     const chipTops = [...new Set(chipRows.map(r => r[0]))].sort((a, b) => a - b);
