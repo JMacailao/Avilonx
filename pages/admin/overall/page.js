@@ -87,7 +87,7 @@ export async function render(view) {
 
   function drawResults() {
     const r = result, ko = r.kind === 'knockout';
-    const summary = `<div class="table-scroll"><table class="overall-summary"><thead><tr><th>Lap</th><th>Race</th><th>Cutoff</th><th>Points</th><th>Found</th><th>Valid</th><th>Below cutoff</th><th>No clocking</th></tr></thead><tbody>
+    const summary = `<div class="table-scroll scroll-x"><table class="overall-summary"><thead><tr><th>Lap</th><th>Race</th><th>Cutoff</th><th>Points</th><th>Found</th><th>Valid</th><th>Below cutoff</th><th>No clocking</th></tr></thead><tbody>
       ${r.laps.map(l => `<tr><td>${l.lap}</td><td>${escapeHTML(l.race_name)}${l.released ? '' : ' <span class="small">(not released yet)</span>'}</td><td>${number(l.cutoff)}</td><td>${pts(l.points)}</td><td>${l.found}</td><td>${l.released ? l.valid : '—'}</td><td>${l.released ? l.below : '—'}</td><td>${l.released ? l.not_clocked : '—'}</td></tr>`).join('')}
     </tbody></table></div>`;
     const flags = r.flags.length ? `<div class="notice warning" data-ov-flags><strong>Check before publishing:</strong><ul>${r.flags.map(f => `<li>${escapeHTML(f)}</li>`).join('')}</ul></div>` : '';
@@ -100,7 +100,7 @@ export async function render(view) {
       <div class="results-actions"><button class="button secondary" type="button" data-ov-refresh>Recompute</button><button class="button secondary" type="button" data-ov-export>Export Excel</button><button class="button secondary" type="button" data-ov-print>Print / PDF</button></div></div>
       ${summary}${flags}
       <p class="small">${r.counts.birds} birds · ${r.counts.ranked} ranked${ko ? ` · ${r.counts.ko} K.O.` : '.'} Speeds in m/min; a blank lap means not entered, no clocking or below the cutoff.</p>
-      ${r.rows.length ? `<div class="table-scroll"><table class="overall-table"><thead>${head}</thead><tbody>${body}</tbody></table></div>` : emptyHint(r)}`;
+      ${r.rows.length ? `<div class="table-scroll scroll-x"><table class="overall-table"><thead>${head}</thead><tbody>${body}</tbody></table></div>` : emptyHint(r)}`;
     out.querySelector('[data-ov-refresh]').onclick = compute;
     out.querySelector('[data-ov-print]').onclick = () => window.print();
     out.querySelector('[data-ov-export]').onclick = exportExcel;

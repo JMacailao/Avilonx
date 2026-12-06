@@ -316,6 +316,17 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         const flags = await page.locator('[data-ov-flags]').innerText({ timeout: 5000 }).catch(() => '');
         if (rows.length !== 3 || !/^1\s+Alpha Loft\s+OV-1\s+1,000\.000\s+1\.0\s+900\.000\s+1\.3\s+2\.3\s+1,900\.000/.test(rows[0]) || !/^2\s+Beta Loft/.test(rows[1])) failures.push(`${name}: results table (${JSON.stringify(rows)})`);
         if (!/Alpha Loft\) and OV-1 \(Delta Loft/.test(flags)) failures.push(`${name}: ring under two lofts not flagged (${flags})`);
+        // On a phone: the same table as on a computer (scrolls left to right), not cards.
+        const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, storageState: await context.storageState() });
+        const pp = await phone.newPage();
+        await pp.goto(`${BASE}/pages/admin/overall/index.html`);
+        await pp.locator('.overall-table').first().waitFor({ timeout: 10000 }).catch(() => {});
+        const look = await pp.evaluate(() => [...document.querySelectorAll('.overall-summary, .overall-table')].map(t => {
+          const tr = t.querySelector('tbody tr');
+          return `${t.className}:${getComputedStyle(t.tHead).display}/${tr && getComputedStyle(tr).display}/${tr && getComputedStyle(tr).boxShadow}`;
+        }));
+        if (look.length !== 2 || look.some(x => !/:table-header-group\/table-row\/none$/.test(x))) failures.push(`${name}: on a phone the results are not a plain table (${look.join(' | ')})`);
+        await phone.close();
         // A code no entry has: the page says which codes the laps do have; then back to SS.
         const saveAs = async code => { await page.fill('[data-ov-form] [name=code]', code); await page.locator('[data-ov-form] [type=submit]').click(); await page.waitForTimeout(1200); };
         await saveAs('ZZ');
