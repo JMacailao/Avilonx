@@ -11,6 +11,15 @@ const CHEVRON_ICON = ic('<path d="m9 6 6 6-6 6"/>');
 const SORT_ICON = ic('<path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4M13.5 7.5 17 4l3.5 3.5"/>');
 // The Sort list: the same sorts as the column headings.
 const SORTS = [['speed_m_per_min', -1, 'Speed (fastest)'], ['rank', 1, 'Rank'], ['arrival_at_utc', 1, 'Arrival (earliest)'], ['arrival_at_utc', -1, 'Arrival (latest)'], ['race_name', 1, 'Race (A–Z)'], ['loft_name', 1, 'Loft (A–Z)'], ['distance_m', -1, 'Distance (longest)']];
+const FLAG_ICON = ic('<path d="M5 21V4h13l-2.5 4.5L18 13H5"/><path d="M9 4v9M13 4v9M5 8.5h13"/>');
+// Races to show as a dropdown: all races, or one; a mix ticked on a phone shows as "2 of 3 races".
+function racePickHtml(names, offRaces) {
+  if (names.length < 2) return '';
+  const shown = names.filter(n => !offRaces.has(n));
+  const value = shown.length === names.length ? '' : shown.length === 1 ? shown[0] : '__some';
+  const opt = (v, text) => `<option value="${escapeHTML(v)}"${v === value ? ' selected' : ''}>${escapeHTML(text)}</option>`;
+  return `<label class="race-pick" data-race-pick><span>${FLAG_ICON}Races to show</span><select name="race_pick">${opt('', `All races (${names.length})`)}${names.map(n => opt(n, n)).join('')}${value === '__some' ? opt('__some', `${shown.length} of ${names.length} races`) : ''}</select></label>`;
+}
 const showLabel = text => `${SEARCH_ICON}<span>${text}</span>`;
 
 function publicResultsMarkup() {
@@ -40,8 +49,11 @@ async function mountPublicResults(panel,options={}) {
   const checksBox=panel.querySelector('[data-public-race-checks]');
   // Every race of the day: those with a header (summaries) and those with results.
   const names=[...new Set([...summaryNames,...rows.map(r=>r.race_name)])];
-  checksBox.innerHTML=raceChecksHtml(names,offRaces);
+  checksBox.innerHTML=raceChecksHtml(names,offRaces)+racePickHtml(names,offRaces);
   checksBox.querySelectorAll('input[type=checkbox]').forEach(b=>b.onchange=()=>{offRaces=uncheckedRaces(checksBox);draw();});
+  // Wider screens: one dropdown (all races, or one) in place of the check boxes.
+  const pick=checksBox.querySelector('[data-race-pick] select');
+  if(pick)pick.onchange=()=>{if(pick.value==='__some')return;offRaces=new Set(pick.value?names.filter(n=>n!==pick.value):[]);draw();};
   // The race headers above the table: only the races ticked.
   panel.querySelectorAll('[data-race-summary]').forEach(h=>{h.hidden=offRaces.has(h.dataset.raceSummary);});
   const allRows=rows;rows=allRows.filter(r=>!offRaces.has(r.race_name));

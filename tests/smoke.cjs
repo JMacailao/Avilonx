@@ -178,22 +178,23 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
           if (!/^1 filter on/.test(filtersOn)) failures.push(`${name}: the filter card does not count the filters on (${filtersOn})`);
           const pubText = await pub.innerText().catch(() => '');
           if (!/PH-YB-1/.test(pubText) || /PH-OC-1/.test(pubText)) failures.push(`${name}: public results filter by category (${pubText.slice(0, 300)})`);
-          // More than one race that day: check boxes choose which races show.
+          // More than one race that day: on wider screens a dropdown chooses which races show.
           await pub.locator('[data-public-result-filters] select[name=category]').selectOption('').catch(() => {});
           await page.waitForTimeout(800);
-          const boxes = pub.locator('[data-race-checks] input[type=checkbox]');
-          const nBoxes = await boxes.count();
-          for (let i = 0; i < nBoxes; i++) { const b = boxes.nth(i); const label = await b.evaluate(x => x.closest('label').textContent.trim()); if ((label === 'Cat Race') !== (await b.isChecked())) await b.click(); }
+          const pick = pub.locator('[data-race-pick] select');
+          const nRaces = await pick.locator('option').count().catch(() => 0);
+          if (await pub.locator('[data-race-checks]').isVisible().catch(() => false)) failures.push(`${name}: race check boxes show on a wide screen (the dropdown is for wide screens)`);
+          await pick.selectOption({ label: 'Cat Race' }).catch(() => {});
           await page.waitForTimeout(300);
           const onlyCat = await pub.locator('.table-scroll').innerText().catch(() => '');
-          if (nBoxes < 2 || !/PH-YB-1/.test(onlyCat) || !/PH-OC-1/.test(onlyCat) || /PH-ANA-9/.test(onlyCat)) failures.push(`${name}: race check boxes (${nBoxes} boxes; ${onlyCat.slice(0, 300)})`);
+          if (nRaces < 3 || !/PH-YB-1/.test(onlyCat) || !/PH-OC-1/.test(onlyCat) || /PH-ANA-9/.test(onlyCat)) failures.push(`${name}: races dropdown (${nRaces} choices; ${onlyCat.slice(0, 300)})`);
           // The race headers above the table: only the races ticked.
           const heads = await pub.locator('[data-public-race-summaries] [data-race-summary]').evaluateAll(els => els.filter(e => !e.hidden && e.offsetParent !== null).map(e => e.dataset.raceSummary));
           if (JSON.stringify(heads) !== JSON.stringify(['Cat Race'])) failures.push(`${name}: race headers show unticked races (${JSON.stringify(heads)})`);
-          // UI: a race header is one line (name · release · clocked) that opens for the details.
+          // UI: a race card (name, release, clocked) stays closed and opens for the details.
           const head = pub.locator('[data-race-summary="Cat Race"] details.race-summary');
           const headLine = (await head.locator('summary').innerText().catch(() => '')).replace(/\s+/g, ' ');
-          if ((await head.getAttribute('open').catch(() => 'x')) !== null || !/Cat Race .*Released [A-Z][a-z]{2} \d{1,2} · \d{1,2}:\d{2} [AP]M · 2\/2 clocked/.test(headLine)) failures.push(`${name}: race header is not one closed line (${headLine})`);
+          if ((await head.getAttribute('open').catch(() => 'x')) !== null || !/Cat Race .*Released [A-Z][a-z]{2} \d{1,2} · \d{1,2}:\d{2} [AP]M (· )?2\/2 clocked/.test(headLine)) failures.push(`${name}: race header is not one closed card (${headLine})`);
         } else failures.push(`${name}: public results club list missing Mayma Club`);
         // On a phone, results stay a table that scrolls left to right (not cards).
         await page.setViewportSize({ width: 390, height: 800 });
