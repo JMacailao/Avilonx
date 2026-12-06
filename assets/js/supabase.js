@@ -7,7 +7,17 @@
 // the PHP API, never here.
 const API = new URL('../../api/index.php', import.meta.url).href;
 
-async function call(route, body, { form = false } = {}) {
+// The server answers 53300 when the host has too many database connections open
+// (nothing was done): wait and send the same request again, a few times.
+const BUSY_WAITS = [700, 1500, 3000];
+async function call(route, body, options = {}) {
+  for (let attempt = 0; ; attempt++) {
+    const result = await callOnce(route, body, options);
+    if (result.error?.code !== '53300' || attempt >= BUSY_WAITS.length) return result;
+    await new Promise(resolve => setTimeout(resolve, BUSY_WAITS[attempt] + Math.random() * 500));
+  }
+}
+async function callOnce(route, body, { form = false } = {}) {
   let response;
   try {
     response = await fetch(`${API}?r=${encodeURIComponent(route)}`, {
