@@ -8,23 +8,28 @@ const FIELDS = [
   ['race_type', 'Race type', 'All race types', 'race_types', 'entries-ic-flag'],
   ['pooling', 'Pooling', 'All', 'pooling', 'entries-ic-layers'],
 ];
+// The same lists as the Category card of Race entries, so every choice shows
+// even when no bird of the day has it (values from older entries are added).
+const STANDARD = {
+  categories: ['Open Category', 'Young Bird', 'Old Bird', 'Special Category'],
+  race_types: ['Regular Race/Set', 'Training Toss', 'Special Race'],
+  pooling: [false, true],
+};
 const TAG_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.5"/></svg>';
 const remarkList = value => Array.isArray(value) ? value.map(String) : value != null && value !== '' ? [String(value)] : [];
 
 // A card like the Category card of Race entries: Category, Race type and
-// Pooling (only those with something to choose), and the remarks as tick boxes
+// Pooling (the full lists), and the remarks as tick boxes
 // (several may be ticked: a bird with any of them shows). Keeps what was chosen.
 export function resultFiltersHtml(choices, current = {}) {
   const selects = FIELDS.map(([name, label, all, key, icon]) => {
-    const values = (choices?.[key] || []).map(v => name === 'pooling' ? (v ? '1' : '0') : String(v));
-    if (!values.length) return '';
+    const values = [...new Set([...STANDARD[key], ...(choices?.[key] || [])].map(v => name === 'pooling' ? (v ? '1' : '0') : String(v)).filter(v => v !== ''))];
     const text = v => name === 'pooling' ? (v === '1' ? 'Yes' : 'No') : v;
     return `<label class="field result-filter ${icon}"><span>${label}</span><select name="${name}" data-result-filter="${name}"><option value="">${all}</option>${values.map(v => `<option value="${escapeHTML(v)}"${String(current[name] ?? '') === v ? ' selected' : ''}>${escapeHTML(text(v))}</option>`).join('')}</select></label>`;
   }).join('');
   const ticked = new Set(remarkList(current.remark));
   const remarks = (choices?.remarks || []).map(String);
   const remarkBox = remarks.length ? `<div class="field entry-remarks result-filter-remarks" role="group" aria-label="Remarks"><span>Remarks</span><div class="entry-remarks-options">${remarks.map(r => `<label><input type="checkbox" data-result-filter="remark" value="${escapeHTML(r)}"${ticked.has(r) ? ' checked' : ''}><span>${escapeHTML(r)}</span></label>`).join('')}</div></div>` : '';
-  if (!selects && !remarkBox) return '';
   const on = FIELDS.filter(([name]) => current[name] != null && current[name] !== '').length + (ticked.size ? 1 : 0);
   return `<section class="entries-card entries-options result-filters-card" data-result-filters><div class="entries-card-head"><span class="entries-card-icon" aria-hidden="true">${TAG_ICON}</span><div><h3>Filter results</h3><p data-result-filters-note>${filtersNote(on)}</p></div><button type="button" class="button secondary result-filters-clear" data-result-clear${on ? '' : ' hidden'}>Clear</button></div><div class="entries-options-row">${selects}${remarkBox}</div></section>`;
 }
