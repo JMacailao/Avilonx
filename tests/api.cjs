@@ -695,6 +695,8 @@ function client() {
   const ko = (await admin.rpc('admin_overall_results', { p_entry_code: 'SS', p_kind: 'knockout', p_laps: ovLaps })).data;
   const koB = byRing(ko?.rows, 'OV-2', 'Beta Loft'), koA = byRing(ko?.rows, 'OV-1', 'Alpha Loft');
   check(koA?.status === 'live' && koA.rank === 1 && koB?.status === 'ko' && koB.ko_lap === 1 && koB.rank === null && koB.laps[1].note === 'K.O.' && koB.total_points === 0 && ko.rows[ko.rows.length - 1].status === 'ko', `overall knockout: below cutoff = K.O. from that lap, at the bottom (${JSON.stringify(ko?.rows)})`);
+  const none = (await admin.rpc('admin_overall_results', { p_entry_code: 'ZZ', p_kind: 'standard', p_laps: ovLaps })).data;
+  check(none?.rows?.length === 0 && none.laps[0].entries > 0 && none.laps[0].codes?.SS >= 1 && !('ZZ' in (none.laps[0].codes || {})), `overall: no bird with the code, the laps tell which codes they have (${JSON.stringify(none?.laps?.map(l => [l.entries, l.codes]))})`);
   check(!(await admin.rpc('admin_delete_overall_category', { p_id: ss?.id })).error && !(await admin.rpc('admin_overall_categories')).data?.length, 'overall category deleted');
   await admin.rpc('admin_save_overall_category', { p_name: 'SUPERSET', p_entry_code: 'SS', p_laps: ovLaps });   // for the browser test
 
