@@ -143,9 +143,10 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         // UI: My results show the arrival time only (the day is chosen above).
         const arrivals = await page.locator('[data-my-results-club] tbody tr td:nth-child(3)').allInnerTexts();
         if (!arrivals.length || arrivals.some(t => /20\d\d/.test(t))) failures.push(`${name}: My results arrival repeats the date (${arrivals.slice(0, 2).join(' | ')})`);
-        // UI: the filters sit behind one "Filters" button, closed at first.
-        const myFilters = page.locator('[data-my-result-filters] details.result-filters');
-        if (!(await myFilters.count()) || (await myFilters.getAttribute('open')) !== null || !/^Filters/.test((await myFilters.locator('summary').innerText().catch(() => '')).trim())) failures.push(`${name}: My results filters are not behind a Filters button`);
+        // UI: the filters are one "Filter results" card, like the entries Category card.
+        const myFilters = page.locator('[data-my-result-filters] [data-result-filters]');
+        await myFilters.waitFor({ timeout: 5000 }).catch(() => {});
+        if (!(await myFilters.count()) || !/Filter results/.test(await myFilters.innerText().catch(() => ''))) failures.push(`${name}: My results have no Filter results card`);
         const count = await sections.count();
         const first = await sections.first().innerText().catch(() => '');
         // Filters: My results, and the public results (Mayma Club, today: Young Bird only, ranked 1).
@@ -170,16 +171,14 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
           await pub.locator('input[name=race_date]').fill(new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10));
           await pub.locator('[type=submit]').click();
           const pubCat = pub.locator('[data-public-result-filters] select[name=category]');
-          await pub.locator('[data-public-result-filters] summary').first().waitFor({ timeout: 5000 }).catch(() => {});
-          await pub.locator('[data-public-result-filters] summary').first().click().catch(() => {});
+          await pubCat.waitFor({ timeout: 5000 }).catch(() => {});
           await pubCat.selectOption('Young Bird').catch(() => {});
           await page.waitForTimeout(800);
-          const filtersOn = (await pub.locator('[data-public-result-filters] summary').first().innerText().catch(() => '')).trim();
-          if (filtersOn !== 'Filters · 1') failures.push(`${name}: the Filters button does not count the filters on (${filtersOn})`);
+          const filtersOn = (await pub.locator('[data-public-result-filters] [data-result-filters-note]').first().innerText().catch(() => '')).trim();
+          if (!/^1 filter on/.test(filtersOn)) failures.push(`${name}: the filter card does not count the filters on (${filtersOn})`);
           const pubText = await pub.innerText().catch(() => '');
           if (!/PH-YB-1/.test(pubText) || /PH-OC-1/.test(pubText)) failures.push(`${name}: public results filter by category (${pubText.slice(0, 300)})`);
           // More than one race that day: check boxes choose which races show.
-          if ((await pub.locator('[data-public-result-filters] details').getAttribute('open').catch(() => null)) === null) await pub.locator('[data-public-result-filters] summary').first().click().catch(() => {});
           await pub.locator('[data-public-result-filters] select[name=category]').selectOption('').catch(() => {});
           await page.waitForTimeout(800);
           const boxes = pub.locator('[data-race-checks] input[type=checkbox]');
@@ -236,7 +235,6 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         await page.locator('[data-older-races="0"]').click().catch(() => {});
         await page.waitForSelector('[data-older-races="1"]', { timeout: 8000 }).catch(() => {});
         const cat = page.locator('[data-admin-result-filters] select[name=category]');
-        await page.locator('[data-admin-result-filters] summary').click().catch(() => {});
         await page.locator('#race-filter').selectOption({ label: 'All races' }).catch(() => {});
         const hasYoung = await cat.locator('option', { hasText: 'Young Bird' }).count().catch(() => 0);
         if (hasYoung) await cat.selectOption('Young Bird');

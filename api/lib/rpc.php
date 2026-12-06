@@ -273,12 +273,15 @@ function public_race_results(int $club, string $date, array $filters = []): arra
 {
     return array_map(fn($r) => array_diff_key($r, ['_race_id' => 1, '_entry_id' => 1, '_ring' => 1]), race_result_rows($club, $date, $filters));
 }
-// Results filters from the call: category, race type, pooling (yes/no), remark. Empty = all.
+// Results filters from the call: category, race type, pooling (yes/no), remarks. Empty = all.
 function result_filters(array $a): array
 {
     $text = fn($k) => isset($a[$k]) && is_string($a[$k]) && trim($a[$k]) !== '' ? trim($a[$k]) : null;
     $pool = $a['p_pooling'] ?? null;
-    return array_filter(['category' => $text('p_category'), 'race_type' => $text('p_race_type'), 'remark' => $text('p_remark'),
+    // Remarks: one, or a list (a bird with any of them is kept).
+    $remark = $a['p_remark'] ?? null;
+    $remark = is_array($remark) ? array_values(array_filter(array_map(fn($r) => is_scalar($r) ? trim((string)$r) : '', $remark), fn($r) => $r !== '')) : ($text('p_remark') !== null ? [$text('p_remark')] : []);
+    return array_filter(['category' => $text('p_category'), 'race_type' => $text('p_race_type'), 'remark' => $remark ?: null,
         'pooling' => $pool === null || $pool === '' ? null : (in_array($pool, [true, 1, '1', 'true', 'yes'], true) ? 1 : 0)], fn($v) => $v !== null);
 }
 // The choices for the results filters on a club's race day (values that are there).
@@ -313,7 +316,7 @@ function race_result_rows(int $club, string $date, array $filters = []): array
         if (isset($filters['category']) && $x['category'] !== $filters['category']) continue;
         if (isset($filters['race_type']) && $x['race_type'] !== $filters['race_type']) continue;
         if (isset($filters['pooling']) && (int)$x['pooling'] !== $filters['pooling']) continue;
-        if (isset($filters['remark']) && !in_array($filters['remark'], array_map('strval', $remarks), true)) continue;
+        if (isset($filters['remark']) && !array_intersect((array)$filters['remark'], array_map('strval', $remarks))) continue;
         $flight = null; $speed = null;
         if ($x['release_at_utc'] !== null) {
             $seconds = seconds_between($x['release_at_utc'], $x['received_at_utc']);

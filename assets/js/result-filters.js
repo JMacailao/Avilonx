@@ -4,40 +4,68 @@
 import { escapeHTML } from './shared.js';
 
 const FIELDS = [
-  ['category', 'Category', 'All categories', 'categories'],
-  ['race_type', 'Race type', 'All race types', 'race_types'],
-  ['pooling', 'Pooling', 'Pooling: all', 'pooling'],
-  ['remark', 'Remark', 'All remarks', 'remarks'],
+  ['category', 'Category', 'All categories', 'categories', 'entries-ic-trophy'],
+  ['race_type', 'Race type', 'All race types', 'race_types', 'entries-ic-flag'],
+  ['pooling', 'Pooling', 'All', 'pooling', 'entries-ic-layers'],
 ];
+const TAG_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.5"/></svg>';
+const remarkList = value => Array.isArray(value) ? value.map(String) : value != null && value !== '' ? [String(value)] : [];
 
-// The four lists (only those with something to choose), keeping what was chosen.
+// A card like the Category card of Race entries: Category, Race type and
+// Pooling (only those with something to choose), and the remarks as tick boxes
+// (several may be ticked: a bird with any of them shows). Keeps what was chosen.
 export function resultFiltersHtml(choices, current = {}) {
-  const selects = FIELDS.map(([name, label, all, key]) => {
+  const selects = FIELDS.map(([name, label, all, key, icon]) => {
     const values = (choices?.[key] || []).map(v => name === 'pooling' ? (v ? '1' : '0') : String(v));
     if (!values.length) return '';
-    const text = v => name === 'pooling' ? (v === '1' ? 'Pooling: Yes' : 'Pooling: No') : v;
-    return `<label class="field result-filter"><span>${label}</span><select name="${name}" data-result-filter="${name}"><option value="">${all}</option>${values.map(v => `<option value="${escapeHTML(v)}"${String(current[name] ?? '') === v ? ' selected' : ''}>${escapeHTML(text(v))}</option>`).join('')}</select></label>`;
+    const text = v => name === 'pooling' ? (v === '1' ? 'Yes' : 'No') : v;
+    return `<label class="field result-filter ${icon}"><span>${label}</span><select name="${name}" data-result-filter="${name}"><option value="">${all}</option>${values.map(v => `<option value="${escapeHTML(v)}"${String(current[name] ?? '') === v ? ' selected' : ''}>${escapeHTML(text(v))}</option>`).join('')}</select></label>`;
   }).join('');
-  // One "Filters" button (with how many are on); the lists open under it.
-  const on = Object.values(current).filter(v => v != null && v !== '').length;
-  return selects ? `<details class="result-filters" data-result-filters><summary class="button secondary result-filters-summary">Filters${on ? ` · ${on}` : ''}</summary><div class="result-filters-body">${selects}</div></details>` : '';
+  const ticked = new Set(remarkList(current.remark));
+  const remarks = (choices?.remarks || []).map(String);
+  const remarkBox = remarks.length ? `<div class="field entry-remarks result-filter-remarks" role="group" aria-label="Remarks"><span>Remarks</span><div class="entry-remarks-options">${remarks.map(r => `<label><input type="checkbox" data-result-filter="remark" value="${escapeHTML(r)}"${ticked.has(r) ? ' checked' : ''}><span>${escapeHTML(r)}</span></label>`).join('')}</div></div>` : '';
+  if (!selects && !remarkBox) return '';
+  const on = FIELDS.filter(([name]) => current[name] != null && current[name] !== '').length + (ticked.size ? 1 : 0);
+  return `<section class="entries-card entries-options result-filters-card" data-result-filters><div class="entries-card-head"><span class="entries-card-icon" aria-hidden="true">${TAG_ICON}</span><div><h3>Filter results</h3><p data-result-filters-note>${filtersNote(on)}</p></div><button type="button" class="button secondary result-filters-clear" data-result-clear${on ? '' : ' hidden'}>Clear</button></div><div class="entries-options-row">${selects}${remarkBox}</div></section>`;
 }
+const filtersNote = on => on ? `${on} filter${on === 1 ? '' : 's'} on · places counted again within them` : 'Select the category and race type';
+// The card's heading follows the choices (pages that only redraw the table).
+document.addEventListener('change', event => {
+  const card = event.target.closest?.('[data-result-filters]');
+  if (!card) return;
+  const f = readResultFilters(card), on = Object.keys(f).length;
+  card.querySelector('[data-result-filters-note]').textContent = filtersNote(on);
+  card.querySelector('[data-result-clear]').hidden = !on;
+}, true);
 
-// The chosen filters: { category, race_type, pooling ('0'/'1'), remark }, empty ones left out.
+// The chosen filters: { category, race_type, pooling ('0'/'1'), remark: [..] }, empty ones left out.
 export function readResultFilters(root) {
-  const out = {};
-  root?.querySelectorAll('[data-result-filter]').forEach(s => { if (s.value !== '') out[s.dataset.resultFilter] = s.value; });
+  const out = {}, remarks = [];
+  root?.querySelectorAll('[data-result-filter]').forEach(s => {
+    if (s.type === 'checkbox') { if (s.checked) remarks.push(s.value); return; }
+    if (s.value !== '') out[s.dataset.resultFilter] = s.value;
+  });
+  if (remarks.length) out.remark = remarks;
   return out;
 }
 
-// For the server: p_category, p_race_type, p_pooling (true/false), p_remark.
+// Clear: every filter back to all; the page hears it as a change.
+document.addEventListener('click', event => {
+  const button = event.target.closest?.('[data-result-clear]');
+  if (!button) return;
+  const card = button.closest('[data-result-filters]'), fields = [...card.querySelectorAll('[data-result-filter]')];
+  fields.forEach(f => { if (f.type === 'checkbox') f.checked = false; else f.value = ''; });
+  fields[0]?.dispatchEvent(new Event('change', { bubbles: true }));
+});
+
+// For the server: p_category, p_race_type, p_pooling (true/false), p_remark (a list).
 export const filterArgs = f => Object.fromEntries(Object.entries(f).map(([k, v]) => [`p_${k}`, k === 'pooling' ? v === '1' : v]));
 
 // The club's Results page: does a race entry pass the filters?
 export function entryMatches(entry, f) {
   const remarks = Array.isArray(entry.remarks) ? entry.remarks : (() => { try { return JSON.parse(entry.remarks || '[]'); } catch { return []; } })();
   return (!f.category || entry.category === f.category) && (!f.race_type || entry.race_type === f.race_type)
-    && (f.pooling == null || Number(entry.pooling) === Number(f.pooling)) && (!f.remark || remarks.map(String).includes(f.remark));
+    && (f.pooling == null || Number(entry.pooling) === Number(f.pooling)) && (!remarkList(f.remark).length || remarkList(f.remark).some(r => remarks.map(String).includes(r)));
 }
 
 // The choices from the club's own rows (the club's Results page).
