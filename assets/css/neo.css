@@ -270,24 +270,27 @@ section.reader-status{white-space:normal}
 input[type=date],input[type=time],input[type=datetime-local],input[type=month]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;text-align:left}
 input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value,input[type=datetime-local]::-webkit-date-and-time-value,input[type=month]::-webkit-date-and-time-value{text-align:left;margin:0}
 
-/* ---- Results: icons, fold button and Sort (all sizes) ------------------------------------- */
-.result-filters-card .field>span:first-child,.public-results-filter .field>span:first-child,.race-checks>legend{display:flex;align-items:center;gap:7px}
-.result-filters-card .field>span:first-child svg,.race-checks>legend svg{width:17px;height:17px;flex:none}
-.result-filters-toggle{display:grid;place-items:center;flex:none;width:38px;height:38px;padding:0;border:1px solid #dbe3ee;border-radius:10px;background:#fff;color:var(--neo-ink);cursor:pointer}
-.result-filters-toggle svg{width:20px;height:20px;transition:transform .15s}
-.result-filters-card.is-collapsed .result-filters-toggle svg{transform:rotate(180deg)}
-.result-filters-card.is-collapsed>.entries-options-row{display:none}
-.race-summary-icon,.race-summary-line svg,.clock-history-chevron{display:none}
+/* ---- Results: the phone design's extras stay off on wider screens -------------------------- */
+.result-filters-card .entries-card-icon .ic-phone,.race-summary-icon,.race-summary-line svg,.clock-history-chevron{display:none}
 .public-results-countrow{order:-1;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.public-results-countrow [data-public-results-count]{color:#64748b;font-size:13px;font-weight:600}
-.public-results-sort{display:inline-flex;align-items:center;gap:6px;color:#334155}
-.public-results-sort svg{width:16px;height:16px;flex:none}
-.public-results-sort select{min-height:34px!important;padding:0 26px 0 10px;font-size:13px}
-.public-results-show span,.clock-history-open span{pointer-events:none}
-.public-results-show svg{width:20px;height:20px}
+.public-results-countrow [data-public-results-count]{color:#64748b;font-size:12px;font-weight:600}
+@media (min-width:721px){
+  .result-filters-card .field>span:first-child>svg,.race-checks>legend>svg,.public-results-filter .field>span:first-child>svg,.public-results-show>svg,
+  .result-filters-toggle,.public-results-sort,.login-results .login-card-head p,.public-results-head{display:none!important}
+}
 
 /* ---- Results on phones: soft cards, gradient buttons, icon tiles (mockup) --------------------- */
 @media (max-width:720px){
+  .result-filters-card .entries-card-icon .ic-desk{display:none}
+  .result-filters-card .entries-card-icon .ic-phone{display:block}
+  .result-filters-card .field>span:first-child,.public-results-filter .field>span:first-child,.race-checks>legend{display:flex;align-items:center;gap:7px}
+  .result-filters-card .field>span:first-child svg,.race-checks>legend svg{width:17px;height:17px;flex:none}
+  .result-filters-toggle{display:grid;place-items:center;flex:none;width:38px;height:38px;padding:0;border:1px solid #dbe3ee;border-radius:10px;background:#fff;color:var(--neo-ink);cursor:pointer}
+  .result-filters-toggle svg{width:20px;height:20px;transition:transform .15s}
+  .result-filters-card.is-collapsed .result-filters-toggle svg{transform:rotate(180deg)}
+  .result-filters-card.is-collapsed>.entries-options-row{display:none}
+  .public-results-sort{display:inline-flex;align-items:center;gap:6px;color:#334155}
+  .public-results-sort svg{width:16px;height:16px;flex:none}
   .login-results,.public-results-panel{padding:16px!important;border:1px solid #e1e8f2!important;border-radius:22px!important;background:linear-gradient(180deg,#f4f8ff,#fff 170px)!important;box-shadow:0 12px 30px -10px rgba(20,45,100,.18)!important}
   .login-results .login-card-head,.public-results-head{gap:14px!important;margin:0 0 16px!important}
   .login-results .login-card-icon,.public-results-head .login-card-icon{width:56px;height:56px;border:0!important;border-radius:16px;background:linear-gradient(145deg,#3a74ff,#0b3fd1)!important;box-shadow:0 8px 16px -4px rgba(29,78,216,.45)!important}
