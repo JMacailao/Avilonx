@@ -37,6 +37,10 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
     }
     const wide = await page.evaluate(() => [...document.querySelectorAll('body *')].filter(el => !el.closest('.table-scroll') && el.getBoundingClientRect().right > innerWidth + 1 && getComputedStyle(el).position !== 'fixed').map(el => `${el.tagName}.${el.className}`).slice(0, 5));
     const rows = await page.locator('[data-login-results] .table-scroll tbody tr').count();
+    // Form text under 16px makes iPhone zoom in on tap (the page then slides sideways).
+    const tiny = await page.evaluate(() => [...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea')]
+      .filter(el => el.getBoundingClientRect().width && parseFloat(getComputedStyle(el).fontSize) < 16).map(el => `${el.name || el.type} ${getComputedStyle(el).fontSize}`));
+    if (tiny.length) failures.push(`login on a phone: form text under 16px (iPhone zooms in): ${tiny.join(', ')}`);
     if (!rows || wide.length) failures.push(`login: results on a phone make the page wider than the screen (${rows} rows; ${wide.join(', ')})`);
     // The race check boxes on a touch phone: compact chips, no big gaps between rows.
     const chipRows = await page.locator('[data-login-results] [data-race-checks] label').evaluateAll(ls => ls.map(l => { const r = l.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }));

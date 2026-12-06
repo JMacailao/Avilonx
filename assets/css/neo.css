@@ -441,3 +441,9 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
   body.login-page .public-results-content .result-filters-card .entries-options-row{grid-template-columns:repeat(3,minmax(0,1fr))!important}
   body.login-page .public-results-content .result-filters-card .entries-options-row>.result-filter-remarks{grid-column:1/-1}
 }
+
+/* Phones and tablets: a text box under 16px makes iPhone zoom in when it is tapped,
+   and the zoomed page then slides left and right. Keep form text at 16px on touch screens. */
+@media (pointer:coarse){
+  html body :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]),select,textarea){font-size:16px!important}
+}
