@@ -5,7 +5,7 @@ import { dayText } from '../../../assets/js/member-races.js';
 import { resultFiltersHtml, readResultFilters, filterArgs, raceChecksHtml, uncheckedRaces } from '../../../assets/js/result-filters.js';
 
 export async function render(view,identity) {
-  view.innerHTML=`<div class="split-heading"><div><h2>Race results</h2></div></div><section class="panel" data-my-results hidden></section><section class="panel"><div data-member-public-results></div></section><section class="panel" data-season hidden></section>`;
+  view.innerHTML=`<div class="split-heading"><div><h2>Race results</h2></div></div><section class="panel" data-my-results hidden></section><section class="panel public-results-panel"><div class="login-card-head public-results-head"><span class="login-card-icon is-trophy" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6M10 17h4"/></svg></span><div><h3>Public race results</h3><p>Search and filter race results from participating clubs.</p></div></div><div data-member-public-results></div></section><section class="panel" data-season hidden></section>`;
   mountMyResults(view.querySelector('[data-my-results]')).catch(error=>console.warn('My results unavailable:',error));
   mountSeason(view.querySelector('[data-season]'),{memberId:identity?.profile?.member_id??null}).catch(error=>console.warn('Season standings unavailable:',error));
   // The public results open on my club and today (Philippine time), already shown.

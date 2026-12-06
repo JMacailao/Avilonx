@@ -269,3 +269,104 @@ section.reader-status{white-space:normal}
 .field{min-width:0}
 input[type=date],input[type=time],input[type=datetime-local],input[type=month]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;text-align:left}
 input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value,input[type=datetime-local]::-webkit-date-and-time-value,input[type=month]::-webkit-date-and-time-value{text-align:left;margin:0}
+
+/* ---- Results: the phone design's extras stay off on wider screens -------------------------- */
+.result-filters-card .entries-card-icon .ic-phone,.race-summary-icon,.race-summary-line svg,.clock-history-chevron{display:none}
+.public-results-countrow{order:-1;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.public-results-countrow [data-public-results-count]{color:#64748b;font-size:12px;font-weight:600}
+@media (min-width:721px){
+  .result-filters-card .field>span:first-child>svg,.race-checks>legend>svg,.public-results-filter .field>span:first-child>svg,.public-results-show>svg,
+  .result-filters-toggle,.public-results-sort,.login-results .login-card-head p,.public-results-head{display:none!important}
+}
+
+/* ---- Results on phones: soft cards, gradient buttons, icon tiles (mockup) --------------------- */
+@media (max-width:720px){
+  .result-filters-card .entries-card-icon .ic-desk{display:none}
+  .result-filters-card .entries-card-icon .ic-phone{display:block}
+  .result-filters-card .field>span:first-child,.public-results-filter .field>span:first-child,.race-checks>legend{display:flex;align-items:center;gap:7px}
+  .result-filters-card .field>span:first-child svg,.race-checks>legend svg{width:17px;height:17px;flex:none}
+  .result-filters-toggle{display:grid;place-items:center;flex:none;width:38px;height:38px;padding:0;border:1px solid #dbe3ee;border-radius:10px;background:#fff;color:var(--neo-ink);cursor:pointer}
+  .result-filters-toggle svg{width:20px;height:20px;transition:transform .15s}
+  .result-filters-card.is-collapsed .result-filters-toggle svg{transform:rotate(180deg)}
+  .result-filters-card.is-collapsed>.entries-options-row{display:none}
+  .public-results-sort{display:inline-flex;align-items:center;gap:6px;color:#334155}
+  .public-results-sort svg{width:16px;height:16px;flex:none}
+  .login-results,.public-results-panel{padding:16px!important;border:1px solid #e1e8f2!important;border-radius:22px!important;background:linear-gradient(180deg,#f4f8ff,#fff 170px)!important;box-shadow:0 12px 30px -10px rgba(20,45,100,.18)!important}
+  .login-results .login-card-head,.public-results-head{gap:14px!important;margin:0 0 16px!important}
+  .login-results .login-card-icon,.public-results-head .login-card-icon{width:56px;height:56px;border:0!important;border-radius:16px;background:linear-gradient(145deg,#3a74ff,#0b3fd1)!important;box-shadow:0 8px 16px -4px rgba(29,78,216,.45)!important}
+  .login-results .login-card-head h1,.public-results-head h3{margin:0!important;font:800 24px/1.15 var(--font)!important;font-style:italic!important;letter-spacing:-.02em;color:#0b1533}
+  .login-results .login-card-head p,.public-results-head p{margin:3px 0 0!important;color:#5b6b85!important;font-size:13px!important;font-weight:500!important}
+
+  /* Club and race date: one soft box, side by side; then the orange button. */
+  .public-results-content .public-results-filter{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:0!important}
+  .public-results-content .public-results-filter::before{content:"";grid-row:1;grid-column:1/-1;border:1px solid #e1e8f2;border-radius:16px;background:#fff;box-shadow:0 4px 14px -8px rgba(20,45,100,.2)}
+  .public-results-content .public-results-filter>.field{grid-row:1;grid-column:1;position:relative;gap:8px;min-width:0;padding:12px}
+  .public-results-content .public-results-filter>.field+.field{grid-column:2}
+  .public-results-content .public-results-filter>.field+.field::before{content:"";position:absolute;left:0;top:14px;bottom:14px;border-left:1px solid #e6ecf4}
+  .public-results-content .public-results-filter>.field>span{color:#0b1533;font-size:14px;font-weight:700;line-height:1.2}
+  .public-results-content .public-results-filter>.field>span svg{width:19px;height:19px;color:#1e3a8a}
+  .public-results-content select,.public-results-content input[type=date]{min-height:46px!important;border:1px solid #b9c4d6!important;border-radius:12px!important;font-size:16px;font-weight:500;color:#0b1533;text-align:left;text-align-last:left;box-shadow:none!important}
+  .public-results-content .public-results-filter .form-actions{grid-column:1/-1;grid-row:2;margin:14px 0 0!important}
+  .public-results-content .public-results-show{width:100%;min-height:54px!important;gap:10px;border:0!important;border-radius:14px!important;background:linear-gradient(180deg,#ff8b2c,#ef5a00)!important;box-shadow:0 10px 20px -8px rgba(239,90,0,.55)!important;color:#fff!important;font-size:18px!important;font-weight:800!important}
+  .public-results-content .public-results-show svg{width:22px;height:22px}
+
+  /* Filter results card. */
+  .public-results-content .result-filters-card{margin:16px 0 14px;padding:14px!important;gap:12px;border:1px solid #e1e8f2!important;border-radius:18px!important;background:linear-gradient(180deg,#f2f6ff,#fff 74px)!important;box-shadow:0 6px 18px -10px rgba(20,45,100,.25)!important}
+  .public-results-content .result-filters-card .entries-card-head{gap:12px;margin:0}
+  .public-results-content .result-filters-card .entries-card-icon{width:46px;height:46px;border-radius:12px;background:#e3ecff;color:#1d4ed8}
+  .public-results-content .result-filters-card .entries-card-icon svg{width:24px;height:24px}
+  .public-results-content .result-filters-card h3{font:800 18px/1.2 var(--font)!important;color:#0b1533}
+  .public-results-content .result-filters-card .entries-card-head p{font-size:12.5px;line-height:1.35;color:#5b6b85}
+  .public-results-content .result-filters-card .entries-options-row{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px 10px!important}
+  .public-results-content .result-filters-card .entries-options-row>.field{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:6px!important;padding:0!important;border:0!important}
+  .public-results-content .result-filters-card .field>span:first-child{color:#0b1533;font-size:13px;font-weight:700;white-space:nowrap}
+  .public-results-content .result-filters-card select{min-height:42px!important;padding:0 22px 0 9px!important;background-position:right 6px center!important;font-size:13.5px!important;text-overflow:ellipsis}
+  .public-results-content .result-filters-card .entries-options-row>.result-filter-remarks{grid-column:1/-1;grid-template-columns:auto minmax(0,1fr)!important;align-items:center;gap:12px!important}
+  .public-results-content .result-filter-remarks .entry-remarks-options{gap:6px;min-height:46px;padding:6px;border:1px solid #cfd8e6;border-radius:12px;background:#fff}
+  .public-results-content .result-filter-remarks .entry-remarks-options label{min-height:32px;padding:0 12px 0 8px;border:1px solid #dbe3ee!important;border-radius:999px;font-size:13px;font-weight:700}
+  .public-results-content .result-filter-remarks .entry-remarks-options label:has(input:checked){border-color:#7ea2f0!important;background:#e8f0ff!important}
+
+  /* Races to show: a heading, then round chips. */
+  .public-results-content .race-checks{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;padding:0!important;border:0!important;background:none!important;box-shadow:none!important}
+  .public-results-content .race-checks>legend{float:left;width:100%;margin:0 0 4px;padding:0;color:#0b1533;font-size:15px!important;font-weight:800}
+  .public-results-content .race-checks>legend svg{width:20px;height:20px;color:#1e3a8a}
+  .public-results-content .race-checks .race-check{display:inline-flex;align-items:center;gap:8px;min-height:38px;margin:0;padding:0 14px 0 8px;border:1px solid #d5deec!important;border-radius:999px!important;background:#fff!important;color:#0b1533;font-size:13.5px;font-weight:800!important;box-shadow:0 2px 6px -4px rgba(20,45,100,.3)}
+  .public-results-content .race-checks .race-check:has(input:checked){border:1.5px solid #6f97ee!important;background:#e8f0ff!important}
+  .public-results-content .race-checks .race-check input,.public-results-content .result-filter-remarks input{appearance:none;-webkit-appearance:none;display:grid;place-items:center;flex:none;width:22px!important;height:22px!important;min-height:0!important;margin:0;padding:0;border:1.5px solid #b9c4d6;border-radius:50%;background:#fff;cursor:pointer}
+  .public-results-content .race-checks .race-check input:checked,.public-results-content .result-filter-remarks input:checked{border-color:#1d4ed8;background:#1d4ed8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E") center/14px no-repeat}
+
+  /* Clock history: a blue button; then the count and Sort. */
+  .public-results-content .public-results-toolbar:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr);justify-content:stretch;gap:16px;margin:0 0 12px}
+  .public-results-content .clock-history-open{position:relative;width:100%;min-height:56px!important;gap:12px;border:0!important;border-radius:14px!important;background:linear-gradient(180deg,#2f6bff,#1438b8)!important;box-shadow:0 10px 20px -8px rgba(29,78,216,.55)!important;color:#fff!important;font-size:18px!important;font-weight:800!important}
+  .public-results-content .clock-history-open svg{width:24px;height:24px}
+  .public-results-content .clock-history-chevron{display:block;position:absolute;right:18px;top:50%;transform:translateY(-50%);line-height:0}
+  .public-results-content .public-results-countrow{order:0;justify-content:space-between}
+  .public-results-content .public-results-countrow [data-public-results-count]{color:#64748b;font-size:14px;font-weight:500}
+  .public-results-content .public-results-sort select{min-height:32px!important;padding:0 22px 0 2px!important;border:0!important;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23334155' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 2px center/15px no-repeat!important;appearance:none;-webkit-appearance:none;color:#334155;font-size:13.5px!important;font-weight:600!important}
+
+  /* Race cards: icon tile, name and status, the release and clocked line, a chevron. */
+  .public-results-content .race-summaries{display:grid;gap:12px;margin:0 0 16px}
+  .public-results-content .race-summary{padding:12px 14px!important;border:1px solid #e1e8f2!important;border-radius:16px!important;background:#fff!important;box-shadow:0 4px 14px -8px rgba(20,45,100,.25)!important}
+  .public-results-content .race-summary>summary{padding-right:0!important;display:grid!important;grid-template-columns:44px minmax(0,1fr) auto 12px;grid-template-areas:"icon name status chev" "icon line line chev";align-items:center;gap:4px 10px}
+  .public-results-content .race-summary-icon{display:grid;grid-area:icon;place-items:center;width:44px;height:44px;border-radius:12px;background:#e6efff;color:#1d4ed8}
+  .public-results-content [data-race-summary]:nth-child(even) .race-summary-icon{background:#efeaff;color:#7c3aed}
+  .public-results-content .race-summary-icon svg{width:26px;height:26px}
+  .public-results-content .race-summary-name{grid-area:name;overflow:hidden;color:#0b1533;font-size:17px;font-weight:800;font-style:italic;white-space:nowrap;text-overflow:ellipsis}
+  .public-results-content .race-summary-status{grid-area:status;margin:0!important;padding:3px 10px!important;border:0!important;background:#e8f0ff!important;color:#1d4ed8!important;font-size:12px!important;font-weight:700!important}
+  .public-results-content .race-summary-status.is-closed{background:#e3f6ea!important;color:#15803d!important}
+  .public-results-content .race-summary-line{grid-area:line;display:flex;flex-wrap:wrap;align-items:center;gap:3px 9px;color:#475569;font-size:12.5px}
+  .public-results-content .race-summary-line>span{display:inline-flex;align-items:center;gap:6px}
+  .public-results-content .race-summary-line svg{display:block;width:16px;height:16px;color:#334155}
+  .public-results-content .race-summary-sep{display:none!important}
+  .public-results-content .race-summary>summary::after{content:""!important;position:static!important;grid-area:chev;grid-row:1/span 2;width:8px;height:8px;margin:0!important;border-right:2px solid #0b1533;border-bottom:2px solid #0b1533;align-self:center;transform:rotate(-45deg)}
+  .public-results-content .race-summary[open]>summary::after{transform:rotate(45deg)}
+  .public-results-content .race-summary[open]>summary{margin-bottom:10px}
+
+  /* The table: soft frame, light heading, yellow rank badges. */
+  .public-results-content [data-public-results-table] .table-scroll{border:1px solid #e1e8f2;border-radius:16px;background:#fff;box-shadow:0 4px 14px -8px rgba(20,45,100,.25)}
+  .public-results-content [data-public-results-table] th{border-bottom:1px solid #dde6f3!important;background:#eaf1ff!important;color:#0b1533!important;font-size:12px;font-weight:800}
+  .public-results-content [data-public-results-table] td{border-bottom:1px solid #eef2f7!important;border-top:0!important}
+  .public-results-content [data-public-results-table] tr{border:0!important;box-shadow:none!important;outline:0!important}
+  .public-results-content .th-sort-arrow{display:inline-grid;place-items:center;width:18px;height:18px;margin-left:4px;border-radius:50%;background:#d7deea;color:#fff;font-size:11px}
+  .public-results-content .public-rank{min-width:40px;height:30px;border:1.5px solid #0b1533!important;border-radius:9px;box-shadow:none!important;font-size:14px}
+}
