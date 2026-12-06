@@ -76,9 +76,8 @@ function db(): PDO
     static $pdo;
     if ($pdo === null) {
         $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', config('db_host'), (int)config('db_port'), config('db_name'));
-        // A busy host refuses connections above its limit (MySQL 1040 too many
-        // connections, 1203/1226 max_user_connections): wait a moment and try again,
-        // so a burst of clock-ins waits briefly instead of failing.
+        // A busy host refuses connections in a burst (too many open, socket busy):
+        // wait a moment and try again, so a burst of clock-ins waits instead of failing.
         $waits = [100, 200, 300, 500, 700, 1000, 1200];   // ms, about 4 s in all
         for ($try = 0; ; $try++) {
             try {
@@ -104,12 +103,14 @@ function db(): PDO
     }
     return $pdo;
 }
-// MySQL refused the connection only because too many are open (1040, 1203, 1226).
+// Retry a failed connection unless the settings are wrong (1044/1045 access denied,
+// 1049 unknown database, 2005 unknown host): too many connections (1040, 1203, 1226)
+// and a busy socket or server (2002, 2003, 2006, 2013, 1135...) pass after a moment.
 function db_connection_busy(PDOException $e): bool
 {
     $code = (int)($e->errorInfo[1] ?? 0);
     if (!$code && preg_match('/\[(\d{4})\]/', $e->getMessage(), $m)) $code = (int)$m[1];
-    return in_array($code, [1040, 1203, 1226], true);
+    return !in_array($code, [1044, 1045, 1049, 2005], true);
 }
 function q(string $sql, array $params = []): PDOStatement
 {

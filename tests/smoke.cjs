@@ -312,6 +312,13 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         const flags = await page.locator('[data-ov-flags]').innerText({ timeout: 5000 }).catch(() => '');
         if (rows.length !== 3 || !/^1\s+Alpha Loft\s+OV-1\s+1,000\.000\s+1\.0\s+900\.000\s+1\.3\s+2\.3\s+1,900\.000/.test(rows[0]) || !/^2\s+Beta Loft/.test(rows[1])) failures.push(`${name}: results table (${JSON.stringify(rows)})`);
         if (!/Alpha Loft\) and OV-1 \(Delta Loft/.test(flags)) failures.push(`${name}: ring under two lofts not flagged (${flags})`);
+        // A code no entry has: the page says which codes the laps do have; then back to SS.
+        const saveAs = async code => { await page.fill('[data-ov-form] [name=code]', code); await page.locator('[data-ov-form] [type=submit]').click(); await page.waitForTimeout(1200); };
+        await saveAs('ZZ');
+        const hint = await page.locator('[data-ov-empty]').innerText({ timeout: 5000 }).catch(() => '');
+        if (!/No entry has the code ZZ/.test(hint) || !/\bSS \(\d+\)/.test(hint)) failures.push(`${name}: empty standing does not list the codes (${hint})`);
+        await saveAs('SS');
+        if ((await page.locator('[data-ov-row]').count()) !== 3) failures.push(`${name}: back to SS, rows not shown again`);
       }
       if (wholeLoads.length) failures.push(`${name}: loads every ${[...new Set(wholeLoads)].join(' and ')} row (no race filter)`);
       console.log(`${failures.some(f => f.startsWith(name)) ? '✗' : '✓'} ${role} ${name}`);

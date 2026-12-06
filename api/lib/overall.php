@@ -98,7 +98,7 @@ function overall_compute(int $club, string $code, string $kind, array $laps): ar
         $race = row('SELECT id, name, lap, release_at_utc, status, requires_show_up FROM races WHERE id = ? AND club_id = ?', [$l['race_id'], $club]);
         $info = ['lap' => $i + 1, 'race_id' => (int)$l['race_id'], 'race_name' => $race['name'] ?? '(deleted race)', 'race_lap' => $race && $race['lap'] !== null ? (int)$race['lap'] : null,
             'cutoff' => (float)$l['cutoff'], 'points' => (float)$l['points'], 'released' => $race !== null && $race['release_at_utc'] !== null,
-            'release_at_utc' => $race ? format_value($race['release_at_utc'], 'timestamp') : null, 'found' => 0, 'valid' => 0, 'below' => 0, 'not_clocked' => 0];
+            'release_at_utc' => $race ? format_value($race['release_at_utc'], 'timestamp') : null, 'found' => 0, 'valid' => 0, 'below' => 0, 'not_clocked' => 0, 'entries' => 0, 'codes' => []];
         if ($race) {
             $entries = rows("SELECT e.id, e.pigeon_ring, e.remarks, e.distance_m, m.loft_name, c.received_at_utc, c.verification
                                FROM race_entries e JOIN members m ON m.id = e.member_id
@@ -106,7 +106,10 @@ function overall_compute(int $club, string $code, string $kind, array $laps): ar
                               WHERE e.race_id = ? ORDER BY e.id", [$race['id']]);
             $inLap = [];
             foreach ($entries as $e) {
-                if (!in_array($code, overall_tokens($e['remarks']), true)) continue;
+                $tokens = overall_tokens($e['remarks']);
+                foreach ($tokens as $t) $info['codes'][$t] = ($info['codes'][$t] ?? 0) + 1;
+                $info['entries']++;
+                if (!in_array($code, $tokens, true)) continue;
                 $loft = trim((string)$e['loft_name']); $ring = trim((string)$e['pigeon_ring']);
                 $key = overall_key_text($loft) . '|' . overall_key_text($ring);
                 if (isset($inLap[$key])) { $flags[] = "Lap {$info['lap']}: ring $ring ($loft) is entered twice with $code. The first entry is used; check the entries."; continue; }
@@ -129,6 +132,9 @@ function overall_compute(int $club, string $code, string $kind, array $laps): ar
                 $birds[$key]['laps'][$i] = ['entered' => true, 'clocked_speed' => $speed, 'ok' => $ok];
             }
         }
+        // The codes these entries do have (most used first), to explain an empty standing.
+        arsort($info['codes']);
+        $info['codes'] = (object)$info['codes'];
         $lapInfo[] = $info;
     }
     foreach ($ringLofts as $lofts) if (count($lofts) > 1) $flags[] = 'Ring ' . implode(' and ', array_values($lofts)) . ': the same ring under different lofts. Check the loft names.';

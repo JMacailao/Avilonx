@@ -100,10 +100,22 @@ export async function render(view) {
       <div class="results-actions"><button class="button secondary" type="button" data-ov-refresh>Recompute</button><button class="button secondary" type="button" data-ov-export>Export Excel</button><button class="button secondary" type="button" data-ov-print>Print / PDF</button></div></div>
       ${summary}${flags}
       <p class="small">${r.counts.birds} birds · ${r.counts.ranked} ranked${ko ? ` · ${r.counts.ko} K.O.` : ''}. Speeds in m/min; a blank lap means not entered, no clocking or below the cutoff.</p>
-      ${r.rows.length ? `<div class="table-scroll"><table class="overall-table"><thead>${head}</thead><tbody>${body}</tbody></table></div>` : `<p class="small">No entries with the code ${escapeHTML(r.entry_code)} in these laps yet.</p>`}`;
+      ${r.rows.length ? `<div class="table-scroll"><table class="overall-table"><thead>${head}</thead><tbody>${body}</tbody></table></div>` : emptyHint(r)}`;
     out.querySelector('[data-ov-refresh]').onclick = compute;
     out.querySelector('[data-ov-print]').onclick = () => window.print();
     out.querySelector('[data-ov-export]').onclick = exportExcel;
+  }
+
+  // Why no bird is listed: no entries yet, or the entries carry other codes.
+  function emptyHint(r) {
+    const code = escapeHTML(r.entry_code);
+    const entries = r.laps.reduce((n, l) => n + (l.entries || 0), 0);
+    if (!entries) return `<p class="small">No entries in these laps yet.</p>`;
+    const codes = {};
+    r.laps.forEach(l => Object.entries(l.codes || {}).forEach(([c, n]) => { codes[c] = (codes[c] || 0) + n; }));
+    const list = Object.entries(codes).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([c, n]) => `<strong>${escapeHTML(c)}</strong> (${n})`).join(', ');
+    return `<div class="notice" role="status" data-ov-empty><p><strong>No entry has the code ${code}.</strong> These laps have ${entries} ${entries === 1 ? 'entry' : 'entries'}${list ? `, with the codes ${list}` : ', and none has an entry code'}.</p>
+      <p class="small">A bird counts when its entry remarks include ${code} (for example ${code} or CR/${code}). Add the code under Race entries before the race is released, or set this category's entry code to one listed above.</p></div>`;
   }
 
   async function exportExcel() {
