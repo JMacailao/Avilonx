@@ -1,6 +1,6 @@
 import { supabase, escapeHTML, message, dbError, formatDate, ringLabel, pageUrl } from '../../../assets/js/shared.js';
 import { recentRaces, onlyIds, olderRacesNote, bindOlderRaces } from '../../../assets/js/recent-races.js';
-import { bindStickerScanner, stickerScannerDialogHtml } from '../../superadmin/stickers/shared.js';
+import { scanCameraHtml, bindScanBox } from '../../../assets/js/sticker-scan-box.js';
 import { birdPhotoUrls } from '../birds/photos.js';
 import { normalizeNfcUid, formatNfcUid, startPhoneNfc, NFC_HELP, readerHelperLink, listenForReaderKeys, listenForDeviceScans, usbReaderStatus } from '../../../assets/js/nfc.js';
 import { distanceMeters } from './entry-helpers.js';
@@ -42,7 +42,8 @@ export async function entriesPage(view,setPageCleanup=()=>{}) {
      <div class="reader-choice entries-reader-choice rfid-only" role="radiogroup" aria-label="Which RFID reader are you using?"><div class="reader-choice-options"><label><input type="radio" name="nfc_read_with" value="wireless"><span><strong>Wireless</strong> ESP8266</span></label><label><input type="radio" name="nfc_read_with" value="wired"><span><strong>Wired</strong> USB</span></label><label><input type="radio" name="nfc_read_with" value="phone"><span><strong>Android</strong> NFC</span></label></div></div>
      <div class="entries-tag-status rfid-only" data-tag-status hidden></div><small class="small usb-reader-status rfid-only" data-usb-status hidden></small>
      <div class="entries-row rfid-only"><label class="field"><span>NFC tag</span><div class="input-with-button"><input name="nfc_tag" maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Tap the tag on the reader"><button type="button" data-tap-nfc aria-label="Read NFC tag with this phone" title="Read NFC tag with this phone"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 9.5a4 4 0 0 1 0 5M11.5 7a8 8 0 0 1 0 10M15 4.5a12 12 0 0 1 0 15"/><circle cx="4.5" cy="12" r="1"/></svg></button></div></label><div class="field"><span>RFID tag expiry</span><div class="entries-expiry" data-race-expiry>—</div></div></div>
-     <label class="field"><span>Sticker reference number${stickerRule==='optional'?' <span class="small rfid-only">(optional for RFID entries)</span>':''}</span><div class="input-with-button"><input name="barcode" maxlength="120" inputmode="numeric" autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="Scan the barcode or type the number"><button data-sticker-scan-for="barcode" type="button" aria-label="Scan the sticker's reference barcode with camera" title="Scan reference barcode"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M10.5 9v6M13 9v6M16 9v6"/></svg></button></div></label>
+     <div class="entries-scan" data-entries-scan>${scanCameraHtml()}</div>
+     <label class="field"><span>Sticker reference number${stickerRule==='optional'?' <span class="small rfid-only">(optional for RFID entries)</span>':''}</span><input name="barcode" maxlength="120" inputmode="numeric" autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="Scan the barcode or type the number"></label>
      <details class="entries-reader-setup rfid-only"><summary>Reader setup</summary><small class="small" data-reader-choice-hint>Choose the reader, then tap the tag.</small><small class="small entry-field-hint">Windows with an ACR122U? ${readerHelperLink()}</small></details>
     </section>
    </div>
@@ -219,7 +220,8 @@ export async function entriesPage(view,setPageCleanup=()=>{}) {
   const tapFromReader=(uid,from,candidates)=>{if(entryForm.dataset.mode!=='rfid'&&birds){switchTab('rfid');message('RFID tag tapped: switched to RFID entries.','info');}handleTag(uid,from,candidates);};
   entryForm.elements.nfc_tag.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();const uid=normalizeNfcUid(entryForm.elements.nfc_tag.value);if(uid)handleTag(uid,'');else if(uid===null)message(NFC_HELP,'error');}});
   let stopEntryNfc=()=>{},nfcTimer=null,disposed=false;
-  view.insertAdjacentHTML('beforeend',stickerScannerDialogHtml());const stopStickerScanner=bindStickerScanner(view,entryForm);
+  // The camera box, as on Clocking: tap to scan; the reference number read is filled in.
+  const stopStickerScanner=bindScanBox(view.querySelector('[data-entries-scan]'),{onCode:code=>{entryForm.elements.barcode.value=code;entryForm.elements.barcode.dispatchEvent(new Event('input',{bubbles:true}));entryForm.elements.barcode.focus();message('Sticker read. Check the number, then save the entry.','info');}});
   // Only the reader chosen above fills the tag field.
   const readerChoice=()=>entryForm.querySelector('[name=nfc_read_with]:checked')?.value||'';
   const READER_KEY='avilonx.reader',readerHint=view.querySelector('[data-reader-choice-hint]');

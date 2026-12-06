@@ -1,4 +1,4 @@
-// Sticker scanning on the page itself (member Clocking → Sticker, club Clocking):
+// Sticker scanning on the page itself (member Clocking → Sticker, club Clocking, Race entries):
 // a camera box on top (tap to start; it reads the code, fills it in and stops by
 // itself), the code line with SEND beside it, and the answer under it.
 // Members: only what is inside the orange frame is read, and only a 6-digit
@@ -9,6 +9,16 @@ const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/+esm';
 
 // The box, the code line with SEND, and the answer. name: the input's name.
 export function scanBoxHtml({ name = 'barcode', id = 'scan-code', label = 'Scratch code', placeholder = 'Scan or type the code', attrs = '', maxlength = 120 } = {}) {
+  return `${scanCameraHtml()}
+    <div class="scan-send">
+      <label class="scan-send-field"><span>${escapeHTML(label)}</span><input id="${escapeHTML(id)}" name="${escapeHTML(name)}" required maxlength="${Number(maxlength)}" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="${escapeHTML(placeholder)}" ${attrs}></label>
+      <button class="scan-send-button" type="submit" data-scan-send>SEND</button>
+    </div>
+    <div class="scan-result" data-scan-result hidden></div>`;
+}
+
+// The camera box alone (Race entries: the code goes into the form's own sticker field).
+export function scanCameraHtml() {
   return `<div class="scan-box" data-scan-box>
       <button type="button" class="scan-box-start" data-scan-start aria-label="Start the camera to scan the sticker">
         <span class="scan-box-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 12h8M10 9v6M14 9v6"/></svg></span>
@@ -18,12 +28,7 @@ export function scanBoxHtml({ name = 'barcode', id = 'scan-code', label = 'Scrat
       <button type="button" class="scan-box-chip scan-box-stop" data-scan-stop hidden aria-label="Stop the camera">×</button>
       <button type="button" class="scan-box-chip scan-box-light" data-scan-light hidden aria-pressed="false">🔦 Light</button>
       <p class="scan-box-hint" data-scan-hint aria-live="polite">Tap to scan the sticker</p>
-    </div>
-    <div class="scan-send">
-      <label class="scan-send-field"><span>${escapeHTML(label)}</span><input id="${escapeHTML(id)}" name="${escapeHTML(name)}" required maxlength="${Number(maxlength)}" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="${escapeHTML(placeholder)}" ${attrs}></label>
-      <button class="scan-send-button" type="submit" data-scan-send>SEND</button>
-    </div>
-    <div class="scan-result" data-scan-result hidden></div>`;
+    </div>`;
 }
 
 const cameraMessage = error => {
