@@ -76,16 +76,26 @@ function db(): PDO
     static $pdo;
     if ($pdo === null) {
         $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', config('db_host'), (int)config('db_port'), config('db_name'));
-        try {
-            $pdo = new PDO($dsn, (string)config('db_user'), (string)config('db_pass'), [
-                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_EMULATE_PREPARES => false,
-                PDO::ATTR_STRINGIFY_FETCHES => false,
-            ]);
-        } catch (PDOException $e) {
-            error_log('AvilonX: cannot connect to MySQL: ' . $e->getMessage());
-            fail('Cannot connect to the database. Check api/config.php (database name, user, password) and that MySQL is running.', 'XX000', 500);
+        // A busy host refuses connections above its limit (MySQL 1040 too many
+        // connections, 1203/1226 max_user_connections): wait a moment and try again,
+        // so a burst of clock-ins waits briefly instead of failing.
+        $waits = [100, 200, 300, 500, 700, 1000, 1200];   // ms, about 4 s in all
+        for ($try = 0; ; $try++) {
+            try {
+                $pdo = new PDO($dsn, (string)config('db_user'), (string)config('db_pass'), [
+                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                    PDO::ATTR_EMULATE_PREPARES => false,
+                    PDO::ATTR_STRINGIFY_FETCHES => false,
+                ]);
+                break;
+            } catch (PDOException $e) {
+                $busy = db_connection_busy($e);
+                if ($busy && $try < count($waits)) { usleep(($waits[$try] + random_int(0, 100)) * 1000); continue; }
+                error_log('AvilonX: cannot connect to MySQL' . ($try ? " (after $try retries)" : '') . ': ' . $e->getMessage());
+                if ($busy) fail('The server is busy right now. Please try again in a moment.', '53300', 503);
+                fail('Cannot connect to the database. Check api/config.php (database name, user, password) and that MySQL is running.', 'XX000', 500);
+            }
         }
         $pdo->exec("SET time_zone = '+00:00'");
         // The same collation as the tables (database/avilonx.sql): some hosts (e.g.
@@ -93,6 +103,13 @@ function db(): PDO
         $pdo->exec('SET NAMES utf8mb4 COLLATE utf8mb4_general_ci');
     }
     return $pdo;
+}
+// MySQL refused the connection only because too many are open (1040, 1203, 1226).
+function db_connection_busy(PDOException $e): bool
+{
+    $code = (int)($e->errorInfo[1] ?? 0);
+    if (!$code && preg_match('/\[(\d{4})\]/', $e->getMessage(), $m)) $code = (int)$m[1];
+    return in_array($code, [1040, 1203, 1226], true);
 }
 function q(string $sql, array $params = []): PDOStatement
 {
@@ -168,12 +185,15 @@ function profile(): ?array
     $loaded = true;
     start_session();
     $uid = $_SESSION['uid'] ?? null;
-    if (!$uid) return null;
+    $ver = (int)($_SESSION['ver'] ?? 0);
+    if (!$uid) { session_write_close(); return null; }
     $p = row('SELECT p.*, u.session_version FROM app_profiles p JOIN auth_users u ON u.id = p.id WHERE p.id = ?', [$uid]);
-    if (!$p || (int)$p['session_version'] !== (int)($_SESSION['ver'] ?? 0) || !(int)($p['is_active'] ?? 1)) {
-        $_SESSION = [];
-        return null;
-    }
+    if (!$p || (int)$p['session_version'] !== $ver || !(int)($p['is_active'] ?? 1)) $_SESSION = [];
+    // The session file is locked while open: close it now, so the same person's other
+    // requests (a page loads several at once) do not wait for this one to finish.
+    // Sign-in, sign-out and password changes open it again to write.
+    session_write_close();
+    if (!$p || (int)$p['session_version'] !== $ver || !(int)($p['is_active'] ?? 1)) return null;
     $profile = $p;
     return $profile;
 }
