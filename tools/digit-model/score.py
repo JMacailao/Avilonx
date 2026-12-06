@@ -60,3 +60,12 @@ if __name__ == '__main__':
     acc = (guess == Y).mean(); sure = conf >= .8
     print(f'{" ".join(sys.argv[1:])}: {acc * 100:.2f}% right on {len(Y)} photo-like boxes ({empty} read as empty); '
           f'when sure (>=80%): {(guess[sure] == Y[sure]).mean() * 100:.2f}% right on {sure.mean() * 100:.0f}% of boxes')
+    # The clubs' own held-back boxes (samples_to_npy.py): the score that matters most.
+    import os
+    if os.path.exists('real.npy'):
+        RX = np.load('real.npy').astype(np.float32); RY = np.array([int(c) for c in open('real.txt').read().strip()])
+        rc = read(models, RX); rg = rc.argmax(1); rs = rc.max(1) >= .8
+        print(f'  club boxes: {(rg == RY).mean() * 100:.2f}% right on {len(RY)}; when sure: {(rg[rs] == RY[rs]).mean() * 100 if rs.any() else 0:.2f}% on {rs.mean() * 100:.0f}%')
+        for d in range(10):
+            m = RY == d
+            if m.any(): print(f'    {d}: {(rg[m] == d).mean() * 100:5.1f}% of {int(m.sum())}' + (f'  (most often read as {np.bincount(rg[m & (rg != d)], minlength=10).argmax()})' if (m & (rg != d)).any() else ''))

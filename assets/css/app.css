@@ -923,6 +923,7 @@ body.login-page{min-height:100vh;background:#f3f6f9}
 .entry-sheet-grid-note[hidden]{display:none}
 .entry-sheet-grid-note.is-ok{background:#e7f6ee;color:#11653a}
 .entry-sheet-grid-note.is-bad{background:#fff4dc;color:#8a5a00}
+.entry-sheet-grid-note.is-warn{background:#fff4dc;color:#8a5a00}
 .entry-sheet-cell{display:block;max-width:180px;max-height:64px;margin:0 0 6px;border:1px solid var(--line);border-radius:6px;background:#fff;object-fit:contain}
 .sheet-camera{width:min(760px,calc(100% - 16px));max-height:calc(100% - 16px);padding:12px;border:0;border-radius:16px;background:#0f1a16;color:#fff}
 .sheet-camera::backdrop{background:#000c}

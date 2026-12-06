@@ -137,8 +137,9 @@ export function classifyDigit(picture){
   return {digit,confidence:chances[digit],chances};
 }
 
-// Reads a box: {digit, confidence, chances} or null when the box is empty.
+// Reads a box: {digit, confidence, chances, picture} or null when the box is empty.
+// picture: the 28×28 picture read (kept for the handwriting samples, handwriting-samples.js).
 export function readDigitBox(canvas,box){
   const picture=boxTo28(canvas,box);
-  return picture?classifyDigit(picture):null;
+  return picture?{...classifyDigit(picture),picture}:null;
 }

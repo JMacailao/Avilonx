@@ -19,3 +19,4 @@ require __DIR__ . '/lib/member_clubs.php';
 require __DIR__ . '/lib/credits.php';
 require __DIR__ . '/lib/ops.php';
 require __DIR__ . '/lib/overall.php';
+require __DIR__ . '/lib/handwriting.php';

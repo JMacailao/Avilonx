@@ -4,3 +4,5 @@ node_modules/
 *.npy
 *.log
 __pycache__/
+real.txt
+avilonx-handwriting-*.json

@@ -1,11 +1,16 @@
 # Trains the handwritten digit reader of the AvilonX loading form.
 #   cd tools/digit-model && bash get-data.sh && python3 make_photo_train.py
+#   python3 samples_to_npy.py avilonx-handwriting-….json   (optional: the clubs' own boxes)
 #   python3 train.py . 10 7 model.npz 16 32 && python3 train.py . 10 11 model2.npz 16 32
 #   python3 score.py model.npz model2.npz      (compare with: python3 score.py current)
 #   python3 export.py . model.npz model2.npz
 # Arguments: folder, epochs, seed, output, channels of the two layers. Data: the
 # 60,000 MNIST training digits, digits in this computer's fonts, and the same
 # MNIST digits made to look like phone photos of form boxes (photo_sim.py).
+# Optional: EMNIST digits (data/emnist-digits-*.gz, see get-data.sh) and the
+# clubs' own boxes (data/real_train.npz from samples_to_npy.py), which are
+# repeated so they make up about a fifth of each epoch: the members' handwriting
+# counts more than MNIST's.
 # export.py turns the models into pages/admin/entries/digit-model.js; the reader averages them.
 import numpy as np, json, sys, time, os
 from PIL import Image, ImageDraw
@@ -14,6 +19,14 @@ sys.path.insert(0,D);from photo_sim import load_mnist
 X,Y,Xt,Yt=load_mnist(f'{D}/data');X=X.astype(np.float32)/255;Y=Y.astype(np.int64);Xt=Xt[:2000].astype(np.float32)/255;Yt=Yt[:2000].astype(np.int64)
 ph=np.load(f'{D}/data/photo_train.npz');PX,PY=ph['X'].astype(np.float32),ph['Y'].astype(np.int64)
 print('MNIST',X.shape,'photo-like',PX.shape)
+# EMNIST digits (240,000 more writers' digits; stored transposed in the files).
+if os.path.exists(f'{D}/data/emnist-digits-train-images-idx3-ubyte.gz'):
+    import gzip
+    EX=np.frombuffer(gzip.open(f'{D}/data/emnist-digits-train-images-idx3-ubyte.gz').read(),np.uint8,offset=16).reshape(-1,28,28).transpose(0,2,1)
+    EY=np.frombuffer(gzip.open(f'{D}/data/emnist-digits-train-labels-idx1-ubyte.gz').read(),np.uint8,offset=8)
+    keep=rng.permutation(len(EX))[:int(os.environ.get('EMNIST_COUNT','120000'))]
+    X=np.concatenate([X,EX[keep].astype(np.float32)/255]);Y=np.concatenate([Y,EY[keep].astype(np.int64)])
+    print('EMNIST digits added',len(keep))
 # Digits drawn in the fonts on this computer, so neat print-like writing reads
 # too. (Liberation Sans is left out: the browser test writes its digits in it.)
 import glob
@@ -33,6 +46,14 @@ if FX:
     X=np.concatenate([X]+[FX]*reps);Y=np.concatenate([Y]+[FY]*reps)
 NCLEAN=len(X)
 X=np.concatenate([X,PX]);Y=np.concatenate([Y,PY])
+# The clubs' own boxes: already as the website sees them, so only lightly moved
+# while training (REAL: their first index). Repeated to about a fifth of the data.
+REAL=len(X)
+if os.path.exists(f'{D}/data/real_train.npz'):
+    rt=np.load(f'{D}/data/real_train.npz');RX,RY=rt['X'].astype(np.float32),rt['Y'].astype(np.int64)
+    reps=max(1,int(len(X)*.25/max(1,len(RX))))
+    X=np.concatenate([X]+[RX]*reps);Y=np.concatenate([Y]+[RY]*reps)
+    print('club boxes',len(RX),'x',reps)
 print('font digits',len(FX),'training samples',len(X))
 import os
 # Optional check: boxes cut from a real photo (real.npy: N×28×28 made with prep.py, real.txt: their digits).
@@ -55,7 +76,23 @@ def styles(img, digit):
         mid = (ys.min() + ys.max()) // 2; row = xs[np.abs(ys - mid) <= 1]
         if len(row): c = int(row.mean()); d.line([(c - int(rng.integers(3, 6)), mid), (c + int(rng.integers(3, 6)), mid)], fill=255, width=w)
     return np.asarray(im, dtype=np.float32) / 255
+def elastic(img,alpha=None,sigma=4.):
+    """Bends the strokes a little, as a hand does (Simard et al. 2003): a smooth random field moves each pixel."""
+    alpha=rng.uniform(4,9) if alpha is None else alpha
+    def smooth(f):
+        k=np.exp(-np.arange(-8,9)**2/(2*sigma**2));k/=k.sum()
+        f=np.apply_along_axis(lambda r:np.convolve(r,k,'same'),0,f);return np.apply_along_axis(lambda r:np.convolve(r,k,'same'),1,f)
+    dx=smooth(rng.uniform(-1,1,(28,28)))*alpha;dy=smooth(rng.uniform(-1,1,(28,28)))*alpha
+    y,x=np.mgrid[0:28,0:28];sx=np.clip(x+dx,0,27);sy=np.clip(y+dy,0,27);x0=np.floor(sx).astype(int);y0=np.floor(sy).astype(int)
+    x1=np.minimum(x0+1,27);y1=np.minimum(y0+1,27);fx=sx-x0;fy=sy-y0
+    return img[y0,x0]*(1-fx)*(1-fy)+img[y0,x1]*fx*(1-fy)+img[y1,x0]*(1-fx)*fy+img[y1,x1]*fx*fy
+def light(img):
+    """A real box: moved a pixel, turned a few degrees, now and then bent."""
+    o=img if rng.random()<.5 else elastic(img,rng.uniform(2,5))
+    im=Image.fromarray((np.clip(o,0,1)*255).astype(np.uint8)).rotate(rng.uniform(-6,6),resample=Image.BILINEAR,translate=(int(rng.integers(-1,2)),int(rng.integers(-1,2))))
+    return np.asarray(im,dtype=np.float32)/255
 def aug(img):
+    if rng.random()<.3:img=elastic(img)
     a=rng.uniform(-14,14)*np.pi/180;sc=rng.uniform(.8,1.12);sh=rng.uniform(-.25,.25);sx=rng.uniform(.8,1.15)
     c,s=np.cos(a),np.sin(a);M=np.array([[c*sx,-s+sh],[s,c]])/sc;Mi=M
     t=np.array([13.5,13.5])-Mi@np.array([13.5+rng.uniform(-2,2),13.5+rng.uniform(-2,2)])
@@ -105,12 +142,12 @@ EP=int(sys.argv[2]) if len(sys.argv)>2 else 12
 for ep in range(EP):
     t0=time.time();lr=2e-3*(.5**(ep//4));order=rng.permutation(len(X));L=0
     for b in range(0,len(X),64):
-        ids=order[b:b+64];xb=np.stack([aug(styles(X[i],Y[i])) if i<NCLEAN or rng.random()<.5 else X[i] for i in ids])[:,None].astype(np.float32)
+        ids=order[b:b+64];xb=np.stack([aug(styles(X[i],Y[i])) if i<NCLEAN else light(X[i]) if i>=REAL else (aug(X[i]) if rng.random()<.5 else X[i]) for i in ids])[:,None].astype(np.float32)
         loss,G=step(xb,Y[ids]);L+=loss;t+=1
         for k in P:
             M[k]=.9*M[k]+.1*G[k];V[k]=.999*V[k]+.001*G[k]**2
             P[k]-=lr*(M[k]/(1-.9**t))/(np.sqrt(V[k]/(1-.999**t))+1e-8)
     check=''
-    if real is not None:pr=forward(real[:,None]).argmax(1);check=f' real {"".join(map(str,pr))} ({(pr==realY).sum()}/{len(realY)})'
+    if real is not None:pr=np.concatenate([forward(real[i:i+500,None]).argmax(1) for i in range(0,len(real),500)]);check=f' club boxes {(pr==realY).mean()*100:.1f}% ({(pr==realY).sum()}/{len(realY)})'
     print(f'epoch {ep} loss {L/(len(X)/64):.3f} test {acc(Xt,Yt):.3f}{check} {time.time()-t0:.0f}s',flush=True)
 np.savez(f'{D}/{OUT}',**P)

@@ -555,7 +555,7 @@ export async function readFormHandwriting(worker,page,rows,onProgress=()=>{},ink
     rows.forEach(row=>{
       const read=(row[key]||[]).map(box=>readDigitBox(page,box)).filter(Boolean);
       row[field]=read.map(r=>r.digit).join('');
-      row[`${field}_digits`]=read;// each box: {digit, confidence, chances} (for matching and the review)
+      row[`${field}_digits`]=read;// each box: {digit, confidence, chances, picture} (matching, the review, handwriting samples)
       row[confidence]=read.length?Math.round(Math.min(...read.map(r=>r.confidence))*100):0;
     });
     onProgress(label);

@@ -722,6 +722,15 @@ function client() {
   const again = await fetch(`${BASE}/api/index.php?r=auth/link&t=${token}`, { redirect: 'manual' });
   check(/pages\/login\//.test(again.headers.get('location') || ''), 'sign-in link works once');
 
+  // Handwriting samples (Scan race sheet): saved by the club, downloaded by the Super Admin.
+  const pic = Buffer.alloc(784, 0); pic[400] = 255; const pixels = pic.toString('base64');
+  const hw = await admin.rpc('save_handwriting_samples', { p_samples: [{ field: 'member', digit: '7', read: '1', confidence: 0.55, pixels }, { field: 'ring', digit: '3', read: '3', confidence: 0.99, pixels }, { field: 'ring', digit: 'x', pixels }, { field: 'ring', digit: '4', pixels: 'AAAA' }] });
+  check(hw.data?.saved === 2, `handwriting samples: good ones saved, bad ones skipped (${JSON.stringify(hw)})`);
+  check((await member.rpc('save_handwriting_samples', { p_samples: [{ field: 'member', digit: '1', pixels }] })).error?.code === '42501', 'handwriting samples: members cannot save');
+  check((await admin.rpc('handwriting_samples_export', {})).error?.code === '42501', 'handwriting samples: download is Super Admin only');
+  const hwOut = (await sup.rpc('handwriting_samples_export', { p_after_id: 0 })).data;
+  check(hwOut?.total === 2 && hwOut.misread === 1 && hwOut.samples?.[0]?.digit === '7' && Buffer.from(hwOut.samples[0].pixels, 'base64')[400] === 255, `handwriting samples: downloaded (${JSON.stringify({ total: hwOut?.total, misread: hwOut?.misread })})`);
+
   console.log(failures.length ? `FAILURES:\n${failures.map(f => ' - ' + f).join('\n')}` : 'All API checks passed.');
   process.exit(failures.length ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
