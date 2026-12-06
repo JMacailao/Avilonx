@@ -99,7 +99,7 @@ export async function render(view) {
     out.innerHTML = `<div class="panel-heading"><h3>${escapeHTML(r.category.name)} · ${escapeHTML(r.entry_code)}${ko ? ' · knockout' : ''}</h3>
       <div class="results-actions"><button class="button secondary" type="button" data-ov-refresh>Recompute</button><button class="button secondary" type="button" data-ov-export>Export Excel</button><button class="button secondary" type="button" data-ov-print>Print / PDF</button></div></div>
       ${summary}${flags}
-      <p class="small">${r.counts.birds} birds · ${r.counts.ranked} ranked${ko ? ` · ${r.counts.ko} K.O.` : ''}. Speeds in m/min; a blank lap means not entered, no clocking or below the cutoff.</p>
+      <p class="small">${r.counts.birds} birds · ${r.counts.ranked} ranked${ko ? ` · ${r.counts.ko} K.O.` : '.'} Speeds in m/min; a blank lap means not entered, no clocking or below the cutoff.</p>
       ${r.rows.length ? `<div class="table-scroll"><table class="overall-table"><thead>${head}</thead><tbody>${body}</tbody></table></div>` : emptyHint(r)}`;
     out.querySelector('[data-ov-refresh]').onclick = compute;
     out.querySelector('[data-ov-print]').onclick = () => window.print();
