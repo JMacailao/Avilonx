@@ -37,6 +37,17 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
     }
     const wide = await page.evaluate(() => [...document.querySelectorAll('body *')].filter(el => !el.closest('.table-scroll') && el.getBoundingClientRect().right > innerWidth + 1 && getComputedStyle(el).position !== 'fixed').map(el => `${el.tagName}.${el.className}`).slice(0, 5));
     const rows = await page.locator('[data-login-results] .table-scroll tbody tr').count();
+    // Clock history: a link on each race card, opening that race only (no separate button).
+    if (await page.locator('[data-open-clock-history]').count()) failures.push('login: the old Clock history button is still there');
+    const historyLink = page.locator('[data-login-results] .race-history-link').first();
+    if (await historyLink.count()) {
+      const raceName = await historyLink.getAttribute('data-race-history');
+      await historyLink.click();
+      const shown = await page.locator('[data-public-clock-history] .clock-history-race > summary > span:first-child').allTextContents();
+      const open = await page.locator('[data-clock-history-dialog]').evaluate(d => d.open);
+      if (!open || shown.length !== 1 || shown[0] !== raceName) failures.push(`login: a race card's Clock history link should open that race only (${JSON.stringify({ open, raceName, shown })})`);
+      await page.locator('[data-close-clock-history]').click();
+    } else failures.push('login: no Clock history link on the race cards');
     // Form text under 16px makes iPhone zoom in on tap (the page then slides sideways).
     const tiny = await page.evaluate(() => [...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea')]
       .filter(el => el.getBoundingClientRect().width && parseFloat(getComputedStyle(el).fontSize) < 16).map(el => `${el.name || el.type} ${getComputedStyle(el).fontSize}`));

@@ -384,6 +384,7 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
   .login-results .login-card-head h1,.public-results-head h3{font-size:28px!important}
   .public-results-content{display:flex;flex-direction:column;gap:18px}
   .public-results-content>*{margin:0!important}
+  .public-results-content>dialog{margin:auto!important}
   .public-results-content>[data-public-result-filters]:empty,.public-results-content>[data-public-race-checks]:empty{display:none}
   /* Club, race date and Show results on one row. */
   .public-results-content .public-results-filter{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(180px,.8fr)!important;align-items:end;column-gap:14px!important}
@@ -450,9 +451,6 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
   .login-hero-trophy{flex:none;display:grid;place-items:center;width:56px;height:56px;border-radius:16px;background:#ffffff22;box-shadow:inset 0 0 0 1px #ffffff40}
   .login-hero-trophy svg{width:28px;height:28px}
   .login-grid>.login-results>.login-card-head{display:none!important}
-  /* With the title in the banner, Clock history keeps the top of the card to itself. */
-  .login-grid>.login-results:has(.public-results-toolbar:not([hidden])){padding-top:92px!important}
-  .login-grid>.login-results .clock-history-open{top:24px!important}
 }
 .login-hero-results{display:none}
 .login-header-actions{display:flex;align-items:center;gap:12px}
@@ -472,3 +470,8 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
 @media (pointer:coarse){
   html body :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]),select,textarea){font-size:16px!important}
 }
+
+/* Clock history: a link on each race card (opens that race's clock-ins in a pop-up). */
+.race-history-link{display:inline-flex;align-items:center;gap:5px;color:#1d4ed8!important;font-weight:700;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+.race-history-link:hover{color:#0b3fd1!important}
+.race-history-link svg{width:15px;height:15px;flex:none}
