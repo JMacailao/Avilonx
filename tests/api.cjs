@@ -656,7 +656,7 @@ function client() {
   // exact entry code (CR/SS counts for SS, OC does not), rank by points then speed.
   const ov = {};
   for (const [k, loft] of [['A', 'Alpha Loft'], ['B', 'Beta Loft'], ['D', 'Delta Loft']]) ov[k] = (await admin.q('members', 'insert', { values: { member_no: `OV-${k}`, full_name: `Overall ${k}`, loft_name: loft, latitude: 14, longitude: 121 }, returning: 'id', single: 'single' })).data?.id;
-  for (const n of [701, 702, 703]) await sup.rpc('superadmin_register_sticker', { p_barcode_number: `00000${n}`, p_scratch_code: `${n}${n}` });
+  for (const n of [701, 702, 703, 704]) await sup.rpc('superadmin_register_sticker', { p_barcode_number: `00000${n}`, p_scratch_code: `${n}${n}` });
   const lapRace = async name => (await admin.q('races', 'insert', { values: { name, race_point_id: 1, release_location: 'Batangas', release_latitude: 13.9, release_longitude: 121.05, status: 'draft', is_practice: true, requires_bonding: false }, returning: 'id', single: 'single' })).data?.id;
   const L1 = await lapRace('Overall lap 1'), L2 = await lapRace('Overall lap 2'), L3 = await lapRace('Overall lap 3');
   const ovEntry = async (race, member, ring, sticker, remarks, minutes) => {
@@ -664,7 +664,7 @@ function client() {
     if (e.error) failures.push(`overall entry ${ring}: ${e.error.message}`);
     return { id: e.data?.id, ring, minutes };
   };
-  const lap1 = [await ovEntry(L1, ov.A, 'OV-1', 701, ['SS'], 60), await ovEntry(L1, ov.B, 'OV-2', 702, ['CR/SS'], 80), await ovEntry(L1, ov.D, 'OV-9', 703, ['OC'], 50)];
+  const lap1 = [await ovEntry(L1, ov.A, 'OV-1', 701, ['SS'], 60), await ovEntry(L1, ov.B, 'OV-2', 702, ['CR/SS'], 80), await ovEntry(L1, ov.D, 'OV-9', 703, ['OC'], 50), await ovEntry(L1, 1, 'OV-5', 704, ['SS'], 75)];   // member 1 = Ana (has a login)
   const lap2 = [await ovEntry(L2, ov.A, 'OV-1', 701, ['SS'], 66.6666667), await ovEntry(L2, ov.B, 'OV-2', 702, ['SS'], 70.5882353)];
   await ovEntry(L3, ov.D, 'ov-1 ', 703, ['ss'], 1);   // the same ring under another loft
   const ovRelease = Date.UTC(2026, 0, 4, 0, 0, 0);
@@ -686,12 +686,30 @@ function client() {
   const res = (await staff.rpc('admin_overall_results', { p_id: ss?.id })).data;
   const byRing = (rows, ring, loft) => rows?.find(r => r.ring === ring && r.loft_name === loft);
   const a = byRing(res?.rows, 'OV-1', 'Alpha Loft'), b = byRing(res?.rows, 'OV-2', 'Beta Loft'), d = byRing(res?.rows, 'OV-1', 'Delta Loft');
-  check(res?.rows?.length === 3 && !res.rows.some(r => r.ring === 'OV-9'), `overall: only entries with the code SS (CR/SS yes, OC no) (${res?.rows?.map(r => r.ring + '/' + r.loft_name)})`);
+  check(res?.rows?.length === 4 && !res.rows.some(r => r.ring === 'OV-9'), `overall: only entries with the code SS (CR/SS yes, OC no) (${res?.rows?.map(r => r.ring + '/' + r.loft_name)})`);
   check(a?.rank === 1 && a.total_points === 2.3 && Math.abs(a.total_speed - 1900) < 0.01 && a.laps[0].speed === 1000 && a.laps[1].points === 1.3, `overall: valid laps add points and speed (${JSON.stringify(a)})`);
   check(b?.rank === 2 && b.total_points === 1.3 && b.laps[0].speed === null && b.laps[0].note === 'below cutoff' && Math.abs(b.total_speed - 850) < 0.01, `overall: below the cutoff stays blank (${JSON.stringify(b)})`);
   check(d && d.rank === null && d.total_points === 0 && d.laps[2].note === 'not raced yet' && d.laps[0].note === 'not entered', `overall: no points, no rank (${JSON.stringify(d)})`);
-  check(a?.laps[2].note === null && res?.laps[2].found === 1 && res?.laps[2].released === false && res.laps[0].found === 2 && res.laps[0].valid === 1 && res.laps[0].below === 1, `overall: lap summary, an unreleased lap does not count (${JSON.stringify(res?.laps)})`);
+  check(a?.laps[2].note === null && res?.laps[2].found === 1 && res?.laps[2].released === false && res.laps[0].found === 3 && res.laps[0].valid === 2 && res.laps[0].below === 1, `overall: lap summary, an unreleased lap does not count (${JSON.stringify(res?.laps)})`);
   check(res?.flags?.length === 1 && /OV-1 \(Alpha Loft\) and OV-1 \(Delta Loft\)/.test(res.flags[0]), `overall: one ring under two lofts is flagged (${JSON.stringify(res?.flags)})`);
+  // Members: their clubs' categories, and only their own birds with the rank among all.
+  check((await admin.rpc('member_overall_categories')).error?.code === '42501', 'member overall results: member accounts only');
+  const myCats = (await member.rpc('member_overall_categories')).data || [];
+  check(myCats.some(c => c.id === ss?.id && c.name === 'SUPERSET' && c.entry_code === 'SS' && c.laps === 3 && c.club_name), `member sees the club's overall categories (${JSON.stringify(myCats)})`);
+  const myOv = (await member.rpc('member_overall_results', { p_id: ss?.id })).data;
+  const anaRow = myOv?.rows?.[0];
+  check(myOv?.rows?.length === 1 && anaRow.ring === 'OV-5' && anaRow.rank === 3 && anaRow.total_points === 1 && Math.abs(anaRow.total_speed - 800) < 0.01 && anaRow.laps[1].note === 'not entered', `member overall: only their own bird, ranked among all (${JSON.stringify(myOv?.rows)})`);
+  check(myOv?.counts?.ranked === 3 && myOv.counts.birds === 4 && !('flags' in mine) && !('member_id' in (anaRow || {})) && !('codes' in (myOv.laps?.[0] || {})) && myOv.category?.club_name, `member overall: counts for "#3 of 3", no admin checks or other members (${JSON.stringify(myOv)})`);
+  // Ana is in the other club too: its categories show while that club is On, not when Off.
+  const theirCat = (await other.rpc('admin_save_overall_category', { p_name: 'OTHER SET', p_entry_code: 'SS', p_laps: [{ race_id: otherRace?.id, cutoff: 800, points: 1 }] })).data;
+  const theirs = (await member.rpc('member_overall_results', { p_id: theirCat?.id })).data;
+  check(theirCat?.id && (await member.rpc('member_overall_categories')).data?.some(c => c.id === theirCat.id) && theirs?.rows?.length === 0, `member overall: a club the member is in (On) shows, none of their birds (${JSON.stringify(theirs)})`);
+  await member.rpc('member_set_club_on', { p_club_id: 2, p_on: false });
+  check((await member.rpc('member_overall_results', { p_id: theirCat?.id })).error?.code === '22023' && !(await member.rpc('member_overall_categories')).data?.some(c => c.id === theirCat?.id), 'member overall: a club switched Off is refused');
+  await member.rpc('member_set_club_on', { p_club_id: 2, p_on: true });
+  check((await member.rpc('member_overall_results', { p_id: 99999999 })).error?.code === '22023', 'member overall: an unknown category is refused');
+  await other.rpc('admin_delete_overall_category', { p_id: theirCat?.id });
+  check((await visitor.rpc('member_overall_categories')).error, 'member overall: signed-in members only');
   const ko = (await admin.rpc('admin_overall_results', { p_entry_code: 'SS', p_kind: 'knockout', p_laps: ovLaps })).data;
   const koB = byRing(ko?.rows, 'OV-2', 'Beta Loft'), koA = byRing(ko?.rows, 'OV-1', 'Alpha Loft');
   check(koA?.status === 'live' && koA.rank === 1 && koB?.status === 'ko' && koB.ko_lap === 1 && koB.rank === null && koB.laps[1].note === 'K.O.' && koB.total_points === 0 && ko.rows[ko.rows.length - 1].status === 'ko', `overall knockout: below cutoff = K.O. from that lap, at the bottom (${JSON.stringify(ko?.rows)})`);

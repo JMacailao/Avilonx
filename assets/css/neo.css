@@ -505,3 +505,43 @@ html body .cbx-search input{flex:1;min-width:0;width:auto;min-height:38px!import
 .is-sheet .cbx-option{min-height:46px;font-size:15px}
 @media (pointer:coarse){html body .cbx-search input{font-size:16px!important}}
 @media print{.cbx-pop,.cbx-backdrop{display:none!important}}
+
+/* ---- Member Overall results (pages/member/overall): own birds' rank per category ---------- */
+.my-overall-bar{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px 16px;margin:0 0 16px}
+.my-overall-head h3{margin:0 0 2px;font-size:20px}
+.my-overall-head>p{margin:0 0 10px}
+.my-overall-laps{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px;padding:0;list-style:none}
+.my-overall-laps li{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;padding:5px 10px;border:1px solid #d5deec;border-radius:999px;background:#f6f9ff;font-size:13px}
+.my-overall-laps li span{color:#64748b;font-size:12px}
+.my-overall-table td.muted{color:#94a3b8}
+.my-overall-table tr.is-ko td{background:#fef3f2}
+.my-overall-empty{padding:18px;border:1px dashed #cbd5e1;border-radius:14px;text-align:center}
+.my-overall-empty p{margin:4px 0}
+.mo-cards{display:none}
+.mo-card{min-width:0;padding:12px 14px;border:1px solid #e1e8f2;border-radius:16px;background:#fff;box-shadow:0 4px 14px -8px rgba(20,45,100,.25)}
+.mo-card.is-ko{background:#fff7f6;border-color:#f3c4bf}
+.mo-top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px}
+.mo-rank{display:grid;place-items:center;min-width:46px;height:46px;padding:0 6px;border-radius:14px;background:#e8f0ff;color:#1d4ed8;font-size:17px;font-weight:900}
+.mo-rank.is-gold{background:#fde68a;color:#7a4b00}
+.mo-rank.is-silver{background:#e2e8f0;color:#334155}
+.mo-rank.is-bronze{background:#f5d0b0;color:#7c3a10}
+.mo-rank.is-none{background:#f1f5f9;color:#94a3b8}
+.mo-rank.is-ko{background:#fee2e2;color:#b42318;font-size:13px}
+.mo-who{min-width:0}
+.mo-who b,.mo-who span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mo-who b{font-size:16px;font-weight:800}
+.mo-who span{color:#64748b;font-size:13px}
+.mo-total{text-align:right}
+.mo-total b{display:block;font-size:16px;font-weight:900;color:#0b1533}
+.mo-total span{color:#64748b;font-size:12px;white-space:nowrap}
+.mo-standing{margin:8px 0 6px;font-weight:800;color:#1d4ed8}
+.mo-card.is-ko .mo-standing{color:#b42318}
+.mo-lap-list{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.mo-lap-list li{display:flex;justify-content:space-between;gap:10px;padding:5px 8px;border-radius:8px;background:#f6f8fb;color:#64748b;font-size:13px}
+.mo-lap-list li.is-ok{background:#ecfdf3;color:#166534;font-weight:600}
+.mo-lap-list li span:first-child{font-weight:700;color:#0b1533}
+@media screen and (max-width:720px){
+  .my-overall-bar{grid-template-columns:minmax(0,1fr)}
+  .my-overall .my-overall-table{display:none!important}
+  .mo-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+}

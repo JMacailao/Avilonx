@@ -46,6 +46,7 @@ const ICON_PATHS={bill:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M
   tick:'<path d="m5 12.5 4.2 4.2L19 7"/>',
   wifi:'<path d="M4 9.5a12 12 0 0 1 16 0M7 12.8a7.5 7.5 0 0 1 10 0M10 16a3 3 0 0 1 4 0"/><path d="M12 19h.01"/>',
   trend:'<path d="m4 17 5.5-5.5 3.5 3.5L20 8"/><path d="M14.5 8H20v5.5"/>',
+  trophy:'<path d="M8 4h8v5a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6M10 17h4"/>',
   history:'<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9"/><path d="M12 8v4.3l2.8 1.7"/>',
   signout:'<path d="M10 5H6a1.5 1.5 0 0 0-1.5 1.5v11A1.5 1.5 0 0 0 6 19h4"/><path d="M14 8l4 4-4 4M18 12H9"/>',
   sticker:'<path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M10.5 9v6M13 9v6M16 9v6"/>',
@@ -74,7 +75,7 @@ function adminNav(active,canManageAccounts) {
   ],active);
 }
 function memberNav(active) {
-  return navGroups([['',[['dashboard','My races','pages/member/dashboard/index.html','home'],['history','My clocking history','pages/member/history/index.html','history'],['clocking','Clocking','pages/member/clocking/index.html','clocking'],['pigeons','My pigeons','pages/member/pigeons/index.html','bird'],['coordinates','My coordinates','pages/member/coordinates/index.html','pin'],['results','Results','pages/member/results/index.html','trend'],['settings','Settings','pages/member/settings/index.html','settings']]]],active);
+  return navGroups([['',[['dashboard','My races','pages/member/dashboard/index.html','home'],['history','My clocking history','pages/member/history/index.html','history'],['clocking','Clocking','pages/member/clocking/index.html','clocking'],['pigeons','My pigeons','pages/member/pigeons/index.html','bird'],['coordinates','My coordinates','pages/member/coordinates/index.html','pin'],['results','Results','pages/member/results/index.html','trend'],['overall','Overall results','pages/member/overall/index.html','trophy'],['settings','Settings','pages/member/settings/index.html','settings']]]],active);
 }
 // Phones: the four main pages of each role, plus More, which opens the full
 // menu (every page, language and sign out). Same links as the sidebar.
@@ -136,6 +137,7 @@ async function renderPage(view,role,identity,page=body.dataset.view,setCleanup=f
   else if(page==='member-clocking'&&role==='member'){const pageModule=await import('../../pages/member/clocking/page.js');await pageModule.render(view,identity,setCleanup);}
   else if(page==='history'&&role==='member'){const pageModule=await import('../../pages/member/history/page.js');await pageModule.render(view,identity);}
   else if(page==='member-results'&&role==='member'){const pageModule=await import('../../pages/member/results/page.js');await pageModule.render(view,identity);}
+  else if(page==='member-overall'&&role==='member'){const pageModule=await import('../../pages/member/overall/page.js');await pageModule.render(view,identity);}
   else if(page==='my-pigeons'&&role==='member'){const pageModule=await import('../../pages/member/pigeons/page.js');await pageModule.render(view,identity);}
   else if(page==='my-coordinates'){const pageModule=await import('./my-coordinates.js');pageModule.render(view);}
   else if(page==='member-settings'&&role==='member'){const pageModule=await import('../../pages/member/settings/page.js');await pageModule.render(view,identity);}
@@ -351,6 +353,14 @@ const routes=[
     "view": "member-results",
     "role": "member",
     "active": "results"
+  },
+  {
+    "path": "pages/member/overall/index.html",
+    "documentTitle": "Overall results \u00b7 AvilonX Clocking",
+    "title": "Overall results",
+    "view": "member-overall",
+    "role": "member",
+    "active": "overall"
   },
   {
     "path": "pages/admin/coordinates/index.html",
