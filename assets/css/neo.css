@@ -272,7 +272,7 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
 
 /* ---- Results: one soft design for the public results (login page, member Results) ----------- */
 /* Other filter cards (club Results, My results) keep their old look on wider screens. */
-.race-summary-icon,.race-summary-line svg,.clock-history-chevron,.race-pick{display:none}
+.race-summary-icon,.race-summary-line svg,.clock-history-chevron{display:none}
 .public-results-countrow{order:-1;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .public-results-countrow [data-public-results-count]{color:#64748b;font-size:12px;font-weight:600}
 @media (min-width:721px){
@@ -398,10 +398,7 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
   .public-results-content .result-filters-card .entries-options-row>.result-filter-remarks{grid-column:auto;grid-template-columns:minmax(0,1fr)!important;gap:6px!important}
   /* Races to show: a dropdown. */
   .public-results-content .race-checks{display:none!important}
-  .public-results-content .race-pick{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
-  .public-results-content .race-pick>span{display:flex;align-items:center;gap:8px;color:#0b1533;font-size:14px;font-weight:800}
-  .public-results-content .race-pick>span svg{width:18px;height:18px;color:#1e3a8a}
-  .public-results-content .race-pick select{width:260px!important;max-width:100%;min-height:42px!important;font-size:14px!important;font-weight:600!important}
+  .public-results-content .race-pick select{width:260px!important}
   /* Race cards side by side, their two lines stacked. */
   .public-results-content .race-summaries{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
   .public-results-content .race-summary-line{flex-direction:column;align-items:flex-start;gap:2px}
@@ -475,3 +472,9 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
 .race-history-link{display:inline-flex;align-items:center;gap:5px;color:#1d4ed8!important;font-weight:700;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
 .race-history-link:hover{color:#0b3fd1!important}
 .race-history-link svg{width:15px;height:15px;flex:none}
+
+/* Races to show: one dropdown on every screen (phones: full width under its label). */
+.race-pick{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 14px}
+.race-pick>span{display:flex;align-items:center;gap:8px;color:#0b1533;font-size:14px;font-weight:800}
+.race-pick>span svg{width:18px;height:18px;color:#1e3a8a}
+.race-pick select{width:100%!important;max-width:100%;min-height:44px!important;font-weight:600!important}

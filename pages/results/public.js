@@ -1,7 +1,7 @@
 import { supabase, escapeHTML, formatDate, number, tableRows, distanceKm, formatDateSeconds, raceSummaryHtml } from '../../assets/js/shared.js';
 import { formatNfcUid } from '../../assets/js/nfc.js';
 import { resultCardsHtml, cardStatus } from '../../assets/js/result-cards.js';
-import { resultFiltersHtml, readResultFilters, filterArgs, raceChecksHtml, uncheckedRaces } from '../../assets/js/result-filters.js';
+import { resultFiltersHtml, readResultFilters, filterArgs } from '../../assets/js/result-filters.js';
 
 const ic = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const USERS_ICON = ic('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.7-3.6 3.2-5.5 6.5-5.5s5.8 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.6.7 2.6 2.4 3 5.2"/>');
@@ -12,7 +12,7 @@ const SORT_ICON = ic('<path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4M13.5 7.5 17
 // The Sort list: the same sorts as the column headings.
 const SORTS = [['speed_m_per_min', -1, 'Speed (fastest)'], ['rank', 1, 'Rank'], ['arrival_at_utc', 1, 'Arrival (earliest)'], ['arrival_at_utc', -1, 'Arrival (latest)'], ['race_name', 1, 'Race (A–Z)'], ['loft_name', 1, 'Loft (A–Z)'], ['distance_m', -1, 'Distance (longest)']];
 const FLAG_ICON = ic('<path d="M5 21V4h13l-2.5 4.5L18 13H5"/><path d="M9 4v9M13 4v9M5 8.5h13"/>');
-// Races to show as a dropdown: all races, or one; a mix ticked on a phone shows as "2 of 3 races".
+// Races to show as a dropdown (phones too): all races, or one.
 function racePickHtml(names, offRaces) {
   if (names.length < 2) return '';
   const shown = names.filter(n => !offRaces.has(n));
@@ -49,9 +49,8 @@ async function mountPublicResults(panel,options={}) {
   const checksBox=panel.querySelector('[data-public-race-checks]');
   // Every race of the day: those with a header (summaries) and those with results.
   const names=[...new Set([...summaryNames,...rows.map(r=>r.race_name)])];
-  checksBox.innerHTML=raceChecksHtml(names,offRaces)+racePickHtml(names,offRaces);
-  checksBox.querySelectorAll('input[type=checkbox]').forEach(b=>b.onchange=()=>{offRaces=uncheckedRaces(checksBox);draw();});
-  // Wider screens: one dropdown (all races, or one) in place of the check boxes.
+  checksBox.innerHTML=racePickHtml(names,offRaces);
+  // Every screen size: one dropdown (all races, or one).
   const pick=checksBox.querySelector('[data-race-pick] select');
   if(pick)pick.onchange=()=>{if(pick.value==='__some')return;offRaces=new Set(pick.value?names.filter(n=>n!==pick.value):[]);draw();};
   // The race headers above the table: only the races ticked.
