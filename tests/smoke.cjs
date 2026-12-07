@@ -62,10 +62,9 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
     await page.evaluate(() => { const b = document.querySelector('.result-card-who b'); if (b) b.textContent = 'BATANGAS KASTILA LOFT – LASPIÑAS CITY PIGEON RACING TEAM'; });
     const wideCards = await page.evaluate(() => [...document.querySelectorAll('.result-card')].filter(c => c.offsetParent && c.getBoundingClientRect().right > innerWidth).length);
     if (wideCards) failures.push(`login on a 320px phone: ${wideCards} result cards are wider than the screen`);
-    // The race check boxes on a touch phone: compact chips, no big gaps between rows.
-    const chipRows = await page.locator('[data-login-results] [data-race-checks] label').evaluateAll(ls => ls.map(l => { const r = l.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }));
-    const chipTops = [...new Set(chipRows.map(r => r[0]))].sort((a, b) => a - b);
-    if (chipRows.length < 2 || chipRows.some(r => r[1] > 44) || chipTops.some((t, i) => i && t - chipTops[i - 1] > 52)) failures.push(`login: race check boxes have big gaps on a phone (${JSON.stringify(chipRows)})`);
+    // Races to show on a phone: the same dropdown as on wide screens (no check boxes).
+    const phonePick = await page.evaluate(() => { const box = document.querySelector('[data-login-results]'); const sel = box.querySelector('[data-race-pick] select'); return { pick: Boolean(sel && sel.offsetParent), options: sel ? sel.options.length : 0, checks: box.querySelectorAll('[data-race-checks]').length, wider: sel ? sel.getBoundingClientRect().right > innerWidth : false }; });
+    if (!phonePick.pick || phonePick.options < 3 || phonePick.checks || phonePick.wider) failures.push(`login on a phone: Races to show should be a dropdown (${JSON.stringify(phonePick)})`);
     console.log(`${!rows || wide.length ? '✗' : '✓'} visitor login (phone, results shown)`);
     await phone.close();
   }
@@ -208,12 +207,12 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
           if (!/^1 filter on/.test(filtersOn)) failures.push(`${name}: the filter card does not count the filters on (${filtersOn})`);
           const pubText = await pub.innerText().catch(() => '');
           if (!/PH-YB-1/.test(pubText) || /PH-OC-1/.test(pubText)) failures.push(`${name}: public results filter by category (${pubText.slice(0, 300)})`);
-          // More than one race that day: on wider screens a dropdown chooses which races show.
+          // More than one race that day: a dropdown chooses which races show.
           await pub.locator('[data-public-result-filters] select[name=category]').selectOption('').catch(() => {});
           await page.waitForTimeout(800);
           const pick = pub.locator('[data-race-pick] select');
           const nRaces = await pick.locator('option').count().catch(() => 0);
-          if (await pub.locator('[data-race-checks]').isVisible().catch(() => false)) failures.push(`${name}: race check boxes show on a wide screen (the dropdown is for wide screens)`);
+          if (await pub.locator('[data-race-checks]').isVisible().catch(() => false)) failures.push(`${name}: race check boxes show (Races to show is a dropdown)`);
           await pick.selectOption({ label: 'Cat Race' }).catch(() => {});
           await page.waitForTimeout(300);
           const onlyCat = await pub.locator('.table-scroll').innerText().catch(() => '');
@@ -229,10 +228,9 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         // On a phone, results are compact cards (assets/js/result-cards.js); the tables hide.
         await page.setViewportSize({ width: 390, height: 800 });
         await page.waitForTimeout(300);
-        // UI: the race check boxes are compact chips (no big gaps between rows).
-        const chipRows = await page.locator('[data-member-public-results] [data-race-checks] label').evaluateAll(ls => ls.map(l => { const r = l.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }));
-        const tops = [...new Set(chipRows.map(r => r[0]))].sort((a, b) => a - b);
-        if (!chipRows.length || chipRows.some(r => r[1] > 40) || tops.some((t, i) => i && t - tops[i - 1] > 48)) failures.push(`${name}: race check boxes have big gaps (${JSON.stringify(chipRows)})`);
+        // Races to show on a phone: the dropdown, not check boxes.
+        const memberPick = await page.evaluate(() => { const box = document.querySelector('[data-member-public-results]'); const sel = box?.querySelector('[data-race-pick] select'); return { pick: Boolean(sel && sel.offsetParent), checks: box ? box.querySelectorAll('[data-race-checks]').length : -1 }; });
+        if (!memberPick.pick || memberPick.checks) failures.push(`${name}: Races to show on a phone should be a dropdown (${JSON.stringify(memberPick)})`);
         const phone = await page.evaluate(() => ['[data-member-public-results]', '[data-my-results]'].map(box => ({
           cards: [...document.querySelectorAll(`${box} .result-card`)].filter(c => c.offsetParent).length,
           tables: [...document.querySelectorAll(`${box} .has-result-cards > .table-scroll`)].filter(t => t.offsetParent).length })));
