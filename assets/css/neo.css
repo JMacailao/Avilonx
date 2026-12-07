@@ -420,7 +420,7 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
 @media (min-width:1100px){
   .login-switch{display:none!important}
   body.login-page[data-login-show] .login-results,body.login-page[data-login-show] .login-signin{display:block!important}
-  body.login-page .login-grid{grid-template-columns:minmax(0,1fr) minmax(340px,440px)!important;grid-template-areas:"results hero" "results signin";grid-template-rows:auto 1fr;justify-content:stretch;align-items:start;gap:20px 28px;max-width:1440px}
+  body.login-page .login-grid{grid-template-columns:minmax(0,1fr) minmax(340px,440px)!important;grid-template-areas:"hero hero" "results signin";grid-template-rows:auto 1fr;justify-content:stretch;align-items:start;gap:20px 28px;max-width:1440px}
   .login-grid>.login-results{grid-area:results;align-self:start}
   .login-grid>.login-hero{grid-area:hero;min-height:0!important;padding:26px!important;border:0!important;border-radius:24px!important;background:#1d4ed8!important;background-image:none!important;box-shadow:0 20px 40px -24px rgba(29,78,216,.7)!important}
   .login-grid>.login-hero h2{min-height:0;padding-right:150px;font-size:22px!important;text-shadow:none}
@@ -438,7 +438,23 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
   /* The sign-in card stays hidden until the header's Sign in button is clicked. */
   body.login-page:not([data-signin-open]) .login-grid>.login-signin{display:none!important}
   .login-header .login-open{display:inline-flex}
+  /* One header: the blue welcome banner across the top also carries the results title. */
+  body.login-page:not([data-signin-open]) .login-grid{grid-template-areas:"hero hero" "results results"}
+  .login-grid>.login-hero{display:flex!important;align-items:center;gap:28px;padding:22px 190px 22px 28px!important}
+  .login-grid>.login-hero .login-hero-text{flex:none;max-width:none!important}
+  .login-grid>.login-hero h2{padding-right:0!important}
+  .login-grid>.login-hero p{max-width:330px!important}
+  .login-hero-results{display:flex!important;align-items:center;gap:14px;position:relative;z-index:2;min-width:0;padding-left:28px;border-left:2px solid #ffffff55;color:#fff}
+  .login-hero-results b{display:block;font:800 28px/1.15 var(--font);font-style:italic;letter-spacing:-.02em}
+  .login-hero-results span:not(.login-hero-trophy){display:block;margin-top:4px;color:#dbe6ff;font-size:14px;font-weight:500}
+  .login-hero-trophy{flex:none;display:grid;place-items:center;width:56px;height:56px;border-radius:16px;background:#ffffff22;box-shadow:inset 0 0 0 1px #ffffff40}
+  .login-hero-trophy svg{width:28px;height:28px}
+  .login-grid>.login-results>.login-card-head{display:none!important}
+  /* With the title in the banner, Clock history keeps the top of the card to itself. */
+  .login-grid>.login-results:has(.public-results-toolbar:not([hidden])){padding-top:92px!important}
+  .login-grid>.login-results .clock-history-open{top:24px!important}
 }
+.login-hero-results{display:none}
 .login-header-actions{display:flex;align-items:center;gap:12px}
 .login-open{display:none;align-items:center;gap:8px;min-height:46px;padding:0 22px;border:0;border-radius:999px;background:#ef5a00;color:#fff;font:800 15px var(--font);cursor:pointer;box-shadow:0 10px 20px -8px rgba(239,90,0,.55)}
 .login-open svg{width:20px;height:20px}
