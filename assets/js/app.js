@@ -1,4 +1,5 @@
 import './error-report.js';
+import './combobox.js'; // every <select> opens a searchable list
 import { toolbarHtml, mountToolbar, syncToolbar } from './admin-toolbar.js';
 import { supabase, escapeHTML, fail } from './shared.js';
 import { startTranslation, languageSwitchHtml, bindLanguageSwitch } from './i18n.js';

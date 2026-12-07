@@ -22,6 +22,23 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
     // Public race results: their own tab, no sign-in needed (the sign-in card hides).
     await page.locator('#show-results').click({ timeout: 10000 }).catch(() => failures.push('login: no Race results tab'));
     if (await page.locator('#login-content').isVisible().catch(() => true)) failures.push('login: the sign-in card still shows on the Race results tab');
+    // Dropdowns are searchable (assets/js/combobox.js): a tap opens a sheet with a search box.
+    {
+      const clubBox = page.locator('[data-public-results-form] select[name=club_id]');
+      await page.locator('[data-public-results-form] select[name=club_id] option', { hasText: 'Mayma Club' }).waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});
+      await clubBox.tap();
+      const sheet = page.locator('.cbx-pop.is-sheet');
+      if (!(await sheet.isVisible().catch(() => false))) failures.push('login on a phone: tapping a dropdown does not open the searchable list');
+      else {
+        await page.locator('.cbx-search input').fill('mayma');
+        const left = await page.locator('.cbx-option:visible').allTextContents();
+        if (left.length !== 1 || !/Mayma Club/.test(left[0])) failures.push(`login on a phone: searching the club list (${JSON.stringify(left)})`);
+        await page.locator('.cbx-option:visible').first().tap();
+        const picked = await clubBox.evaluate(s => s.options[s.selectedIndex].text);
+        if (picked !== 'Mayma Club' || await page.locator('.cbx-pop').count()) failures.push(`login on a phone: choosing in the searchable list (${picked})`);
+        await clubBox.selectOption('');
+      }
+    }
     const form = page.locator('[data-public-results-form]');
     await form.locator('select[name=club_id] option', { hasText: 'Mayma Club' }).waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});
     const club = await form.locator('select[name=club_id] option', { hasText: 'Mayma Club' }).getAttribute('value').catch(() => null);
@@ -90,6 +107,28 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
     const [user, pass, tab] = ACCOUNTS[role];
     await page.goto(`${BASE}/pages/login/index.html`);
     await page.waitForSelector('#login-form', { state: 'attached' });
+    if (role === 'admin') {
+      // Searchable dropdown on a wide screen: click opens it under the select; typing narrows it,
+      // Enter chooses and fires change; Escape closes.
+      const clubBox = page.locator('[data-public-results-form] select[name=club_id]');
+      await page.locator('[data-public-results-form] select[name=club_id] option', { hasText: 'Mayma Club' }).waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});
+      await clubBox.evaluate(s => { window.__changes = 0; s.addEventListener('change', () => window.__changes++); });
+      await clubBox.click();
+      const pop = page.locator('.cbx-pop:not(.is-sheet)');
+      if (!(await pop.isVisible().catch(() => false))) failures.push('login: clicking a dropdown does not open the searchable list');
+      else {
+        await page.keyboard.type('mayma');
+        await page.keyboard.press('Enter');
+        const picked = await clubBox.evaluate(s => s.options[s.selectedIndex].text);
+        if (picked !== 'Mayma Club' || await page.evaluate(() => window.__changes) !== 1) failures.push(`login: keyboard search and Enter in a dropdown (${picked})`);
+        await clubBox.focus();
+        await page.keyboard.press('ArrowDown');
+        if (!(await pop.isVisible())) failures.push('login: Arrow Down on a dropdown does not open the list');
+        await page.keyboard.press('Escape');
+        if (await page.locator('.cbx-pop').count()) failures.push('login: Escape does not close the dropdown list');
+        await clubBox.selectOption('');
+      }
+    }
     // Big screens: the sign-in card starts hidden; the header's Sign in button shows it.
     if (await page.locator('#open-signin').isVisible()) {
       if (await page.locator('#login-form').isVisible()) failures.push('login on a big screen: the sign-in card shows before Sign in is clicked');
