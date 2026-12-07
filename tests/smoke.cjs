@@ -126,6 +126,27 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         if (!(await pop.isVisible())) failures.push('login: Arrow Down on a dropdown does not open the list');
         await page.keyboard.press('Escape');
         if (await page.locator('.cbx-pop').count()) failures.push('login: Escape does not close the dropdown list');
+        // Choosing the club (above) opened its latest race day by itself.
+        await page.locator('[data-public-race-summaries] [data-race-summary]').first().waitFor({ timeout: 10000 }).catch(() => {});
+        const latest = await page.locator('[data-public-results-form] [name=race_date]').inputValue();
+        const phToday = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10), phYesterday = new Date(Date.now() + 8 * 3600e3 - 86400e3).toISOString().slice(0, 10);
+        if (![phToday, phYesterday].includes(latest) || !(await page.locator('[data-public-race-summaries] [data-race-summary]').count())) failures.push(`login: choosing a club does not open its latest race day (${latest})`);
+        // One race chosen: its card takes the full width.
+        const racePick = page.locator('[data-login-results] [data-race-pick] select');
+        if (await racePick.count()) {
+          await racePick.selectOption({ index: 1 });
+          const fit = await page.evaluate(() => { const box = document.querySelector('[data-public-race-summaries]'), card = [...box.querySelectorAll('[data-race-summary]')].find(c => !c.hidden); return [Math.round(card.getBoundingClientRect().width), Math.round(box.getBoundingClientRect().width)]; });
+          if (fit[0] < fit[1] - 2) failures.push(`login: one race card is not full width (${fit})`);
+          // Another day, then back: all the races show again (the pick was for that day only).
+          const dateBox = page.locator('[data-public-results-form] [name=race_date]');
+          for (const day of [new Date(Date.parse(latest) - 86400e3).toISOString().slice(0, 10), latest]) {
+            await dateBox.fill(day);
+            await page.locator('[data-public-results-form] [type=submit]').click();
+            await page.waitForTimeout(1500);
+          }
+          const after = await page.evaluate(() => ({ pick: document.querySelector('[data-login-results] [data-race-pick] select')?.value, hidden: document.querySelectorAll('[data-public-race-summaries] [data-race-summary][hidden]').length }));
+          if (after.pick !== '' || after.hidden) failures.push(`login: a new day does not show all races again (${JSON.stringify(after)})`);
+        }
         await clubBox.selectOption('');
       }
     }

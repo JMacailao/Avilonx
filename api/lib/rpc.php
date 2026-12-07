@@ -248,6 +248,8 @@ function rpc_functions(): array
         'public_race_results' => fn($a) => public_race_results((int)($a['p_club_id'] ?? 0), (string)($a['p_race_date'] ?? ''), result_filters($a)),
         'public_result_filters' => fn($a) => public_result_filters((int)($a['p_club_id'] ?? 0), (string)($a['p_race_date'] ?? '')),
         'public_race_summaries' => fn($a) => public_race_summaries((int)($a['p_club_id'] ?? 0), (string)($a['p_race_date'] ?? '')),
+        // The Philippine date of the club's latest released race (public results open on it).
+        'public_latest_race_date' => fn($a) => val("SELECT " . PH_DATE_SQL . " FROM races r WHERE r.club_id = ? AND r.is_practice = 0 AND r.release_at_utc IS NOT NULL AND r.release_at_utc <= UTC_TIMESTAMP(6) ORDER BY r.release_at_utc DESC LIMIT 1", [(int)($a['p_club_id'] ?? 0)]) ?: null,
 
         // ---- Setup checklist (Super Admin): the PHP database is created whole. -----------------
         'setup_status' => function ($a) {
