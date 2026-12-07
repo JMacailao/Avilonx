@@ -16,9 +16,9 @@ export async function entriesPage(view,setPageCleanup=()=>{}) {
   // The club's remarks, ticked per entry (built on Entry remarks). Missing table = no remarks yet.
   let remarkOptions=[];
   try{const {data:options,error:remarkError}=await supabase.from('entry_remark_options').select('label').eq('is_active',true).order('sort_order').order('label');if(!remarkError)remarkOptions=(options||[]).map(option=>option.label);}catch{/* entry-remarks.sql not run yet */}
-  // Remarks linked to an overall category (Entry remarks): marked 🏆 with the category's name.
+  // Remarks linked to overall categories (Entry remarks): marked 🏆 with each category's name.
   let overallByRemark=new Map();
-  try{const {data:cats,error:catError}=await supabase.rpc('admin_overall_categories');if(!catError)(cats||[]).filter(c=>c.remark_label).forEach(c=>overallByRemark.set(c.remark_label.trim().toUpperCase(),c.name));}catch{/* overall not set up */}
+  try{const {data:cats,error:catError}=await supabase.rpc('admin_overall_categories');if(!catError)(cats||[]).filter(c=>c.remark_label).forEach(c=>{const k=c.remark_label.trim().toUpperCase();overallByRemark.set(k,overallByRemark.has(k)?`${overallByRemark.get(k)} · ${c.name}`:c.name);});}catch{/* overall not set up */}
   const overallOf=label=>overallByRemark.get(String(label).trim().toUpperCase());
   // Bonded birds (Bird bonding). When bonding is set up, entries must use one of them.
   // birds: the bonded birds while the chosen race has "Bonded birds only" ticked, else null.

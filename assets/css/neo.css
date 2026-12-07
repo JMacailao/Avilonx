@@ -616,6 +616,10 @@ html body .cbx-search input{flex:1;min-width:0;width:auto;min-height:38px!import
 .remark-label{display:grid;gap:2px;min-width:0}
 .remark-overall{font-size:12px;font-weight:700;color:#9a4b00;text-decoration:none}
 .remark-overall:hover{text-decoration:underline}
+.remark-overall-list{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:2px}
+.remark-overall-chip{display:inline-flex;align-items:center;gap:2px;background:#fff4e6;border:1px solid #f3c98f;border-radius:999px;padding:1px 4px 1px 9px}
+.remark-overall-unlink{border:0;background:none;color:#9a4b00;font-size:16px;line-height:1;min-width:28px;min-height:28px;border-radius:50%;cursor:pointer}
+.remark-overall-unlink:hover,.remark-overall-unlink:focus-visible{background:#f3c98f}
 .remark-overall-pick{display:grid;gap:2px;font-size:11px;font-weight:700;color:var(--muted);min-width:170px}
 .remark-overall-pick select{min-height:36px;font-size:14px}
 .remark-list li{flex-wrap:wrap}

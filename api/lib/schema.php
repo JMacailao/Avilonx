@@ -14,7 +14,7 @@ const HIDDEN_COLUMNS = ['barcode_stickers.scratch_code', 'pigeons.active_nfc_tag
 // The first request after an update (or on a new server) checks and upgrades the
 // database (missing tables, columns, indexes), notes every table's columns, and leaves
 // a marker in the storage folder. Later requests use those notes and run no checks.
-const SCHEMA_VERSION = '2026-12-07.1';
+const SCHEMA_VERSION = '2026-12-07.2';
 function schema_marker(): string
 {
     static $file;

@@ -801,8 +801,20 @@ function client() {
   const nolinkRes = (await admin.rpc('admin_overall_results', { p_id: nolink?.id })).data;
   check(nolink?.id && nolink.remark_id === null && nolink.entry_code === '' && nolinkRes?.rows?.length === 0 && /No entry remark is linked/.test(nolinkRes?.flags?.[0] || ''), `a category without a remark counts no bird (${JSON.stringify([nolink, nolinkRes?.flags])})`);
   check((await member.rpc('admin_link_remark_overall', { p_remark_id: ssRemark?.id, p_category_id: nolink?.id })).error, 'members cannot link remarks');
-  const moveSS = await admin.rpc('admin_link_remark_overall', { p_remark_id: ssRemark?.id, p_category_id: nolink?.id });
-  check(moveSS.error?.code === 'P0010' && /SS is linked to SUPERSET/.test(moveSS.error.message), `moving a linked remark asks first (${JSON.stringify(moveSS)})`);
+  // One remark feeds several categories: SS linked to NOLINK too, SUPERSET keeps it.
+  const shareSS = await admin.rpc('admin_link_remark_overall', { p_remark_id: ssRemark?.id, p_category_id: nolink?.id });
+  const shared = (await admin.rpc('admin_overall_categories')).data || [];
+  check(!shareSS.error && shareSS.data?.category_ids?.length === 2 && shared.find(c => c.id === ss?.id)?.remark_id === ssRemark?.id && shared.find(c => c.id === nolink?.id)?.entry_code === 'SS'
+    && (await admin.rpc('admin_overall_results', { p_id: nolink?.id })).data?.rows?.length > 0, `one remark links to several categories (${JSON.stringify(shareSS)})`);
+  await admin.rpc('admin_save_overall_category', { p_id: nolink?.id, p_name: 'NOLINK', p_kind: 'standard', p_laps: [{ race_id: L2, cutoff: 700, points: 1 }] });
+  const lapsShared = ((await admin.rpc('admin_race_overall_laps', { p_race_id: L2 })).data || []).filter(l => l.remark === 'SS').map(l => l.name).sort().join();
+  await admin.rpc('admin_save_overall_category', { p_id: nolink?.id, p_name: 'NOLINK', p_kind: 'standard', p_laps: [{ race_id: L4, cutoff: 700, points: 1 }] });
+  check(lapsShared === 'NOLINK,SUPERSET', `race entries: a lap line per category of the remark (${lapsShared})`);
+  const delShared = await admin.q('entry_remark_options', 'delete', { filters: [['id', 'eq', ssRemark?.id]] });
+  check(/overall categories NOLINK, SUPERSET/.test(delShared.error?.message || ''), `a remark linked twice cannot be deleted (${JSON.stringify(delShared.error)})`);
+  const unlinkOne = await admin.rpc('admin_link_remark_overall', { p_remark_id: ssRemark?.id, p_category_id: nolink?.id, p_unlink: true });
+  const afterUnlink = (await admin.rpc('admin_overall_categories')).data || [];
+  check(!unlinkOne.error && afterUnlink.find(c => c.id === nolink?.id)?.remark_id === null && afterUnlink.find(c => c.id === ss?.id)?.remark_id === ssRemark?.id, `unlinking one category keeps the others (${JSON.stringify(unlinkOne)})`);
   const nl = (await admin.q('entry_remark_options', 'insert', { values: { label: 'NL', sort_order: 99 }, returning: 'id', single: 'single' })).data;
   check(!(await admin.rpc('admin_link_remark_overall', { p_remark_id: nl?.id, p_category_id: nolink?.id })).error, 'remark NL linked to NOLINK');
   const afterLink = (await admin.rpc('admin_overall_categories')).data || [];

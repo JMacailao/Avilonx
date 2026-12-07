@@ -456,9 +456,10 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
       if (name === 'admin/remarks') {
         const row = page.locator('[data-remark]').filter({ hasText: /^SS/ }).first();
         const text = await row.innerText({ timeout: 5000 }).catch(() => '');
-        const picked = await row.locator('[data-overall-link]').evaluate(s => s.options[s.selectedIndex]?.text || '').catch(() => '');
+        const chips = await row.locator('[data-overall-chip]').allInnerTexts().catch(() => []);
+        const unlink = await row.locator('[data-overall-unlink]').count();
         const locked = await row.locator('[data-delete]').isDisabled().catch(() => false);
-        if (!/🏆 SUPERSET · 3 laps · min 800 m\/min/.test(text) || picked !== 'SUPERSET' || !locked) failures.push(`${name}: SS → SUPERSET link (${JSON.stringify([text, picked, locked])})`);
+        if (!/🏆 SUPERSET · 3 laps · min 800 m\/min/.test(text) || chips.length !== 1 || unlink !== 1 || !locked) failures.push(`${name}: SS → SUPERSET link (${JSON.stringify([text, chips, unlink, locked])})`);
       }
       // Race entries: the remark linked to an overall category is marked with its name.
       if (name === 'admin/entries') {
