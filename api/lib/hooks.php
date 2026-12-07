@@ -240,6 +240,7 @@ function race_entry_tag_expiry($raceId, ?string $tag, ?string $createdAt): ?stri
 function before_delete(string $table, array $old): void
 {
     if ($table === 'race_entries') race_entry_release_lock($old, null);
+    if ($table === 'entry_remark_options') overall_remark_delete_lock($old);   // linked to an overall category
     if ($table === 'members') {
         // The member's login goes with the member.
         q("DELETE u FROM auth_users u JOIN app_profiles p ON p.id = u.id WHERE p.member_id = ? AND p.role = 'member'", [$old['id']]);
@@ -260,6 +261,8 @@ function after_write(string $table, string $op, ?array $new, ?array $old, array 
         race_point_moved($new, $old);
     }
     if (in_array($table, ['races', 'race_entries', 'clock_events', 'pigeons'], true)) audit($table, $op, $old, $new);
+    // A remark renamed: its overall category and the entries that carry it follow.
+    if ($table === 'entry_remark_options' && $op === 'update') overall_remark_renamed($new, $old);
     // Credits: each bird entered uses the club's price per bird (non-refundable).
     if ($table === 'race_entries' && $op === 'insert') credits_charge_entry($new);
     // A practice race made a real race: its birds are charged then.

@@ -26,12 +26,14 @@ const OVERALL_TABLE = "CREATE TABLE IF NOT EXISTS overall_categories (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   club_id BIGINT NOT NULL,
   name VARCHAR(80) NOT NULL,
-  entry_code VARCHAR(20) NOT NULL,
+  entry_code VARCHAR(60) NOT NULL DEFAULT '',
+  remark_id BIGINT NULL,
   kind VARCHAR(10) NOT NULL DEFAULT 'standard',
   laps LONGTEXT NOT NULL,
   created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   UNIQUE KEY overall_categories_name (club_id, name),
+  UNIQUE KEY overall_categories_remark (remark_id),
   CONSTRAINT overall_categories_kind CHECK (kind IN ('standard', 'knockout')),
   CONSTRAINT overall_categories_club FOREIGN KEY (club_id) REFERENCES clubs(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci";
@@ -43,6 +45,92 @@ function ensure_overall_schema(): void
     $done = true;
     if (schema_ready()) return;   // checked once per code version (schema.php)
     db()->exec(OVERALL_TABLE);
+    // Older tables: the linked entry remark (one per category), longer codes (a remark's label).
+    if (!val("SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'overall_categories' AND COLUMN_NAME = 'remark_id'")) {
+        db()->exec("ALTER TABLE overall_categories ADD COLUMN remark_id BIGINT NULL AFTER entry_code, ADD UNIQUE KEY overall_categories_remark (remark_id),
+                    MODIFY entry_code VARCHAR(60) NOT NULL DEFAULT ''");
+    }
+    overall_autolink();
+}
+
+// ---- The link with Entry remarks ---------------------------------------------------------------
+// A category counts the birds whose entry remarks include its linked remark (SS → SUPERSET).
+// The category's entry_code is that remark's label (upper case), '' while none is linked.
+function overall_remark_code(string $label): string { return strtoupper(trim($label)); }
+
+// Categories made with a typed code: linked to the club's remark of that name (made if missing).
+function overall_autolink(?int $club = null): void
+{
+    $list = rows("SELECT id, club_id, entry_code FROM overall_categories WHERE remark_id IS NULL AND entry_code <> ''" . ($club !== null ? ' AND club_id = ' . $club : ''));
+    foreach ($list as $c) overall_link_code((int)$c['id'], (int)$c['club_id'], (string)$c['entry_code']);
+}
+// Links a category to the club's remark with this code (made if missing); false when that remark is another category's.
+function overall_link_code(int $categoryId, int $club, string $code): bool
+{
+    $code = overall_remark_code($code);
+    if ($code === '') return false;
+    $remark = row('SELECT id, label FROM entry_remark_options WHERE club_id = ? AND UPPER(TRIM(label)) = ? ORDER BY id LIMIT 1', [$club, $code]);
+    if (!$remark) {
+        q('INSERT INTO entry_remark_options (club_id, label, sort_order) VALUES (?, ?, ?)', [$club, mb_substr($code, 0, 60), (int)val('SELECT COALESCE(MAX(sort_order), 0) + 1 FROM entry_remark_options WHERE club_id = ?', [$club])]);
+        $remark = ['id' => (int)db()->lastInsertId(), 'label' => $code];
+    }
+    if (val('SELECT 1 FROM overall_categories WHERE remark_id = ? AND id <> ?', [$remark['id'], $categoryId])) return false;
+    q('UPDATE overall_categories SET remark_id = ?, entry_code = ? WHERE id = ?', [$remark['id'], overall_remark_code($remark['label']), $categoryId]);
+    return true;
+}
+// Entry remarks: link a remark to a category (or unlink it: category null). Replacing a
+// category's other remark, or moving the remark from another category, needs p_replace.
+function overall_link_remark(int $remarkId, ?int $categoryId, bool $replace): array
+{
+    if (!is_app_admin() || current_club_id() === null) deny('Only the club administrator can change the entry remarks.');
+    ensure_overall_schema();
+    $club = (int)current_club_id();
+    $remark = row('SELECT * FROM entry_remark_options WHERE id = ? AND club_id = ?', [$remarkId, $club]);
+    if (!$remark) fail('Remark not found.', '22023', 404);
+    return transaction(function () use ($club, $remark, $categoryId, $replace) {
+        $current = row('SELECT id, name FROM overall_categories WHERE remark_id = ?', [$remark['id']]);
+        if ($categoryId === null) {
+            if ($current) q("UPDATE overall_categories SET remark_id = NULL, entry_code = '' WHERE id = ?", [$current['id']]);
+            return ['remark_id' => (int)$remark['id'], 'category_id' => null];
+        }
+        $cat = row('SELECT oc.id, oc.name, oc.remark_id, r.label AS remark_label FROM overall_categories oc LEFT JOIN entry_remark_options r ON r.id = oc.remark_id
+                     WHERE oc.id = ? AND oc.club_id = ? FOR UPDATE', [$categoryId, $club]);
+        if (!$cat) fail('Category not found.', '22023', 404);
+        if ((int)$cat['remark_id'] === (int)$remark['id']) return ['remark_id' => (int)$remark['id'], 'category_id' => (int)$cat['id']];
+        if (!$replace && $cat['remark_id'] !== null) fail("{$cat['name']} is linked to the remark {$cat['remark_label']}. Replace it with {$remark['label']}?", 'P0010', 409);
+        if (!$replace && $current) fail("{$remark['label']} is linked to {$current['name']}. Move it to {$cat['name']}?", 'P0010', 409);
+        if ($current) q("UPDATE overall_categories SET remark_id = NULL, entry_code = '' WHERE id = ?", [$current['id']]);
+        q('UPDATE overall_categories SET remark_id = ?, entry_code = ?, updated_at = UTC_TIMESTAMP(6) WHERE id = ?', [$remark['id'], overall_remark_code($remark['label']), $cat['id']]);
+        return ['remark_id' => (int)$remark['id'], 'category_id' => (int)$cat['id']];
+    });
+}
+// A linked remark cannot be deleted (unlink it first).
+function overall_remark_delete_lock(array $old): void
+{
+    try { $cat = val('SELECT name FROM overall_categories WHERE remark_id = ?', [$old['id']]); } catch (Throwable $e) { return; }
+    if ($cat) fail("The remark {$old['label']} is linked to the overall category $cat. Unlink it on Entry remarks first.", 'P0001');
+}
+// A remark renamed: its category's code follows, and so do the race entries of the club that
+// carry it (also inside "CR/SS"), so no bird drops out of the overall results.
+function overall_remark_renamed(array $new, array $old): void
+{
+    $from = trim((string)$old['label']); $to = trim((string)$new['label']);
+    if ($from === $to || $from === '') return;
+    $key = overall_remark_code($from);
+    try { q('UPDATE overall_categories SET entry_code = ? WHERE remark_id = ?', [overall_remark_code($to), $new['id']]); } catch (Throwable $e) { /* overall not set up */ }
+    foreach (rows("SELECT e.id, e.remarks FROM race_entries e JOIN races r ON r.id = e.race_id WHERE r.club_id = ? AND e.remarks IS NOT NULL AND e.remarks NOT IN ('', '[]')", [$new['club_id']]) as $e) {
+        $list = json_decode((string)$e['remarks'], true);
+        if (!is_array($list)) continue;
+        $changed = false;
+        $out = array_map(function ($item) use ($key, $to, &$changed) {
+            $parts = array_map(function ($t) use ($key, $to, &$changed) {
+                if (overall_remark_code($t) === $key) { $changed = true; return $to; }
+                return trim($t);
+            }, explode('/', (string)$item));
+            return implode('/', $parts);
+        }, $list);
+        if ($changed) q('UPDATE race_entries SET remarks = ? WHERE id = ?', [json_encode(array_values($out), JSON_UNESCAPED_UNICODE), $e['id']]);
+    }
 }
 
 // The member rows of the signed-in member, in the clubs they have switched On.
@@ -98,8 +186,49 @@ function overall_laps($laps, int $club): array
 
 function overall_category_out(array $r): array
 {
+    $remark = !empty($r['remark_id']) ? row('SELECT id, label, is_active FROM entry_remark_options WHERE id = ?', [$r['remark_id']]) : null;
     return ['id' => (int)$r['id'], 'name' => $r['name'], 'entry_code' => $r['entry_code'], 'kind' => $r['kind'],
+        'remark_id' => $remark ? (int)$remark['id'] : null, 'remark_label' => $remark['label'] ?? null, 'remark_hidden' => $remark ? !(int)$remark['is_active'] : false,
         'laps' => json_decode((string)$r['laps'], true) ?: [], 'updated_at' => format_value($r['updated_at'], 'timestamptz')];
+}
+
+// Race entries: the categories this race is a lap of (with a linked remark): the lap, the
+// minimum speed, how many birds are entered with the remark here and in the lap before, and
+// the birds that had it in an earlier lap (ticked by themselves when entered again; a warning
+// when entered here without it).
+function overall_race_laps(int $raceId): array
+{
+    $club = overall_club();
+    if (!val('SELECT 1 FROM races WHERE id = ? AND club_id = ?', [$raceId, $club])) return [];
+    $entriesOf = function (int $race) {
+        static $cache = [];
+        return $cache[$race] ??= rows('SELECT e.id, e.member_id, e.pigeon_ring, e.remarks, m.full_name, m.member_no FROM race_entries e JOIN members m ON m.id = e.member_id WHERE e.race_id = ?', [$race]);
+    };
+    $key = fn($e) => $e['member_id'] . '|' . overall_key_text($e['pigeon_ring']);
+    $out = [];
+    foreach (rows("SELECT * FROM overall_categories WHERE club_id = ? AND entry_code <> '' ORDER BY name", [$club]) as $c) {
+        $laps = json_decode((string)$c['laps'], true) ?: [];
+        $at = null;
+        foreach ($laps as $i => $l) if ((int)($l['race_id'] ?? 0) === $raceId) { $at = $i; break; }
+        if ($at === null) continue;
+        $code = $c['entry_code'];
+        $with = fn(array $list) => array_values(array_filter($list, fn($e) => in_array($code, overall_tokens($e['remarks']), true)));
+        $here = $entriesOf($raceId);
+        $earlier = [];
+        for ($i = 0; $i < $at; $i++) foreach ($with($entriesOf((int)$laps[$i]['race_id'])) as $e) $earlier[$key($e)] ??= ['member_id' => (int)$e['member_id'], 'pigeon_ring' => $e['pigeon_ring'], 'member' => trim($e['member_no'] . ' · ' . $e['full_name'])];
+        $hereKeys = []; $missing = [];
+        foreach ($here as $e) {
+            $hereKeys[$key($e)] = true;
+            if (isset($earlier[$key($e)]) && !in_array($code, overall_tokens($e['remarks']), true)) $missing[] = ['pigeon_ring' => $e['pigeon_ring'], 'member' => trim($e['member_no'] . ' · ' . $e['full_name']), 'entry_id' => (int)$e['id']];
+        }
+        $remark = $c['remark_id'] ? val('SELECT label FROM entry_remark_options WHERE id = ?', [$c['remark_id']]) : null;
+        $out[] = ['category_id' => (int)$c['id'], 'name' => $c['name'], 'kind' => $c['kind'], 'remark' => $remark ?? $code, 'code' => $code,
+            'lap' => $at + 1, 'laps' => count($laps), 'min_speed' => (float)($laps[$at]['cutoff'] ?? 0), 'points' => (float)($laps[$at]['points'] ?? 0),
+            'entered' => count($with($here)), 'entered_before' => $at > 0 ? count($with($entriesOf((int)$laps[$at - 1]['race_id']))) : null,
+            'earlier_birds' => array_values($earlier), 'missing' => $missing,
+            'not_entered' => count(array_filter(array_keys($earlier), fn($k) => !isset($hereKeys[$k])))];
+    }
+    return $out;
 }
 
 // ---- The computation ---------------------------------------------------------------------
@@ -198,26 +327,38 @@ function overall_functions(): array
     return [
         'admin_overall_categories' => function ($a) {
             $club = overall_club();
+            overall_autolink($club);
             return array_map('overall_category_out', rows('SELECT * FROM overall_categories WHERE club_id = ? ORDER BY name', [$club]));
         },
         'admin_save_overall_category' => function ($a) {
             $club = overall_club();
             $name = trim((string)($a['p_name'] ?? ''));
             if (mb_strlen($name) < 1 || mb_strlen($name) > 80) fail('Give the category a name, for example SUPERSET or KNOCKOUT1.');
-            $code = overall_code($a['p_entry_code'] ?? null);
+            // The birds of a category: the entry remark linked to it on Entry remarks. (An entry
+            // code sent here, as before, links the remark of that name, made if missing.)
+            $typed = trim((string)($a['p_entry_code'] ?? '')) !== '' ? overall_code($a['p_entry_code']) : null;
             $kind = ($a['p_kind'] ?? 'standard') === 'knockout' ? 'knockout' : 'standard';
             $laps = json_encode(overall_laps($a['p_laps'] ?? null, $club));
             $id = isset($a['p_id']) && $a['p_id'] !== null ? (int)$a['p_id'] : null;
             if (val('SELECT 1 FROM overall_categories WHERE club_id = ? AND name = ? AND NOT (id <=> ?)', [$club, $name, $id])) fail("There is already a category named $name.", '23505', 409);
             if ($id !== null) {
                 if (!val('SELECT 1 FROM overall_categories WHERE id = ? AND club_id = ?', [$id, $club])) fail('Category not found.', '22023', 404);
-                q('UPDATE overall_categories SET name = ?, entry_code = ?, kind = ?, laps = ?, updated_at = UTC_TIMESTAMP(6) WHERE id = ?', [$name, $code, $kind, $laps, $id]);
+                q('UPDATE overall_categories SET name = ?, kind = ?, laps = ?, updated_at = UTC_TIMESTAMP(6) WHERE id = ?', [$name, $kind, $laps, $id]);
             } else {
-                q('INSERT INTO overall_categories (club_id, name, entry_code, kind, laps) VALUES (?, ?, ?, ?, ?)', [$club, $name, $code, $kind, $laps]);
+                q("INSERT INTO overall_categories (club_id, name, entry_code, kind, laps) VALUES (?, ?, '', ?, ?)", [$club, $name, $kind, $laps]);
                 $id = (int)db()->lastInsertId();
+            }
+            if ($typed !== null && $typed !== (string)val('SELECT entry_code FROM overall_categories WHERE id = ?', [$id])) {
+                q("UPDATE overall_categories SET remark_id = NULL, entry_code = '' WHERE id = ?", [$id]);
+                if (!overall_link_code($id, $club, $typed)) fail("The remark $typed is linked to another category. Unlink it on Entry remarks first.", '23505', 409);
             }
             return overall_category_out(row('SELECT * FROM overall_categories WHERE id = ?', [$id]));
         },
+        // Entry remarks: link a remark to a category (p_category_id null: unlink).
+        'admin_link_remark_overall' => fn($a) => overall_link_remark((int)($a['p_remark_id'] ?? 0),
+            isset($a['p_category_id']) && $a['p_category_id'] !== null && $a['p_category_id'] !== '' ? (int)$a['p_category_id'] : null, !empty($a['p_replace'])),
+        // Race entries: the overall categories this race is a lap of, with their birds.
+        'admin_race_overall_laps' => fn($a) => overall_race_laps((int)($a['p_race_id'] ?? 0)),
         'admin_delete_overall_category' => function ($a) {
             $club = overall_club();
             q('DELETE FROM overall_categories WHERE id = ? AND club_id = ?', [(int)($a['p_id'] ?? 0), $club]);
@@ -254,9 +395,11 @@ function overall_functions(): array
                 $c = row('SELECT * FROM overall_categories WHERE id = ? AND club_id = ?', [(int)$a['p_id'], $club]);
                 if (!$c) fail('Category not found.', '22023', 404);
                 $laps = array_values(array_filter(json_decode((string)$c['laps'], true) ?: [], fn($l) => val('SELECT 1 FROM races WHERE id = ? AND club_id = ?', [$l['race_id'] ?? 0, $club])));
-                return ['category' => overall_category_out($c)] + overall_compute($club, $c['entry_code'], $c['kind'], $laps);
+                $r = overall_compute($club, $c['entry_code'], $c['kind'], $laps);
+                if ($c['entry_code'] === '') array_unshift($r['flags'], "No entry remark is linked to {$c['name']} yet: no bird counts. Link one on Entry remarks (for example SS → {$c['name']}).");
+                return ['category' => overall_category_out($c)] + $r;
             }
-            $code = overall_code($a['p_entry_code'] ?? null);
+            $code = trim((string)($a['p_entry_code'] ?? '')) !== '' ? overall_code($a['p_entry_code']) : '';
             return ['category' => null] + overall_compute($club, $code, ($a['p_kind'] ?? '') === 'knockout' ? 'knockout' : 'standard', overall_laps($a['p_laps'] ?? null, $club));
         },
     ];

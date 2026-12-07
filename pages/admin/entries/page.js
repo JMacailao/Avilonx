@@ -16,6 +16,10 @@ export async function entriesPage(view,setPageCleanup=()=>{}) {
   // The club's remarks, ticked per entry (built on Entry remarks). Missing table = no remarks yet.
   let remarkOptions=[];
   try{const {data:options,error:remarkError}=await supabase.from('entry_remark_options').select('label').eq('is_active',true).order('sort_order').order('label');if(!remarkError)remarkOptions=(options||[]).map(option=>option.label);}catch{/* entry-remarks.sql not run yet */}
+  // Remarks linked to an overall category (Entry remarks): marked 🏆 with the category's name.
+  let overallByRemark=new Map();
+  try{const {data:cats,error:catError}=await supabase.rpc('admin_overall_categories');if(!catError)(cats||[]).filter(c=>c.remark_label).forEach(c=>overallByRemark.set(c.remark_label.trim().toUpperCase(),c.name));}catch{/* overall not set up */}
+  const overallOf=label=>overallByRemark.get(String(label).trim().toUpperCase());
   // Bonded birds (Bird bonding). When bonding is set up, entries must use one of them.
   // birds: the bonded birds while the chosen race has "Bonded birds only" ticked, else null.
   let bondedBirds=null,birds=null,birdPhotos=new Map();
@@ -47,7 +51,7 @@ export async function entriesPage(view,setPageCleanup=()=>{}) {
      <details class="entries-reader-setup rfid-only"><summary>Reader setup</summary><small class="small" data-reader-choice-hint>Choose the reader, then tap the tag.</small><small class="small entry-field-hint">Windows with an ACR122U? ${readerHelperLink()}</small></details>
     </section>
    </div>
-   <section class="entries-card entries-options"><div class="entries-card-head"><span class="entries-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.5"/></svg></span><div><h3>Category</h3><p>Select the category and race type</p></div></div><div class="entries-options-row"><label class="field entries-ic-trophy"><span>Category</span><select name="category"><option>Open Category</option><option>Young Bird</option><option>Old Bird</option><option>Special Category</option></select></label><label class="field entries-ic-flag"><span>Race type</span><select name="race_type"><option>Regular Race/Set</option><option>Training Toss</option><option>Special Race</option></select></label><label class="field entries-ic-layers"><span>Pooling</span><select name="pooling"><option value="0">No</option><option value="1">Yes</option></select></label>${remarkOptions.length?`<div class="field entry-remarks" role="group" aria-labelledby="entry-remarks-label"><span id="entry-remarks-label">Remarks</span><div class="entry-remarks-options">${remarkOptions.map(label=>`<label><input type="checkbox" name="remarks" value="${escapeHTML(label)}"><span>${escapeHTML(label)}</span></label>`).join('')}</div></div>`:''}</div><div class="form-actions"><button class="button primary entries-save">Save entry</button></div></section>
+   <section class="entries-card entries-options"><div class="entries-card-head"><span class="entries-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.5"/></svg></span><div><h3>Category</h3><p>Select the category and race type</p></div></div><div class="entries-options-row"><label class="field entries-ic-trophy"><span>Category</span><select name="category"><option>Open Category</option><option>Young Bird</option><option>Old Bird</option><option>Special Category</option></select></label><label class="field entries-ic-flag"><span>Race type</span><select name="race_type"><option>Regular Race/Set</option><option>Training Toss</option><option>Special Race</option></select></label><label class="field entries-ic-layers"><span>Pooling</span><select name="pooling"><option value="0">No</option><option value="1">Yes</option></select></label><div class="entry-overall-laps" data-overall-laps hidden></div>${remarkOptions.length?`<div class="field entry-remarks" role="group" aria-labelledby="entry-remarks-label"><span id="entry-remarks-label">Remarks</span><div class="entry-remarks-options">${remarkOptions.map(label=>`<label class="${overallOf(label)?'is-overall':''}"><input type="checkbox" name="remarks" value="${escapeHTML(label)}"><span>${escapeHTML(label)}${overallOf(label)?` <small class="entry-remark-overall">🏆 ${escapeHTML(overallOf(label))}</small>`:''}</span></label>`).join('')}</div></div>`:''}</div><div class="form-actions"><button class="button primary entries-save">Save entry</button></div></section>
   </form></div><div class="entry-tab-pane" data-entry-pane="import" role="tabpanel" hidden></div></section>
   <section class="entries-card entries-registered" data-registered-panel><div class="entries-card-head"><span class="entries-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18c3-1 5-3 6.5-6l2-4.5c1-2.4 4.2-2.7 5.6-.6l1.2.8 2.7.4-2.7 1.6c0 5-3.6 8.6-8.8 9l-3 2-.8-2.4c-1.2 0-2.5-.2-3.7-.3z"/></svg></span><div><h3>Registered pigeons</h3><p>The birds entered in this race</p></div></div><div data-registered-entries></div></section>`;
   view.querySelector('.entries-head').insertAdjacentHTML('afterend',olderRacesNote(allRaces.length,races.length));bindOlderRaces(view);
@@ -242,6 +246,42 @@ export async function entriesPage(view,setPageCleanup=()=>{}) {
   const showMore=()=>{if(moreSummary)moreSummary.textContent=`(${entryForm.elements.category.value} · ${entryForm.elements.race_type.value} · ${entryForm.elements.pooling.value==='1'?'pooling':'no pooling'})`;};
   ['category','race_type','pooling'].forEach(name=>entryForm.elements[name].addEventListener('change',showMore));showMore();
   view.querySelector('#entry-race').addEventListener('change',event=>{try{sessionStorage.setItem(RACE_KEY,event.target.value);}catch{/* storage unavailable */}});
+  // Overall results: this race as a lap of a category (SUPERSET Lap 2 of 5, minimum speed),
+  // the birds entered with its remark here and in the lap before, and birds of earlier laps
+  // entered here without it. A bird that had the remark in an earlier lap gets it ticked.
+  const lapsBox=view.querySelector('[data-overall-laps]');let raceLaps=[],lapsTicket=0;
+  const remarkBox=label=>[...entryForm.querySelectorAll('[name=remarks]')].find(box=>box.value.trim().toUpperCase()===String(label).trim().toUpperCase());
+  const drawLaps=()=>{
+    if(!raceLaps.length){lapsBox.hidden=true;lapsBox.innerHTML='';return;}
+    lapsBox.hidden=false;
+    lapsBox.innerHTML=raceLaps.map(l=>`<div class="entry-overall-lap" data-overall-lap="${l.category_id}"><p><strong>🏆 ${escapeHTML(l.name)}</strong> · Lap ${l.lap} of ${l.laps} · tick <strong>${escapeHTML(l.remark)}</strong> · minimum ${Number(l.min_speed).toLocaleString('en-US')} m/min${l.kind==='knockout'?' · knockout':''}</p>
+      <p class="small" data-overall-count>${l.entered} bird${l.entered===1?'':'s'} entered with ${escapeHTML(l.remark)}${l.entered_before!=null?` (Lap ${l.lap-1}: ${l.entered_before})`:''}.${l.not_entered?` ${l.not_entered} bird${l.not_entered===1?'':'s'} from earlier laps not entered yet.`:''}</p>
+      ${l.missing.length?`<p class="small entry-overall-warn" data-overall-missing>⚠ Entered here without ${escapeHTML(l.remark)} (in ${escapeHTML(l.name)} in an earlier lap, so this lap counts 0): ${l.missing.slice(0,8).map(m=>`${escapeHTML(m.pigeon_ring)} (${escapeHTML(m.member)})`).join(', ')}${l.missing.length>8?` and ${l.missing.length-8} more`:''}.</p>`:''}
+      <p class="small entry-overall-auto" data-overall-auto hidden></p></div>`).join('');
+  };
+  const autoTick=()=>{
+    const memberId=Number(entryForm.elements.member_id?.value||0),ring=String(entryForm.elements.pigeon_ring?.value||'').trim().toUpperCase();
+    raceLaps.forEach(l=>{
+      const note=lapsBox.querySelector(`[data-overall-lap="${l.category_id}"] [data-overall-auto]`);if(!note)return;
+      const earlier=memberId&&ring&&l.earlier_birds.some(b=>b.member_id===memberId&&String(b.pigeon_ring||'').trim().toUpperCase()===ring);
+      const box=remarkBox(l.remark);
+      if(earlier&&box&&!box.checked&&!box.dataset.autoTicked&&!box.dataset.manual){box.checked=true;box.dataset.autoTicked='1';}
+      note.hidden=!earlier;note.textContent=earlier?`${l.remark} ticked: this bird was in ${l.name} in an earlier lap. Untick it to leave ${l.name}.`:'';
+      if(!earlier&&box?.dataset.autoTicked&&!box.dataset.manual){box.checked=false;delete box.dataset.autoTicked;}
+    });
+  };
+  const loadLaps=async()=>{
+    const ticket=++lapsTicket,raceId=Number(view.querySelector('#entry-race').value||0);
+    if(!raceId){raceLaps=[];drawLaps();return;}
+    try{const {data,error}=await supabase.rpc('admin_race_overall_laps',{p_race_id:raceId});if(ticket!==lapsTicket)return;raceLaps=error?[]:(data||[]);}catch{raceLaps=[];}
+    entryForm.querySelectorAll('[name=remarks]').forEach(box=>{delete box.dataset.autoTicked;delete box.dataset.manual;});
+    drawLaps();autoTick();
+  };
+  view.querySelector('#entry-race').addEventListener('change',loadLaps);
+  entryForm.elements.pigeon_ring?.addEventListener('input',autoTick);
+  entryForm.elements.member_id?.addEventListener('change',autoTick);
+  entryForm.addEventListener('change',event=>{if(event.target.name==='remarks'){delete event.target.dataset.autoTicked;event.target.dataset.manual='1';}else if(event.target.name!=='member_id')autoTick();});
+  loadLaps();
   const tabs=view.querySelector('[data-entry-tabs]'),tabButtons=[...view.querySelectorAll('[data-entry-tab]')];
   const ENTRY_TAB_KEY='avilonx.entries.tab',form=view.querySelector('#entry-form');
   const showTab=tab=>{
