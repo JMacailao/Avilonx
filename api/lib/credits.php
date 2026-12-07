@@ -170,17 +170,20 @@ function credit_purchase_out(array $r): array { return format_row('credit_purcha
 function credits_text($n): string { return number_format((float)$n, 0, '.', ','); }
 
 // ---- Clock log -----------------------------------------------------------------------------------
-function clock_log(string $method, string $code, array $result): void
+function clock_log(string $method, string $code, array $result): ?int
 {
     try {
         $race = isset($result['race_id']) ? row('SELECT id, name, club_id FROM races WHERE id = ?', [(int)$result['race_id']]) : null;
         q('INSERT INTO member_sticker_log (user_id, member_id, club_id, method, code, status, message, race_id, race_name, pigeon_ring) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [uid(), current_member_id(), $race['club_id'] ?? current_club_id(), $method, mb_substr(trim($code), 0, 120), $result['status'] ?? 'rejected',
              isset($result['message']) ? mb_substr((string)$result['message'], 0, 500) : null, $race['id'] ?? null, $result['race'] ?? $race['name'] ?? null, $result['pigeon_ring'] ?? null]);
+        $id = (int)db()->lastInsertId();
         q('DELETE FROM member_sticker_log WHERE user_id = ? AND created_at < UTC_TIMESTAMP(6) - INTERVAL 90 DAY', [uid()]);
     } catch (Throwable $e) {
         error_log('Clock log not written: ' . $e->getMessage());
+        return null;
     }
+    return $id;
 }
 
 // Sticker clocking without choosing the race: the sticker is found in any of the
@@ -220,7 +223,7 @@ function member_sticker_clock(string $raw, int $raceId = 0): array
         } else {
             $message = 'This code does not match a sticker registered to you in ' . ($onlyRace ? 'this race' : 'any race') . '. ' . ($limit - $failed) . ' tries left.';
         }
-        return ['status' => 'rejected', 'message' => $message, 'tries_left' => max($limit - $failed, 0)];
+        return ['status' => 'rejected', 'message' => $message, 'tries_left' => max($limit - $failed, 0), 'no_match' => true];
     }
     // One arrival time for every race the bird is clocked in.
     $now = now_utc();
@@ -267,8 +270,13 @@ function member_sticker_clock(string $raw, int $raceId = 0): array
         return ['status' => 'rejected'] + $base + ['message' => "This sticker is entered in {$race['name']} ($club), which is switched Off. Turn it On in Settings → My clubs, then try again."] + $more;
     }
     $clock = row('SELECT * FROM clock_events WHERE race_entry_id = ?', [$entry['id']]);
+    // Saved once with Check sticker: rejected by the club (done for this race), or waiting for the club.
+    $check = $clock ? check_sticker_of_entry((int)$entry['id']) : null;
+    if ($check && $check['status'] === 'rejected') {
+        return ['status' => 'rejected'] + $base + ['message' => "The club rejected this pigeon's Check sticker clocking in {$race['name']} ($club). It cannot be clocked again in this race."] + $more;
+    }
     if ($clock) {
-        return ['status' => 'duplicate'] + $base + ['message' => 'This pigeon already has a receipt.', 'receipt_id' => (int)$clock['id'],
+        return ['status' => 'duplicate'] + $base + ['message' => $check ? 'This pigeon is already clocked (Check sticker' . ($check['status'] === 'waiting' ? ', waiting for the club to check the sticker' : '') . ').' : 'This pigeon already has a receipt.', 'receipt_id' => (int)$clock['id'],
             'received_at_utc' => format_value($clock['received_at_utc'], 'timestamp'), 'barcode' => $entry['barcode'], 'club_name' => $club] + clock_receipt_details($entry, $clock) + $more;
     }
     if ($race['status'] !== 'open') return ['status' => 'rejected'] + $base + ['message' => "This sticker is entered in {$race['name']} ($club), which is not open for clocking."] + $more;
@@ -419,7 +427,13 @@ function credit_functions(): array
             $code = (string)($a['p_code'] ?? '');
             $raceId = (int)($a['p_race_id'] ?? 0);
             $result = transaction(fn() => member_sticker_clock($code, $raceId));
-            clock_log('sticker', $code, $result);
+            $logId = clock_log('sticker', $code, $result);
+            // A code that matched nothing: it can still be saved for a bird (Check sticker).
+            if (!empty($result['no_match']) && $logId) {
+                $offer = check_sticker_offer($logId, $raceId);
+                if ($offer) $result['check_sticker'] = $offer;
+            }
+            unset($result['no_match']);
             return $result;
         },
         'admin_set_chat_clocking' => function ($a) {
@@ -434,11 +448,14 @@ function credit_functions(): array
             ensure_credits_schema();
             $date = (string)($a['p_race_date'] ?? '');
             if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) fail('Choose a race date.');
+            ensure_check_sticker_schema();
+            // A wrong code saved with Check sticker is a clock-in of the results (tagged there while
+            // the club checks it); one the club rejected is listed here with the club's reason.
             return array_map(fn($r) => ['attempt_at' => format_value($r['created_at'], 'timestamptz'), 'loft_name' => $r['loft'], 'method' => $r['method'], 'code' => $r['code'],
                 'reason' => preg_replace('/\s*\d+ tries left\.?$/', '', (string)$r['message']), 'race_name' => $r['race_name']],
-                rows("SELECT l.created_at, COALESCE(m.loft_name, m.full_name, 'Member') AS loft, l.method, l.code, l.message, l.race_name
+                rows("SELECT l.created_at, COALESCE(m.loft_name, m.full_name, 'Member') AS loft, l.method, l.code, l.message, l.race_name, l.check_status
                         FROM member_sticker_log l LEFT JOIN members m ON m.id = l.member_id
-                       WHERE l.club_id = ? AND l.status IN ('rejected', 'locked') AND " . bill_day('l.created_at') . ' = ? ORDER BY l.created_at LIMIT 500',
+                       WHERE l.club_id = ? AND l.status IN ('rejected', 'locked') AND (l.check_status IS NULL OR l.check_status IN ('offered', 'rejected')) AND " . bill_day('l.created_at') . ' = ? ORDER BY l.created_at LIMIT 500',
                     [(int)($a['p_club_id'] ?? 0), $date]));
         },
 

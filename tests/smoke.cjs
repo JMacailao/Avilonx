@@ -5,7 +5,7 @@
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://127.0.0.1:8090';
 const PAGES = {
-  admin: ['admin/dashboard', 'admin/raceday', 'admin/members', 'admin/birds', 'admin/race-points', 'admin/coordinates', 'admin/races', 'admin/entries', 'admin/remarks', 'admin/clocking', 'admin/showup', 'admin/readers', 'admin/results', 'admin/overall', 'admin/history', 'admin/users', 'admin/settings', 'admin/billing'],
+  admin: ['admin/dashboard', 'admin/raceday', 'admin/members', 'admin/birds', 'admin/race-points', 'admin/coordinates', 'admin/races', 'admin/entries', 'admin/remarks', 'admin/clocking', 'admin/check-sticker', 'admin/showup', 'admin/readers', 'admin/results', 'admin/overall', 'admin/history', 'admin/users', 'admin/settings', 'admin/billing'],
   member: ['member/dashboard', 'member/history', 'member/clocking', 'member/pigeons', 'member/coordinates', 'member/results', 'member/overall', 'member/settings'],
   superadmin: ['superadmin/clubs', 'superadmin/stickers/register', 'superadmin/nfc', 'superadmin/readers', 'superadmin/stickers/generate', 'superadmin/billing', 'superadmin/setup'],
 };
@@ -225,7 +225,17 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         } else failures.push(`${name}: club filter missing`);
       }
       // Results: my results, one section per club (never two clubs in one table).
+      // Clocking history: Check sticker sends with the club's decision (tests/api.cjs).
+      if (name === 'member/history') {
+        await page.click('[data-history-tab="stickers"]').catch(() => {});
+        await page.click('[data-history-all]').catch(() => {});
+        const text = await page.locator('.sticker-log').first().innerText({ timeout: 5000 }).catch(() => '');
+        if (!/Clocked \(sticker checked\)/.test(text) || !/Rejected by club/.test(text) || !/Sticker code does not match/.test(text)) failures.push(`${name}: Check sticker results in the history (${text.slice(0, 300).replace(/\s+/g, ' ')})`);
+      }
+      // The bird saved with Check sticker on member/clocking: tagged in my results.
       if (name === 'member/results') {
+        const tagged = await page.locator('.check-sticker-tag, .result-card-tag.is-warn').count();
+        if (!tagged) failures.push(`${name}: no Check sticker tag on the bird saved on Clocking`);
         const sections = page.locator('[data-my-results-club]');
         await sections.first().waitFor({ timeout: 5000 }).catch(() => {});
         // UI: the public results open on my club and today, already shown.
@@ -302,6 +312,19 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         // The public results: one club at a time, chosen in a club list.
         if (!(await page.locator('[data-member-public-results] select').count())) failures.push(`${name}: public results have no club list`);
         if (count !== 2 || !/Mayma Club/i.test(first) || !/2 of 2/.test(first) || /Lipa Derby/.test(first) || /Fast/.test(first)) failures.push(`${name}: my results per club (${count} sections; ${first})`);
+      }
+      // Check sticker (left by tests/api.cjs: one accepted, one rejected, none waiting).
+      if (name === 'admin/check-sticker') {
+        const empty = await page.locator('[data-cs-empty]').innerText({ timeout: 5000 }).catch(() => '');
+        if (!/Nothing to check/.test(empty)) failures.push(`${name}: Waiting should be empty (${empty})`);
+        const counts = await page.$$eval('[data-cs-count]', xs => xs.map(x => x.textContent).join(','));
+        if (counts !== '0,1,1') failures.push(`${name}: counts Waiting, Accepted, Rejected (${counts})`);
+        await page.click('[data-cs-tab="rejected"]');
+        const card = await page.locator('[data-cs-row]').first().innerText({ timeout: 5000 }).catch(() => '');
+        const marked = await page.locator('[data-cs-row] [data-cs-sent] mark').count();
+        if (!/PH-ANA-CS2/.test(card) || !/Sticker code does not match/.test(card) || !/919919/.test(card) || marked !== 6) failures.push(`${name}: rejected card (${marked} marked digits; ${card.replace(/\s+/g, ' ')})`);
+        if (!(await page.locator('[data-cs-allow]').isChecked())) failures.push(`${name}: Allow Check sticker should be On`);
+        if (!(await page.locator('a.nav-link[href*="check-sticker"]').count())) failures.push(`${name}: not in the menu`);
       }
       // Results filters on the club's Results: Young Bird only, ranked #1 within the filter.
       if (name === 'admin/results') {
@@ -384,6 +407,16 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         // Both dropdowns start on the latest race (not on "Any open race").
         const picked = await page.evaluate(() => [...document.querySelectorAll('[data-sticker-race],[data-nfc-race]')].map(s => s.value));
         if (openRaces && !(picked.length === 2 && picked[0] && picked[0] === picked[1])) failures.push(`${name}: race dropdowns do not start on the latest race (${JSON.stringify(picked)})`);
+        // Check sticker: a wrong code, saved for a bird (PH-ANA-CS3 in CS Race, left by tests/api.cjs).
+        await page.selectOption('[data-sticker-race]', { label: await page.$eval('[data-sticker-race]', s => [...s.options].find(o => /^CS Race/.test(o.textContent))?.textContent || '') }).catch(() => {});
+        await input.fill('555111');
+        await page.click('[data-scan-send]');
+        await page.locator('[data-check-open]').click({ timeout: 8000 }).catch(() => failures.push(`${name}: no "Clock anyway – Check sticker" button after a wrong code`));
+        await page.selectOption('[data-check-bird]', { label: await page.$eval('[data-check-bird]', s => [...s.options].find(o => /PH-ANA-CS3/.test(o.textContent))?.textContent || '').catch(() => '') }).catch(() => {});
+        await page.click('[data-check-save]').catch(() => {});
+        await page.waitForFunction(() => /Clocked – Check sticker/.test(document.querySelector('#member-clock-form [data-scan-result]')?.textContent || ''), null, { timeout: 8000 }).catch(() => {});
+        const saved = await page.locator('#member-clock-form [data-scan-result]').innerText({ timeout: 8000 }).catch(() => '');
+        if (!/Clocked – Check sticker in CS Race/.test(saved) || !/code sent 555111/.test(saved)) failures.push(`${name}: Check sticker save (${saved.replace(/\s+/g, ' ')})`);
         const unit = await page.evaluate(async base => {
           const m = await import(base + 'assets/js/sticker-scan-box.js');
           const crop = m.frameCrop({ boxWidth: 400, boxHeight: 220, videoWidth: 1280, videoHeight: 720, frame: { left: 72, top: 30, width: 256, height: 160 } });

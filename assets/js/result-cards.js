@@ -17,10 +17,12 @@ export function timePH(value) {
 }
 
 // The status label of a bird, from what the pages know about it.
-// tone: ok (verified, green), pr (clocked, blue), bad (DQ or rejected, red), mu (not clocked, grey).
-export function cardStatus({ clocked, verification, disqualified, dqText = 'DQ · no show-up' }) {
+// tone: ok (verified, green), pr (clocked, blue), bad (DQ or rejected, red), mu (not clocked, grey),
+// warn (saved with Check sticker, waiting for the club, orange).
+export function cardStatus({ clocked, verification, disqualified, dqText = 'DQ · no show-up', checkSticker = false }) {
   if (disqualified) return { label: dqText, tone: 'bad' };
   if (verification === 'rejected') return { label: 'Rejected', tone: 'bad' };
+  if (checkSticker && clocked) return { label: 'Check sticker', tone: 'warn' };
   if (!clocked) return { label: 'Not clocked', tone: 'mu' };
   if (verification === 'verified') return { label: 'Verified', tone: 'ok' };
   return { label: 'Clocked', tone: 'pr' };
@@ -53,3 +55,6 @@ export function entryExtras(r) {
   const remarks = Array.isArray(r.remarks) ? r.remarks : [];
   return [r.category, r.pooling === true || r.pooling === 1 || r.pooling === '1' ? 'Pooling' : null, ...remarks.map(String)];
 }
+
+// The tag next to a ring in results tables: saved with Check sticker, waiting for the club.
+export const CHECK_STICKER_TAG = '<span class="check-sticker-tag" title="Saved with Check sticker: the club has not checked the sticker yet">Check sticker</span>';

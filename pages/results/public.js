@@ -1,6 +1,6 @@
 import { supabase, escapeHTML, formatDate, number, tableRows, distanceKm, formatDateSeconds, raceSummaryHtml } from '../../assets/js/shared.js';
 import { formatNfcUid } from '../../assets/js/nfc.js';
-import { resultCardsHtml, cardStatus } from '../../assets/js/result-cards.js';
+import { resultCardsHtml, cardStatus, CHECK_STICKER_TAG } from '../../assets/js/result-cards.js';
 import { resultFiltersHtml, readResultFilters, filterArgs } from '../../assets/js/result-filters.js';
 
 const ic = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -70,7 +70,7 @@ async function mountPublicResults(panel,options={}) {
   const shown=term?sorted.filter(r=>`${r.loft_name||''} ${r.pigeon_ring||''}`.toLowerCase().includes(term)):sorted;
   count.textContent=`${shown.length} result${shown.length===1?'':'s'}`;
   // The race header above names the race: a Race column only when the date has more than one race.
-  const columns=[{key:'rank',label:'Rank',render:r=>r.rank?`<strong class="public-rank rank-${Math.min(Number(r.rank),4)}">${escapeHTML(String(r.rank))}</strong>`:'—'},...(manyRaces?[{key:'race_name',label:'Race'}]:[]),{key:'loft_name',label:'Loft'},{key:'distance_m',label:'Distance',render:r=>distanceKm(r.distance_m)},{key:'pigeon_ring',label:'Pigeon ring',render:r=>escapeHTML(r.pigeon_ring||'—')},{key:'barcode',label:'Code',render:r=>escapeHTML(r.barcode||'—')},{key:'arrival_at_utc',label:'Arrival · PH',render:r=>escapeHTML(formatDateSeconds(r.arrival_at_utc))},{key:'flight_seconds',label:'Flight',render:r=>escapeHTML(formatFlight(r.flight_seconds))},{key:'speed_m_per_min',label:'Speed · m/min',render:r=>r.speed_m_per_min==null?'—':number(r.speed_m_per_min)},{key:'race_status',label:'Status',render:r=>r.disqualified?'<span class="tag rejected" title="Disqualified: not brought to the club for Show up before the race closed">DQ</span>':r.race_status==='closed'?'<span class="tag closed">Closed · final</span>':'<span class="tag">Open</span>'},{key:'verification',label:'Verified',render:r=>r.verification==='verified'?'<span class="tag verified">✓ Verified</span>':r.disqualified?'<span class="tag pending">Not verified</span>':r.show_up_required===false?'<span class="tag">No show up</span>':'<span class="tag pending">Provisional</span>'}];
+  const columns=[{key:'rank',label:'Rank',render:r=>r.rank?`<strong class="public-rank rank-${Math.min(Number(r.rank),4)}">${escapeHTML(String(r.rank))}</strong>`:'—'},...(manyRaces?[{key:'race_name',label:'Race'}]:[]),{key:'loft_name',label:'Loft'},{key:'distance_m',label:'Distance',render:r=>distanceKm(r.distance_m)},{key:'pigeon_ring',label:'Pigeon ring',render:r=>escapeHTML(r.pigeon_ring||'—')+(r.check_sticker?` ${CHECK_STICKER_TAG}`:'')},{key:'barcode',label:'Code',render:r=>escapeHTML(r.barcode||'—')},{key:'arrival_at_utc',label:'Arrival · PH',render:r=>escapeHTML(formatDateSeconds(r.arrival_at_utc))},{key:'flight_seconds',label:'Flight',render:r=>escapeHTML(formatFlight(r.flight_seconds))},{key:'speed_m_per_min',label:'Speed · m/min',render:r=>r.speed_m_per_min==null?'—':number(r.speed_m_per_min)},{key:'race_status',label:'Status',render:r=>r.disqualified?'<span class="tag rejected" title="Disqualified: not brought to the club for Show up before the race closed">DQ</span>':r.race_status==='closed'?'<span class="tag closed">Closed · final</span>':'<span class="tag">Open</span>'},{key:'verification',label:'Verified',render:r=>r.verification==='verified'?'<span class="tag verified">✓ Verified</span>':r.disqualified?'<span class="tag pending">Not verified</span>':r.show_up_required===false?'<span class="tag">No show up</span>':'<span class="tag pending">Provisional</span>'}];
   // The Sort list shows the sort in use (a heading's sort not in the list is added for now).
   const sortSelect=panel.querySelector('[data-public-results-sort]'),current=`${sortKey}:${sortDir}`;
   const sortOptions=SORTS.map(([k,d,l])=>[`${k}:${d}`,l]);
@@ -83,7 +83,7 @@ async function mountPublicResults(panel,options={}) {
   table.classList.add('has-result-cards');
   table.innerHTML=scrollX(tableRows(shown,columns,empty,false))+resultCardsHtml(shown.map(r=>({
    rank:r.disqualified?'DQ':r.rank||null,title:r.loft_name,ring:r.pigeon_ring,
-   status:cardStatus({clocked:r.speed_m_per_min!=null||Boolean(r.arrival_at_utc),verification:r.verification,disqualified:r.disqualified}),
+   status:cardStatus({clocked:r.speed_m_per_min!=null||Boolean(r.arrival_at_utc),verification:r.verification,disqualified:r.disqualified,checkSticker:r.check_sticker}),
    speed:r.speed_m_per_min,distance_m:r.distance_m,arrival:r.arrival_at_utc,
    extras:[manyRaces?r.race_name:null,r.category,r.pooling?'Pooling':null]})),empty);
   // Headings become sort buttons.
@@ -169,7 +169,7 @@ function drawClockHistory(box,rows,refused=[]) {
  const at=value=>new Date(`${String(value).replace(' ','T')}${/[zZ]|[+-]\d\d:?\d\d$/.test(String(value))?'':'Z'}`);
  const time=value=>{const d=at(value);return Number.isNaN(d.getTime())?'—':d.toLocaleTimeString('en-PH',{timeZone:'Asia/Manila',hour:'numeric',minute:'2-digit',second:'2-digit'});};
  const day=value=>{const d=at(value);return Number.isNaN(d.getTime())?'':d.toLocaleDateString('en-PH',{timeZone:'Asia/Manila',month:'short',day:'numeric',year:'numeric'});};
- const pill=r=>r.disqualified?'<span class="pc-pill is-dq">DQ</span>':r.verification==='verified'?'<span class="pc-pill is-ok">✓ Verified</span>':r.show_up_required===false?'':'<span class="pc-pill">Provisional</span>';
+ const pill=r=>r.disqualified?'<span class="pc-pill is-dq">DQ</span>':r.check_sticker?'<span class="pc-pill is-check">⚠ Check sticker</span>':r.verification==='verified'?'<span class="pc-pill is-ok">✓ Verified</span>':r.show_up_required===false?'':'<span class="pc-pill">Provisional</span>';
  // A code or tag that was not accepted: its time stamp, the loft, what was sent and why.
  const sent=r=>r.method==='nfc'&&/^[0-9A-F]+$/.test(r.code||'')?`Tag ${formatNfcUid(r.code)}`:`Code ${r.code||'—'}`;
  const how=r=>({telegram:' · Telegram',messenger:' · Messenger',nfc:' · NFC'})[r.method]||'';

@@ -315,7 +315,7 @@ function member_results_all(?string $pick, array $filters = []): array
             if (!isset($mine[$r['_entry_id']])) continue;
             $out[] = ['race_name' => $r['race_name'], 'bird' => strtoupper(trim((string)$r['_ring'])) ?: (string)$r['barcode'], 'arrival_at_utc' => $r['arrival_at_utc'],
                 'speed_m_per_min' => $r['speed_m_per_min'], 'rank' => $r['rank'], 'ranked_count' => $ranked[$r['_race_id']] ?? 0, 'disqualified' => $r['disqualified'],
-                'distance_m' => $r['distance_m'], 'verification' => $r['verification'], 'category' => $r['category'], 'pooling' => $r['pooling']];
+                'distance_m' => $r['distance_m'], 'verification' => $r['verification'], 'category' => $r['category'], 'pooling' => $r['pooling'], 'check_sticker' => $r['check_sticker']];
         }
         if (!$out) continue;
         usort($out, fn($x, $y) => [$x['race_name'], $x['rank'] === null, $x['rank']] <=> [$y['race_name'], $y['rank'] === null, $y['rank']]);

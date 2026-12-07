@@ -44,6 +44,9 @@ function read_rule(string $table): ?array
         // The clock log: the member's own attempts; the club's for its admins and staff.
         case 'member_sticker_log':
             return ['(t.user_id = ? OR (? AND t.club_id = ?))', [$uid, $m, $club]];
+        // Check sticker saves: the member's own; the club's for its admins and staff (read only).
+        case 'sticker_checks':
+            return ['(' . member_all_ids_sql('t.member_id') . ' OR (? AND t.club_id = ?))', [$m, $club]];
     }
     return null;
 }

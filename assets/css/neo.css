@@ -559,3 +559,54 @@ html body .cbx-search input{flex:1;min-width:0;width:auto;min-height:38px!import
   .public-results-content .race-summary>:not(summary){display:none!important}
   .public-results-content .race-summary[open]>summary{margin-bottom:0}
 }
+
+/* ---- Check sticker (api/lib/check_sticker.php): a wrong code saved for a bird ---- */
+.check-sticker-tag{display:inline-block;margin-left:6px;padding:1px 7px;border:1.5px solid #f0a54a;border-radius:999px;background:#fff4e5;color:#9a4b00;font-size:11px;font-weight:800;white-space:nowrap;vertical-align:middle}
+.result-card-tag.is-warn{color:#9a4b00;background:#fff4e5;border-color:#f0a54a}
+.pc-pill.is-check{background:#fff4e5;color:#9a4b00}
+.public-card.is-check{border-left:4px solid #f0a54a}
+.nav-badge{margin-left:auto;min-width:20px;padding:0 6px;border-radius:999px;background:var(--neo-orange,#f97316);color:#fff;font-size:11px;font-weight:800;line-height:20px;text-align:center}
+.error-text{color:#b42323!important}
+/* Member: the offer under "Not clocked" */
+.check-offer{display:grid;gap:10px;margin-top:12px;padding:12px;border:2px dashed #f0a54a;border-radius:12px;background:#fffaf2;color:#3b2a14}
+.check-offer p{margin:0}
+.check-offer-open{justify-self:start;border-color:#f0a54a!important;background:#fff!important;color:#9a4b00!important;font-weight:800}
+.check-offer-pick{display:grid;gap:10px}
+.check-offer-pick[hidden]{display:none}
+/* Admin: Check sticker page */
+.check-sticker{display:grid;gap:16px}
+.check-sticker-allow{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--soft,#f6f8fb)}
+.check-sticker-allow input{width:22px;height:22px;flex:none;margin-top:2px}
+.check-sticker-allow span{display:grid;gap:2px}
+.check-sticker-allow small{color:var(--muted)}
+.cs-bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
+.cs-tabs{display:flex;flex-wrap:wrap;gap:6px}
+.cs-tab{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border:2px solid #111;border-radius:999px;background:#fff;font:inherit;font-weight:700;cursor:pointer}
+.cs-tab[aria-selected="true"]{background:#111;color:#fff}
+.cs-tab[aria-selected="true"] .count-pill{background:#fff;color:#111}
+.cs-tab .count-pill{margin:0}
+.cs-date{margin:0;min-width:170px}
+.cs-bar [data-cs-accept-all]{margin-left:auto}
+.cs-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px}
+.cs-card{display:grid;gap:10px;padding:14px;border:2px solid #111;border-radius:14px;background:#fff;box-shadow:4px 4px 0 #111;min-width:0}
+.cs-card.is-waiting{border-left:8px solid #f0a54a}
+.cs-card.is-rejected{opacity:.85}
+.cs-top{display:flex;align-items:flex-start;gap:10px}
+.cs-top>div{display:grid;min-width:0;flex:1}
+.cs-top b{font-size:17px;overflow-wrap:anywhere}
+.cs-top span{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.cs-top .pc-pill{margin-left:0}
+.cs-race{margin:0;font-size:13px;color:var(--muted)}
+.cs-compare{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
+.cs-compare>div{display:grid;gap:2px;padding:8px;border-radius:10px;background:#f3f6fa;min-width:0}
+.cs-compare dt{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--muted)}
+.cs-compare dd{margin:0;display:grid;gap:2px;font-weight:700;overflow-wrap:anywhere}
+.cs-compare small{font-weight:500;color:var(--muted)}
+.cs-code{font-size:16px;letter-spacing:.08em}
+.cs-code mark{background:#ffd6d6;color:#b42323;border-radius:3px}
+.cs-actions{display:flex;flex-wrap:wrap;gap:8px}
+.cs-actions[hidden],.cs-reject[hidden]{display:none}
+.cs-reject{display:grid;gap:8px}
+.button.cs-danger{border-color:#b42323!important;color:#b42323!important;background:#fff!important}
+.cs-decided{margin:0}
+@media (max-width:520px){.cs-compare{grid-template-columns:1fr 1fr}.cs-compare>div:last-child{grid-column:1/-1}.cs-bar [data-cs-accept-all]{margin-left:0}}
