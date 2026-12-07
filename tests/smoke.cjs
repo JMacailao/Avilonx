@@ -377,6 +377,10 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         await page.click('[data-scan-send]');
         const answer = await page.locator('[data-scan-result]').innerText({ timeout: 5000 }).catch(() => '');
         if (!/6 digits/.test(answer)) failures.push(`${name}: a 5-digit code is not refused (${answer})`);
+        // The Race dropdown on the Sticker tab (when the member has an open race): "Any open race" first.
+        const stickerRace = await page.locator('[data-sticker-race]').count() ? await page.$eval('[data-sticker-race]', s => [...s.options].map(o => o.textContent)) : null;
+        const openRaces = await page.$eval('[data-nfc-race]', s => s.options.length - 1).catch(() => 0);
+        if (openRaces ? !(stickerRace?.[0] === "Any open race I'm entered in" && stickerRace.length === openRaces + 1) : stickerRace) failures.push(`${name}: Sticker tab race dropdown (${JSON.stringify(stickerRace)}, ${openRaces} open)`);
         const unit = await page.evaluate(async base => {
           const m = await import(base + 'assets/js/sticker-scan-box.js');
           const crop = m.frameCrop({ boxWidth: 400, boxHeight: 220, videoWidth: 1280, videoHeight: 720, frame: { left: 72, top: 30, width: 256, height: 160 } });
