@@ -43,7 +43,7 @@ async function mountPublicResults(panel,options={}) {
   const n=typeof av==='number'||(!Number.isNaN(Number(av))&&!Number.isNaN(Number(bv))&&key!=='pigeon_ring'&&key!=='barcode'&&key!=='loft_name'&&key!=='race_name'&&key!=='arrival_at_utc');
   return (n?Number(av)-Number(bv):String(av).localeCompare(String(bv),undefined,{numeric:true,sensitivity:'base'}))*sortDir;
  };
- let offRaces=new Set(),summaryNames=[];
+ let offRaces=new Set(),summaryNames=[],shownDay='';
  const draw=()=>{
   // Several races that day: only the races ticked show.
   const checksBox=panel.querySelector('[data-public-race-checks]');
@@ -126,6 +126,8 @@ async function mountPublicResults(panel,options={}) {
  form.onsubmit=async event=>{
   event.preventDefault();const ticket=++submits;const button=form.querySelector('[type="submit"]');button.disabled=true;button.innerHTML=showLabel('Loading results…');setError('');rows=[];toolbar.hidden=true;table.innerHTML='<p class="public-results-empty">Loading results…</p>';
   const args={p_club_id:Number(clubSelect.value),p_race_date:form.elements.race_date.value};
+  // Another club or day: all its races show again (a race picked before was for that day).
+  const dayKey=`${args.p_club_id}|${args.p_race_date}`;if(dayKey!==shownDay){shownDay=dayKey;offRaces=new Set();}
   // Category, race type, pooling and remark: the ranks start again at 1 within the filter.
   const filterBox=panel.querySelector('[data-public-result-filters]'),chosen=readResultFilters(filterBox);
   const choices=await Promise.resolve(supabase.rpc('public_result_filters',args)).then(r=>r.error?null:r.data).catch(()=>null);
