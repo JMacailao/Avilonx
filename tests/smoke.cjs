@@ -137,6 +137,9 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
           await racePick.selectOption({ index: 1 });
           const fit = await page.evaluate(() => { const box = document.querySelector('[data-public-race-summaries]'), card = [...box.querySelectorAll('[data-race-summary]')].find(c => !c.hidden); return [Math.round(card.getBoundingClientRect().width), Math.round(box.getBoundingClientRect().width)]; });
           if (fit[0] < fit[1] - 2) failures.push(`login: one race card is not full width (${fit})`);
+          // A wide card shows location, coordinates, release time and clocked on its top line.
+          const facts = await page.evaluate(() => { const c = [...document.querySelectorAll('[data-public-race-summaries] [data-race-summary]')].find(x => !x.hidden); const f = c.querySelector('summary .race-summary-facts'); return f && getComputedStyle(f).display !== 'none' ? f.innerText.replace(/\s+/g, ' ') : ''; });
+          if (!/LOCATION .*COORDINATES .*RELEASE TIME .*CLOCKED/i.test(facts)) failures.push(`login: the wide race card does not show its details on the right (${facts})`);
           // Another day, then back: all the races show again (the pick was for that day only).
           const dateBox = page.locator('[data-public-results-form] [name=race_date]');
           for (const day of [new Date(Date.parse(latest) - 86400e3).toISOString().slice(0, 10), latest]) {
