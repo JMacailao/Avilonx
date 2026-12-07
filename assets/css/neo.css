@@ -435,7 +435,16 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
   .login-grid>.login-signin .button.primary{border:0!important;border-radius:14px!important;box-shadow:0 10px 20px -8px rgba(239,90,0,.55)!important}
   .login-grid>.login-signin .login-card-icon{border:0!important;border-radius:14px}
   .login-header{border-bottom:1px solid #e1e8f2!important}
+  /* The sign-in card stays hidden until the header's Sign in button is clicked. */
+  body.login-page:not([data-signin-open]) .login-grid>.login-signin{display:none!important}
+  .login-header .login-open{display:inline-flex}
 }
+.login-header-actions{display:flex;align-items:center;gap:12px}
+.login-open{display:none;align-items:center;gap:8px;min-height:46px;padding:0 22px;border:0;border-radius:999px;background:#ef5a00;color:#fff;font:800 15px var(--font);cursor:pointer;box-shadow:0 10px 20px -8px rgba(239,90,0,.55)}
+.login-open svg{width:20px;height:20px}
+.login-open:hover{background:#d94f00}
+.login-open:focus-visible{outline:3px solid #1d4ed8;outline-offset:3px}
+.login-open[aria-expanded="true"]{background:#fff;color:#ef5a00;box-shadow:inset 0 0 0 2px #ef5a00}
 /* Medium screens (the login page's single column): the three lists on one row, Remarks below. */
 @media (min-width:721px) and (max-width:1099px){
   body.login-page .public-results-content .result-filters-card .entries-options-row{grid-template-columns:repeat(3,minmax(0,1fr))!important}

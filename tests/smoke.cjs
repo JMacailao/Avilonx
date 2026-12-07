@@ -79,6 +79,12 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
     });
     const [user, pass, tab] = ACCOUNTS[role];
     await page.goto(`${BASE}/pages/login/index.html`);
+    await page.waitForSelector('#login-form', { state: 'attached' });
+    // Big screens: the sign-in card starts hidden; the header's Sign in button shows it.
+    if (await page.locator('#open-signin').isVisible()) {
+      if (await page.locator('#login-form').isVisible()) failures.push('login on a big screen: the sign-in card shows before Sign in is clicked');
+      await page.click('#open-signin');
+    }
     await page.waitForSelector('#login-form');
     if (tab === 'member') await page.click('#audience-member');
     await page.fill('#login-form [name=username]', user);
