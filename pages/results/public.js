@@ -124,7 +124,7 @@ async function mountPublicResults(panel,options={}) {
  panel.querySelector('[data-close-clock-history]').onclick=()=>historyDialog.close();
  historyDialog.addEventListener('click',event=>{if(event.target===historyDialog)historyDialog.close();});
  form.onsubmit=async event=>{
-  event.preventDefault();const button=form.querySelector('[type="submit"]');button.disabled=true;button.innerHTML=showLabel('Loading results…');setError('');rows=[];toolbar.hidden=true;table.innerHTML='<p class="public-results-empty">Loading results…</p>';
+  event.preventDefault();const ticket=++submits;const button=form.querySelector('[type="submit"]');button.disabled=true;button.innerHTML=showLabel('Loading results…');setError('');rows=[];toolbar.hidden=true;table.innerHTML='<p class="public-results-empty">Loading results…</p>';
   const args={p_club_id:Number(clubSelect.value),p_race_date:form.elements.race_date.value};
   // Category, race type, pooling and remark: the ranks start again at 1 within the filter.
   const filterBox=panel.querySelector('[data-public-result-filters]'),chosen=readResultFilters(filterBox);
@@ -133,6 +133,7 @@ async function mountPublicResults(panel,options={}) {
   filterBox.querySelectorAll('[data-result-filter]').forEach(s=>s.onchange=()=>form.requestSubmit());
   const [{data,error},summaries,refusedResult]=await Promise.all([supabase.rpc('public_race_results',{...args,...filterArgs(readResultFilters(filterBox))}),Promise.resolve(supabase.rpc('public_race_summaries',args)).catch(()=>({data:null})),Promise.resolve(supabase.rpc('public_refused_clocks',args)).catch(()=>({data:null}))]);
   // Clock-ins not accepted (public-refused-clocks.sql); without it the history shows accepted ones only.
+  if(ticket!==submits)return;   // a newer search is loading; its results win
   refused=refusedResult?.error?[]:(refusedResult?.data||[]);
   // Race headers need public_race_summaries (entry-remarks.sql); without it the results still show.
   const summaryBox=panel.querySelector('[data-public-race-summaries]'),races=error?[]:(summaries?.data||[]);
@@ -141,11 +142,22 @@ async function mountPublicResults(panel,options={}) {
   if(error){setError('Could not load these results. Check your connection and try again.');table.innerHTML='';toolbar.hidden=true;console.error('Could not load public race results:',error);return;}
   rows=(data||[]).map(row=>({...row,speed_m_per_min:row.speed_m_per_min==null?null:Number(row.speed_m_per_min)}));sortKey='speed_m_per_min';sortDir=-1;toolbar.hidden=false;draw();
  };
+ // Choosing a club opens its latest race day at once (another date can still be picked).
+ let submits=0,submitsAtChange=0;
+ const openLatest=async()=>{
+  submitsAtChange=submits;
+  const club=clubSelect.value,typed=form.elements.race_date.value;if(!club)return;
+  const {data}=await supabase.rpc('public_latest_race_date',{p_club_id:Number(club)});
+  // Another club was chosen meanwhile, or a date was typed or shown by hand: leave it.
+  if(clubSelect.value!==club||form.elements.race_date.value!==typed||submits!==submitsAtChange)return;
+  if(data){form.elements.race_date.value=data;form.requestSubmit();}
+ };
+ clubSelect.addEventListener('change',openLatest);
  await loadClubs();
  // A link with ?results=<club id>&date=<YYYY-MM-DD> (the QR on the basketing sheet) opens those results.
  const params=new URLSearchParams(location.search),club=params.get('results'),date=params.get('date');
  if(club&&/^\d+$/.test(club)&&/^\d{4}-\d{2}-\d{2}$/.test(date||'')&&[...clubSelect.options].some(o=>o.value===club)){clubSelect.value=club;form.elements.race_date.value=date;form.requestSubmit();}
- else if(options.clubId&&[...clubSelect.options].some(o=>o.value===String(options.clubId))){clubSelect.value=String(options.clubId);form.elements.race_date.value=options.date||'';form.requestSubmit();}
+ else if(options.clubId&&[...clubSelect.options].some(o=>o.value===String(options.clubId))){clubSelect.value=String(options.clubId);if(options.date){form.elements.race_date.value=options.date;form.requestSubmit();}else await openLatest();}
 }
 // Phones only (CSS swaps them for the table): one compact card per bird.
 // Clock history: every clock-in of each race, in the order they came in.
