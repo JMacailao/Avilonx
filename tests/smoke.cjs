@@ -381,6 +381,9 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         const stickerRace = await page.locator('[data-sticker-race]').count() ? await page.$eval('[data-sticker-race]', s => [...s.options].map(o => o.textContent)) : null;
         const openRaces = await page.$eval('[data-nfc-race]', s => s.options.length - 1).catch(() => 0);
         if (openRaces ? !(stickerRace?.[0] === "Any open race I'm entered in" && stickerRace.length === openRaces + 1) : stickerRace) failures.push(`${name}: Sticker tab race dropdown (${JSON.stringify(stickerRace)}, ${openRaces} open)`);
+        // Both dropdowns start on the latest race (not on "Any open race").
+        const picked = await page.evaluate(() => [...document.querySelectorAll('[data-sticker-race],[data-nfc-race]')].map(s => s.value));
+        if (openRaces && !(picked.length === 2 && picked[0] && picked[0] === picked[1])) failures.push(`${name}: race dropdowns do not start on the latest race (${JSON.stringify(picked)})`);
         const unit = await page.evaluate(async base => {
           const m = await import(base + 'assets/js/sticker-scan-box.js');
           const crop = m.frameCrop({ boxWidth: 400, boxHeight: 220, videoWidth: 1280, videoHeight: 720, frame: { left: 72, top: 30, width: 256, height: 160 } });
