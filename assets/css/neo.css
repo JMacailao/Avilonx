@@ -384,6 +384,7 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
   .login-results .login-card-head h1,.public-results-head h3{font-size:28px!important}
   .public-results-content{display:flex;flex-direction:column;gap:18px}
   .public-results-content>*{margin:0!important}
+  .public-results-content>dialog{margin:auto!important}
   .public-results-content>[data-public-result-filters]:empty,.public-results-content>[data-public-race-checks]:empty{display:none}
   /* Club, race date and Show results on one row. */
   .public-results-content .public-results-filter{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(180px,.8fr)!important;align-items:end;column-gap:14px!important}
@@ -420,7 +421,7 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
 @media (min-width:1100px){
   .login-switch{display:none!important}
   body.login-page[data-login-show] .login-results,body.login-page[data-login-show] .login-signin{display:block!important}
-  body.login-page .login-grid{grid-template-columns:minmax(0,1fr) minmax(340px,440px)!important;grid-template-areas:"results hero" "results signin";grid-template-rows:auto 1fr;justify-content:stretch;align-items:start;gap:20px 28px;max-width:1440px}
+  body.login-page .login-grid{grid-template-columns:minmax(0,1fr) minmax(340px,440px)!important;grid-template-areas:"hero hero" "results signin";grid-template-rows:auto 1fr;justify-content:stretch;align-items:start;gap:20px 28px;max-width:1440px}
   .login-grid>.login-results{grid-area:results;align-self:start}
   .login-grid>.login-hero{grid-area:hero;min-height:0!important;padding:26px!important;border:0!important;border-radius:24px!important;background:#1d4ed8!important;background-image:none!important;box-shadow:0 20px 40px -24px rgba(29,78,216,.7)!important}
   .login-grid>.login-hero h2{min-height:0;padding-right:150px;font-size:22px!important;text-shadow:none}
@@ -435,7 +436,29 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
   .login-grid>.login-signin .button.primary{border:0!important;border-radius:14px!important;box-shadow:0 10px 20px -8px rgba(239,90,0,.55)!important}
   .login-grid>.login-signin .login-card-icon{border:0!important;border-radius:14px}
   .login-header{border-bottom:1px solid #e1e8f2!important}
+  /* The sign-in card stays hidden until the header's Sign in button is clicked. */
+  body.login-page:not([data-signin-open]) .login-grid>.login-signin{display:none!important}
+  .login-header .login-open{display:inline-flex}
+  /* One header: the blue welcome banner across the top also carries the results title. */
+  body.login-page:not([data-signin-open]) .login-grid{grid-template-areas:"hero hero" "results results"}
+  .login-grid>.login-hero{display:flex!important;align-items:center;gap:28px;padding:22px 190px 22px 28px!important}
+  .login-grid>.login-hero .login-hero-text{flex:none;max-width:none!important}
+  .login-grid>.login-hero h2{padding-right:0!important}
+  .login-grid>.login-hero p{max-width:330px!important}
+  .login-hero-results{display:flex!important;align-items:center;gap:14px;position:relative;z-index:2;min-width:0;padding-left:28px;border-left:2px solid #ffffff55;color:#fff}
+  .login-hero-results b{display:block;font:800 28px/1.15 var(--font);font-style:italic;letter-spacing:-.02em}
+  .login-hero-results span:not(.login-hero-trophy){display:block;margin-top:4px;color:#dbe6ff;font-size:14px;font-weight:500}
+  .login-hero-trophy{flex:none;display:grid;place-items:center;width:56px;height:56px;border-radius:16px;background:#ffffff22;box-shadow:inset 0 0 0 1px #ffffff40}
+  .login-hero-trophy svg{width:28px;height:28px}
+  .login-grid>.login-results>.login-card-head{display:none!important}
 }
+.login-hero-results{display:none}
+.login-header-actions{display:flex;align-items:center;gap:12px}
+.login-open{display:none;align-items:center;gap:8px;min-height:46px;padding:0 22px;border:0;border-radius:999px;background:#ef5a00;color:#fff;font:800 15px var(--font);cursor:pointer;box-shadow:0 10px 20px -8px rgba(239,90,0,.55)}
+.login-open svg{width:20px;height:20px}
+.login-open:hover{background:#d94f00}
+.login-open:focus-visible{outline:3px solid #1d4ed8;outline-offset:3px}
+.login-open[aria-expanded="true"]{background:#fff;color:#ef5a00;box-shadow:inset 0 0 0 2px #ef5a00}
 /* Medium screens (the login page's single column): the three lists on one row, Remarks below. */
 @media (min-width:721px) and (max-width:1099px){
   body.login-page .public-results-content .result-filters-card .entries-options-row{grid-template-columns:repeat(3,minmax(0,1fr))!important}
@@ -447,3 +470,8 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
 @media (pointer:coarse){
   html body :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]),select,textarea){font-size:16px!important}
 }
+
+/* Clock history: a link on each race card (opens that race's clock-ins in a pop-up). */
+.race-history-link{display:inline-flex;align-items:center;gap:5px;color:#1d4ed8!important;font-weight:700;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+.race-history-link:hover{color:#0b3fd1!important}
+.race-history-link svg{width:15px;height:15px;flex:none}

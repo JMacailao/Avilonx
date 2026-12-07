@@ -24,12 +24,20 @@ export async function render() {
  const showTab=which=>{document.body.dataset.loginShow=which;document.querySelectorAll('[data-login-show]').forEach(b=>{if(b.tagName==='BUTTON')b.setAttribute('aria-selected',String(b.dataset.loginShow===which));});};
  document.querySelectorAll('button[data-login-show]').forEach(b=>b.onclick=()=>showTab(b.dataset.loginShow));
  if(new URLSearchParams(location.search).get('results'))showTab('results');
+ // Big screens (1100px and up) show the race results with the sign-in card hidden; the header's
+ // Sign in button shows it (and hides it again). Smaller screens use the two tabs above instead.
+ const opener=document.querySelector('#open-signin');
+ const openSignIn=(open,focus)=>{if(open)document.body.dataset.signinOpen='';else delete document.body.dataset.signinOpen;opener?.setAttribute('aria-expanded',String(open));
+  if(open&&focus){const f=container.querySelector('input:not([type=hidden])');container.scrollIntoView({block:'nearest',behavior:'smooth'});f?.focus({preventScroll:true});}};
+ if(opener)opener.onclick=()=>openSignIn(!('signinOpen' in document.body.dataset),true);
+ // Sent here from a page that needs signing in: open the card at once.
+ if(new URLSearchParams(location.search).get('next'))openSignIn(true,false);
  const resultsPanel=document.querySelector('[data-login-results]');if(resultsPanel&&!resultsPanel.dataset.mounted){resultsPanel.dataset.mounted='true';mountPublicResults(resultsPanel);}
  const {data:hasAdmin,error:checkError}=await supabase.rpc('has_admin_account');
- if(checkError){container.innerHTML='<span class="eyebrow">DATABASE SETUP NEEDED</span><h1>Finish database setup</h1><p>The AvilonX server could not open its database. Check that MySQL is running, that <code>database/avilonx.sql</code> was imported in phpMyAdmin, and the database settings in <code>api/config.php</code>, then reload this page.</p>';return;}
+ if(checkError){openSignIn(true,false);container.innerHTML='<span class="eyebrow">DATABASE SETUP NEEDED</span><h1>Finish database setup</h1><p>The AvilonX server could not open its database. Check that MySQL is running, that <code>database/avilonx.sql</code> was imported in phpMyAdmin, and the database settings in <code>api/config.php</code>, then reload this page.</p>';return;}
  const {data:{session}}=await supabase.auth.getSession();
  if(session){try{const {data:p}=await supabase.from('app_profiles').select('role').eq('id',session.user.id).maybeSingle();if(p){location.href=nextFor(p.role)||homeFor(p.role);return;}}catch(e){console.error(e);}}
- if(!hasAdmin){renderSuperAdmin(container);return;}
+ if(!hasAdmin){openSignIn(true,false);renderSuperAdmin(container);return;}
  renderSignIn(container);
 }
 function renderSignIn(container){
