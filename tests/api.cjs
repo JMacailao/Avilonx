@@ -334,6 +334,15 @@ function client() {
   const offScan = await scan('904904');
   check(offScan?.status === 'accepted' && offScan.race === 'Sunday Race 3' && offScan.not_clocked?.[0]?.reason === 'switched Off: turn it On in Settings → My clubs', `a club switched Off is not clocked (${JSON.stringify(offScan)})`);
   await member.rpc('member_set_club_on', { p_club_id: 2, p_on: true });
+  // A race chosen on the Sticker tab: only that race is looked at.
+  const scanIn = (code, race) => member.rpc('submit_member_sticker_clock', { p_code: code, p_race_id: race?.id }).then(r => r.data || r.error);
+  const inSunday3 = await scanIn('904904', sunday3);
+  check(inSunday3?.status === 'duplicate' && inSunday3.race === 'Sunday Race 3' && !inSunday3.not_clocked?.length && !(await clockOf(other, (await other.q('race_entries', 'select', { filters: [['race_id', 'eq', derby3?.id]] })).data?.[0]?.id)).length,
+    `chosen race: the other club's race is left alone (${JSON.stringify(inSunday3)})`);
+  const wrongRace = await scanIn('904904', sunday2);
+  check(wrongRace?.status === 'rejected' && /in this race/.test(wrongRace.message), `chosen race without this sticker: refused (${JSON.stringify(wrongRace)})`);
+  const inDerby3 = await scanIn('904904', derby3);
+  check(inDerby3?.status === 'accepted' && inDerby3.race === 'Lipa Derby 3' && !inDerby3.also_clocked?.length, `chosen race: clocked there (${JSON.stringify(inDerby3)})`);
 
   // Entering the member in a club's race switches that club On (and tells them).
   await sup.rpc('superadmin_register_sticker', { p_barcode_number: '00000905', p_scratch_code: '905905' });

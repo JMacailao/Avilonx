@@ -185,7 +185,7 @@ function clock_log(string $method, string $code, array $result): void
 
 // Sticker clocking without choosing the race: the sticker is found in any of the
 // member's clubs (open races first); 10 wrong codes in 30 minutes pause it.
-function member_sticker_clock(string $raw): array
+function member_sticker_clock(string $raw, int $raceId = 0): array
 {
     if (current_member_id() === null) deny('Member account required.');
     ensure_credits_schema();
@@ -193,6 +193,8 @@ function member_sticker_clock(string $raw): array
     if ($code === null || strlen($code) > 120) fail('Scan or type the scratch code.');
     $user = uid(); $all = current_member_all_ids(); $on = current_member_ids();
     $in = fn(array $ids) => $ids ? implode(',', array_map('intval', $ids)) : '0';
+    // A race the member chose on the Sticker tab: only that race (0 = any race of theirs).
+    $onlyRace = $raceId > 0 ? ' AND e.race_id = ' . $raceId : '';
     $limit = 10; $window = 30;
     $try = row('SELECT * FROM member_sticker_attempts WHERE user_id = ? FOR UPDATE', [$user]);
     if ($try && $try['locked_until'] !== null && $try['locked_until'] > now_utc()) {
@@ -200,11 +202,11 @@ function member_sticker_clock(string $raw): array
     }
     // Every entry of the member with this sticker (one bird can race in several clubs).
     $matches = rows('SELECT e.* FROM race_entries e JOIN races r ON r.id = e.race_id LEFT JOIN barcode_stickers s ON s.barcode_number = e.barcode
-                   WHERE e.member_id IN (' . $in($all) . ') AND (s.scratch_code = ? OR (s.barcode_number IS NOT NULL AND s.scratch_code IS NULL AND e.barcode = ?))
+                   WHERE e.member_id IN (' . $in($all) . ')' . $onlyRace . ' AND (s.scratch_code = ? OR (s.barcode_number IS NOT NULL AND s.scratch_code IS NULL AND e.barcode = ?))
                    ORDER BY r.status = \'open\' DESC, e.member_id IN (' . $in($on) . ') DESC, r.release_at_utc IS NULL, r.release_at_utc DESC, e.id DESC FOR UPDATE', [$code, $code]);
     if (!$matches) {
         if (val("SELECT 1 FROM race_entries e JOIN races r ON r.id = e.race_id JOIN barcode_stickers s ON s.barcode_number = e.barcode
-                 WHERE e.member_id IN (" . $in($all) . ") AND e.barcode = ? AND s.scratch_code IS NOT NULL AND r.status = 'open'", [$code])) {
+                 WHERE e.member_id IN (" . $in($all) . ")" . $onlyRace . " AND e.barcode = ? AND s.scratch_code IS NOT NULL AND r.status = 'open'", [$code])) {
             return ['status' => 'rejected', 'message' => 'That is the reference barcode. Scan the clocking barcode on the right-hand piece of the sticker.'];
         }
         $now = now_utc();
@@ -216,7 +218,7 @@ function member_sticker_clock(string $raw): array
             q('UPDATE member_sticker_attempts SET locked_until = ? + INTERVAL ? MINUTE, failed = 0, window_start = ? WHERE user_id = ?', [$now, $window, $now, $user]);
             $message = 'This code does not match a sticker registered to you in any race. Too many wrong codes: sticker clocking is paused for 30 minutes. Ask your club to record this clocking.';
         } else {
-            $message = 'This code does not match a sticker registered to you in any race. ' . ($limit - $failed) . ' tries left.';
+            $message = 'This code does not match a sticker registered to you in ' . ($onlyRace ? 'this race' : 'any race') . '. ' . ($limit - $failed) . ' tries left.';
         }
         return ['status' => 'rejected', 'message' => $message, 'tries_left' => max($limit - $failed, 0)];
     }
@@ -415,7 +417,8 @@ function credit_functions(): array
         // ---- Clocking: sticker without choosing the race, NFC; both written to the clock log ----
         'submit_member_sticker_clock' => function ($a) {
             $code = (string)($a['p_code'] ?? '');
-            $result = transaction(fn() => member_sticker_clock($code));
+            $raceId = (int)($a['p_race_id'] ?? 0);
+            $result = transaction(fn() => member_sticker_clock($code, $raceId));
             clock_log('sticker', $code, $result);
             return $result;
         },

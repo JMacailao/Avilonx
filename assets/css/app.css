@@ -1979,6 +1979,7 @@ dialog{border-radius:16px}
 .my-clubs-loft p{margin:0}
 .join-loft a{color:var(--green);font-weight:600}
 .sticker-open-races{grid-column:1/-1;margin:0;color:var(--muted)}
+.sticker-race-field{grid-column:1/-1;margin:0}
 
 /* Public results: sortable headings, Clock history pop-up */
 .th-sort{display:inline-flex;align-items:center;gap:4px;padding:2px 0;border:0;background:none;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer;white-space:nowrap}
