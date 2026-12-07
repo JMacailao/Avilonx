@@ -344,6 +344,57 @@ function client() {
   const inDerby3 = await scanIn('904904', derby3);
   check(inDerby3?.status === 'accepted' && inDerby3.race === 'Lipa Derby 3' && !inDerby3.also_clocked?.length, `chosen race: clocked there (${JSON.stringify(inDerby3)})`);
 
+  // Check sticker: a code that matched nothing is saved for one bird, at the time it was sent;
+  // tagged in the results until the club accepts it (a normal clocking) or rejects it (gone, done).
+  for (const [code, num] of [['918918', '00000918'], ['919919', '00000919']]) await sup.rpc('superadmin_register_sticker', { p_barcode_number: num, p_scratch_code: code });
+  const csRace = await raceAt(admin, 'CS Race');
+  const csA = await enter(admin, csRace, 1, 'PH-ANA-CS1', '00000918'), csB = await enter(admin, csRace, 1, 'PH-ANA-CS2', '00000919');
+  await openRace(admin, csRace, pastAt);
+  const csDay = new Date(Date.parse(pastAt) + 8 * 3600e3).toISOString().slice(0, 10);
+  const csPub = async () => ((await visitor.rpc('public_race_results', { p_club_id: 1, p_race_date: csDay })).data || []).filter(r => r.race_name === 'CS Race');
+  const wrong1 = await scanIn('777777', csRace);
+  const offerIds = (wrong1?.check_sticker?.birds || []).map(b => b.entry_id);
+  check(wrong1?.status === 'rejected' && wrong1.check_sticker?.log_id && offerIds.includes(csA.data?.id) && offerIds.includes(csB.data?.id) && (wrong1.check_sticker.birds || []).every(b => b.race === 'CS Race'),
+    `wrong code: Check sticker offered for the chosen race's birds (${JSON.stringify(wrong1)})`);
+  const saveA = (await member.rpc('submit_member_check_sticker', { p_log_id: wrong1?.check_sticker?.log_id, p_entry_id: csA.data?.id })).data;
+  check(saveA?.status === 'accepted' && saveA.check_sticker === true && saveA.code === '777777' && saveA.race === 'CS Race', `Check sticker saved (${JSON.stringify(saveA)})`);
+  check(/already used|not a wrong code/.test((await member.rpc('submit_member_check_sticker', { p_log_id: wrong1?.check_sticker?.log_id, p_entry_id: csB.data?.id })).error?.message || ''), 'one save per wrong code');
+  const wrong2 = await scanIn('777778', csRace);
+  check(!(wrong2?.check_sticker?.birds || []).some(b => b.entry_id === csA.data?.id), `a saved bird is not offered again (${JSON.stringify(wrong2?.check_sticker)})`);
+  check(/cannot be saved/.test((await member.rpc('submit_member_check_sticker', { p_log_id: wrong2?.check_sticker?.log_id, p_entry_id: csA.data?.id })).error?.message || ''), 'one Check sticker per bird per race');
+  const pubA = (await csPub()).find(r => /PH-ANA-CS1/.test(r.pigeon_ring));
+  check(pubA?.check_sticker === true && pubA.rank === 1, `in the results with the Check sticker tag, ranked (${JSON.stringify(pubA)})`);
+  check(/Check sticker/.test((await scanIn('918918', csRace))?.message || ''), 'the real sticker later: already clocked (Check sticker)');
+  check(((await member.q('member_sticker_log', 'select')).data || []).some(l => l.code === '777777' && l.check_status === 'waiting' && l.pigeon_ring === 'PH-ANA-CS1'), 'clock history: Check sticker, waiting');
+  const csList = (await admin.rpc('admin_check_sticker_list', { p_status: 'waiting' })).data;
+  const rowA = csList?.rows?.find(r => r.pigeon_ring === 'PH-ANA-CS1');
+  check(csList?.allow === true && csList.counts?.waiting === 1 && rowA?.code === '777777' && rowA.scratch_code === '918918' && rowA.rank === 1, `club's Check sticker list (${JSON.stringify(csList)})`);
+  check((await member.rpc('admin_check_sticker_list', { p_status: 'waiting' })).error, 'members cannot open the club list');
+  check(/Nothing to change/.test((await other.rpc('admin_check_sticker_decide', { p_ids: [rowA?.id], p_accept: true })).error?.message || ''), "another club cannot accept it");
+  check(/reason/.test((await admin.rpc('admin_check_sticker_decide', { p_ids: [rowA?.id], p_accept: false, p_reason: '' })).error?.message || ''), 'a reject needs a reason');
+  check((await admin.rpc('admin_check_sticker_decide', { p_ids: [rowA?.id], p_accept: true })).data?.changed === 1, 'accepted');
+  const pubA2 = (await csPub()).find(r => /PH-ANA-CS1/.test(r.pigeon_ring));
+  check(pubA2 && pubA2.check_sticker === false && pubA2.rank === 1, `accepted: a normal result, no tag (${JSON.stringify(pubA2)})`);
+  check(((await member.q('member_sticker_log', 'select')).data || []).some(l => l.code === '777777' && l.check_status === 'accepted'), 'clock history: accepted');
+  // Rejected: out of the results, and the bird cannot be clocked again in that race.
+  const saveB = (await member.rpc('submit_member_check_sticker', { p_log_id: wrong2?.check_sticker?.log_id, p_entry_id: csB.data?.id })).data;
+  const rowB = (await admin.rpc('admin_check_sticker_list', { p_status: 'waiting' })).data?.rows?.find(r => r.pigeon_ring === 'PH-ANA-CS2');
+  check(saveB?.status === 'accepted' && rowB, `second bird saved (${JSON.stringify(saveB)})`);
+  check((await admin.rpc('admin_check_sticker_decide', { p_ids: [rowB?.id], p_accept: false, p_reason: 'Sticker code does not match' })).data?.status === 'rejected', 'rejected');
+  check(!(await csPub()).some(r => /PH-ANA-CS2/.test(r.pigeon_ring)), 'rejected: out of the results');
+  const csAgain = await scanIn('919919', csRace);
+  check(csAgain?.status === 'rejected' && /cannot be clocked again/.test(csAgain.message), `rejected bird: the real sticker cannot clock it again (${JSON.stringify(csAgain)})`);
+  check(((await member.q('member_sticker_log', 'select')).data || []).some(l => l.code === '777778' && l.check_status === 'rejected' && /Sticker code does not match/.test(l.message)), 'clock history: rejected by club, with the reason');
+  check(((await admin.rpc('admin_check_sticker_list', { p_status: 'rejected' })).data?.rows || []).some(r => r.reason === 'Sticker code does not match'), 'club list: rejected with the reason');
+  // The club turns it Off: no offer.
+  check((await admin.rpc('admin_set_check_sticker', { p_on: false })).data?.allow === false, 'Check sticker switched Off');
+  await sup.rpc('superadmin_register_sticker', { p_barcode_number: '00000931', p_scratch_code: '931931' });
+  const csC = await enter(admin, csRace, 1, 'PH-ANA-CS3', '00000931');
+  check(!(await scanIn('777779', csRace))?.check_sticker, 'switched Off: no Check sticker offer');
+  await admin.rpc('admin_set_check_sticker', { p_on: true });
+  const csOn = await scanIn('777780', csRace);
+  check((csOn?.check_sticker?.birds || []).some(b => b.entry_id === csC.data?.id), `switched On again: offered (${JSON.stringify([csOn, csC])})`);
+
   // Entering the member in a club's race switches that club On (and tells them).
   await sup.rpc('superadmin_register_sticker', { p_barcode_number: '00000905', p_scratch_code: '905905' });
   const club2On = async () => ((await member.rpc('member_my_clubs')).data?.clubs || []).find(c => c.club_id === 2)?.is_on;

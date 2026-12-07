@@ -1,7 +1,7 @@
 import { mountPublicResults } from '../../results/public.js';
 import { mountSeason } from '../../../assets/js/season.js';
 import { supabase, escapeHTML, formatDateSeconds, number } from '../../../assets/js/shared.js';
-import { resultCardsHtml, cardStatus } from '../../../assets/js/result-cards.js';
+import { resultCardsHtml, cardStatus, CHECK_STICKER_TAG } from '../../../assets/js/result-cards.js';
 import { dayText } from '../../../assets/js/member-races.js';
 import { resultFiltersHtml, readResultFilters, filterArgs, raceChecksHtml, uncheckedRaces } from '../../../assets/js/result-filters.js';
 
@@ -24,8 +24,8 @@ async function mountMyResults(panel,date=null,filters={}){
   const rank=r=>r.disqualified?'DQ':r.rank==null?'—':`${r.rank} of ${r.ranked_count}`;
   panel.innerHTML=`<div class="panel-heading"><h3>My results</h3><select data-my-results-date aria-label="Race day">${data.dates.map(d=>`<option value="${escapeHTML(d)}"${d===data.race_date?' selected':''}>${escapeHTML(dayText(d))} ${escapeHTML(d.slice(0,4))}</option>`).join('')}</select></div><div class="result-filters-box" data-my-result-filters></div>
     ${data.clubs?.length?data.clubs.map(c=>`<section class="my-results-club has-result-cards" data-my-results-club="${Number(c.club_id)}"><h4>${escapeHTML(c.club_name)}</h4>${raceChecksHtml([...new Set(c.rows.map(r=>r.race_name))])}<div class="table-scroll scroll-x"><table><thead><tr><th scope="col">Race</th><th scope="col">Bird</th><th scope="col">Arrival</th><th scope="col">Speed</th><th scope="col">Rank</th></tr></thead>
-      <tbody>${c.rows.map(r=>`<tr data-race-row="${escapeHTML(r.race_name)}"><td>${escapeHTML(r.race_name)}</td><td>${escapeHTML(r.bird)}</td><td>${escapeHTML(arrivalTime(r.arrival_at_utc))}</td><td>${r.speed_m_per_min==null?'—':`${escapeHTML(number(r.speed_m_per_min))} m/min`}</td><td>${rank(r)}</td></tr>`).join('')}</tbody></table></div>${resultCardsHtml(c.rows.map(r=>({rank:r.disqualified?'DQ':r.rank??null,title:r.race_name,ring:r.bird,race:r.race_name,
-      status:cardStatus({clocked:Boolean(r.arrival_at_utc),verification:r.verification,disqualified:r.disqualified,dqText:'DQ'}),speed:r.speed_m_per_min,distance_m:r.distance_m,arrival:r.arrival_at_utc,
+      <tbody>${c.rows.map(r=>`<tr data-race-row="${escapeHTML(r.race_name)}"><td>${escapeHTML(r.race_name)}</td><td>${escapeHTML(r.bird)}${r.check_sticker?` ${CHECK_STICKER_TAG}`:''}</td><td>${escapeHTML(arrivalTime(r.arrival_at_utc))}</td><td>${r.speed_m_per_min==null?'—':`${escapeHTML(number(r.speed_m_per_min))} m/min`}</td><td>${rank(r)}</td></tr>`).join('')}</tbody></table></div>${resultCardsHtml(c.rows.map(r=>({rank:r.disqualified?'DQ':r.rank??null,title:r.race_name,ring:r.bird,race:r.race_name,
+      status:cardStatus({clocked:Boolean(r.arrival_at_utc),verification:r.verification,disqualified:r.disqualified,dqText:'DQ',checkSticker:r.check_sticker}),speed:r.speed_m_per_min,distance_m:r.distance_m,arrival:r.arrival_at_utc,
       extras:[r.rank!=null?`${r.rank} of ${r.ranked_count}`:null,r.category,r.pooling?'Pooling':null]})))}</section>`).join(''):'<p class="small">No clocked birds on this day.</p>'}`;
   // Several races in a club that day: only the races ticked show.
   panel.querySelectorAll('[data-my-results-club]').forEach(sec=>sec.querySelectorAll('[data-race-checks] input').forEach(b=>b.onchange=()=>{const off=uncheckedRaces(sec);sec.querySelectorAll('tr[data-race-row],.result-card[data-race-row]').forEach(tr=>{tr.hidden=off.has(tr.dataset.raceRow);});}));

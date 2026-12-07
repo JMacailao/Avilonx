@@ -39,11 +39,11 @@ export async function render(view,identity,setPageCleanup) {
   // While scanning, the radar's card shows the result instead.
   if(document.documentElement.classList.contains('radar-is-open'))return;
   const accepted=data.status==='accepted';
-  receiptDialog.querySelector('[data-receipt-title]').textContent=accepted?'Pigeon clocked':'Already clocked';
-  receiptDialog.querySelector('[data-receipt-subtitle]').textContent=accepted?'Provisional until verified by the club.':'This pigeon already had a receipt; here are its details.';
+  receiptDialog.querySelector('[data-receipt-title]').textContent=data.check_sticker?'Clocked – Check sticker':accepted?'Pigeon clocked':'Already clocked';
+  receiptDialog.querySelector('[data-receipt-subtitle]').textContent=data.check_sticker?'Saved at the time you sent the code. The club checks the sticker, then accepts it.':accepted?'Provisional until verified by the club.':'This pigeon already had a receipt; here are its details.';
   const distance=distanceKm(data.distance_m);
   const speed=data.speed_m_per_min==null?'—':`${number(data.speed_m_per_min)} m/min`;
-  const rows=[['Race',data.race],...(data.club_name?[['Club',data.club_name]]:[]),['Pigeon ring',data.pigeon_ring],['Release point',data.release_location],['Release date & time',formatDateSeconds(data.release_at_utc)],['Arrival time',formatDateSeconds(data.received_at_utc)],['Flying time',flyingTime(data.flight_seconds)],['Distance',distance],['Speed',speed]];
+  const rows=[['Race',data.race],...(data.club_name?[['Club',data.club_name]]:[]),['Pigeon ring',data.pigeon_ring],['Release point',data.release_location],['Release date & time',formatDateSeconds(data.release_at_utc)],['Arrival time',formatDateSeconds(data.received_at_utc)],...(data.check_sticker?[['Code sent',`${data.code||'—'} (Check sticker)`]]:[]),['Flying time',flyingTime(data.flight_seconds)],['Distance',distance],['Speed',speed]];
   receiptDialog.querySelector('[data-receipt-list]').innerHTML=rows.map(([label,value])=>`<dt>${escapeHTML(label)}</dt><dd>${escapeHTML(value??'—')}</dd>`).join('');
   const videoButton=receiptDialog.querySelector('[data-receipt-video]');videoButton.hidden=!data.receipt_id;videoButton.dataset.clockId=data.receipt_id||'';
   if(receiptDialog.open)receiptDialog.close();receiptDialog.showModal();receiptDialog.querySelector('[data-receipt-close]').focus();
@@ -64,7 +64,30 @@ export async function render(view,identity,setPageCleanup) {
   showScanResult(f,ok||again?{status:data.status,title:ok?`Clocked in ${data.race||'the race'}${data.club_name?` (${data.club_name})`:''}`:'Already clocked',
     detail:[data.pigeon_ring&&`Ring ${data.pigeon_ring}`,data.received_at_utc&&formatDateSeconds(data.received_at_utc),ok&&'provisional until the club verifies it'].filter(Boolean).join(' · '),receipt:()=>showReceipt(data),more:scanMoreLines(data)}
     :{status:'rejected',title:'Not clocked',detail:data?.message||'This code could not be clocked.',more:scanMoreLines(data)});
+  if(!ok&&!again&&data?.check_sticker?.birds?.length)checkStickerOffer(f,data.check_sticker);
   if(ok||again){const raceSel=f.querySelector('[data-sticker-race]'),keepRace=raceSel?.value;f.reset();if(raceSel)raceSel.value=keepRace;if(data.receipt_id)window.dispatchEvent(new CustomEvent('avilonx:receipt-shown',{detail:{id:data.receipt_id}}));}else f.barcode.select();};
+ // Check sticker: a code that matched no sticker of yours can still be saved for one
+ // of your birds, at the time you sent it. The club checks the sticker, then accepts it.
+ function checkStickerOffer(f,offer){
+  const box=f.querySelector('[data-scan-result] > div');if(!box)return;
+  const label=b=>`${b.pigeon_ring||'Bird'} · ${b.race}${b.club_name?` (${b.club_name})`:''}`;
+  box.insertAdjacentHTML('beforeend',`<div class="check-offer" data-check-offer><p>Sure the code is right? Save this clocking for one of your birds: the time you sent the code is kept and the club checks the sticker. Each bird can be saved once per race.</p>
+   <button class="button check-offer-open" type="button" data-check-open>Clock anyway – Check sticker</button>
+   <div class="check-offer-pick" data-check-pick hidden><label class="field"><span>Bird</span><select data-check-bird>${offer.birds.map(b=>`<option value="${b.entry_id}">${escapeHTML(label(b))}</option>`).join('')}</select></label>
+   <button class="button primary" type="button" data-check-save>Save with Check sticker</button><p class="small" data-check-note>Within ${Number(offer.minutes)||15} minutes of sending the code.</p></div></div>`);
+  const wrap=box.querySelector('[data-check-offer]');
+  wrap.querySelector('[data-check-open]').onclick=e=>{e.currentTarget.hidden=true;wrap.querySelector('[data-check-pick]').hidden=false;wrap.querySelector('[data-check-bird]').focus();};
+  wrap.querySelector('[data-check-save]').onclick=async e=>{
+   const button=e.currentTarget;button.disabled=true;
+   const {data,error}=await supabase.rpc('submit_member_check_sticker',{p_log_id:offer.log_id,p_entry_id:Number(wrap.querySelector('[data-check-bird]').value)});
+   button.disabled=false;
+   if(error||data?.status!=='accepted'){wrap.querySelector('[data-check-note]').textContent=error?.message||data?.message||'Could not save it.';wrap.querySelector('[data-check-note]').classList.add('error-text');return;}
+   showScanResult(f,{status:'accepted',title:`Clocked – Check sticker in ${data.race}${data.club_name?` (${data.club_name})`:''}`,
+    detail:[data.pigeon_ring&&`Ring ${data.pigeon_ring}`,data.received_at_utc&&formatDateSeconds(data.received_at_utc),`code sent ${data.code}`,'the club checks the sticker'].filter(Boolean).join(' · '),receipt:()=>showReceipt(data)});
+   const raceSel=f.querySelector('[data-sticker-race]'),keepRace=raceSel?.value;f.reset();if(raceSel)raceSel.value=keepRace;
+   if(data.receipt_id)window.dispatchEvent(new CustomEvent('avilonx:receipt-shown',{detail:{id:data.receipt_id}}));
+  };
+ }
  const stickerForm=view.querySelector('#member-clock-form');
  stickerForm.barcode.addEventListener('input',()=>{const digits=stickerForm.barcode.value.replace(/[^0-9]/g,'').slice(0,6);if(digits!==stickerForm.barcode.value)stickerForm.barcode.value=digits;showScanResult(stickerForm,{});});
  // The camera box: tap to scan; the code read is filled in, then SEND.

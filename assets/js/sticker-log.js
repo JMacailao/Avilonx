@@ -11,6 +11,13 @@ export const STICKER_RESULTS = {
   rejected: ['is-dq', '✗ Not clocked'],
   locked: ['is-dq', '✗ Paused'],
 };
+// A wrong code saved with Check sticker (check-sticker): its state replaces the result.
+export const CHECK_RESULTS = {
+  waiting: ['is-check', '⚠ Check sticker'],
+  accepted: ['is-ok', '✓ Clocked (sticker checked)'],
+  rejected: ['is-dq', '✗ Rejected by club'],
+};
+const checkOf = row => CHECK_RESULTS[row.check_status] || null;
 
 // The newest attempts first, or { error } when sticker-log.sql has not been run.
 export async function loadStickerLog(limit = 500) {
@@ -24,10 +31,11 @@ export async function loadStickerLog(limit = 500) {
 const isNfc = row => row.method === 'nfc';
 const method = row => ({ nfc: 'NFC tag', telegram: 'Telegram', messenger: 'Messenger' })[row.method] || 'Sticker';
 const codeText = row => isNfc(row) && /^[0-9A-F]+$/.test(row.code || '') ? formatNfcUid(row.code) : row.code || '—';
-const result = row => { const [cls, text] = STICKER_RESULTS[row.status] || ['', row.status || '—']; return `<span class="pc-pill sticker-result ${cls}">${escapeHTML(text)}</span>`; };
+const result = row => { const [cls, text] = checkOf(row) || STICKER_RESULTS[row.status] || ['', row.status || '—']; return `<span class="pc-pill sticker-result ${cls}">${escapeHTML(text)}</span>`; };
 const raceRing = row => [row.race_name, row.pigeon_ring].filter(Boolean).join(' · ') || '—';
 // "Clocked in …" repeats the result: only refusals have a reason worth showing.
-const reason = row => row.status === 'rejected' || row.status === 'locked' ? row.message || '' : '';
+const reason = row => row.check_status === 'waiting' ? `Saved with Check sticker: waiting for the club to check the sticker.` : row.check_status === 'accepted' ? ''
+  : row.status === 'rejected' || row.status === 'locked' ? row.message || '' : '';
 
 // A table (desktop) and one card per attempt (phones). memberName(row) adds a
 // Member column (club view).
@@ -41,6 +49,6 @@ export function stickerLogHtml(rows, { empty = 'Nothing sent yet.', memberName =
     { key: 'race', label: 'Race · Ring', render: r => escapeHTML(raceRing(r)) },
     { key: 'message', label: 'Reason', render: r => escapeHTML(reason(r) || '—') },
   ];
-  const cards = rows.length ? `<ul class="public-cards sticker-log-cards">${rows.map(r => `<li class="public-card${r.status === 'rejected' || r.status === 'locked' ? ' is-dq' : ''}"><div class="pc-head"><span class="sticker-method">${escapeHTML(method(r))}</span><code class="sticker-code">${escapeHTML(codeText(r))}</code>${result(r)}</div><div class="pc-line pc-mono"><span>${escapeHTML(formatDateSeconds(r.created_at))}</span></div>${memberName ? `<div class="pc-line"><span>${escapeHTML(memberName(r))}</span></div>` : ''}${r.race_name || r.pigeon_ring ? `<div class="pc-line"><span>${escapeHTML(raceRing(r))}</span></div>` : ''}${reason(r) ? `<div class="pc-line sticker-reason"><span>${escapeHTML(reason(r))}</span></div>` : ''}</li>`).join('')}</ul>` : '';
+  const cards = rows.length ? `<ul class="public-cards sticker-log-cards">${rows.map(r => `<li class="public-card${r.check_status === 'waiting' ? ' is-check' : r.check_status === 'accepted' ? '' : r.status === 'rejected' || r.status === 'locked' ? ' is-dq' : ''}"><div class="pc-head"><span class="sticker-method">${escapeHTML(method(r))}</span><code class="sticker-code">${escapeHTML(codeText(r))}</code>${result(r)}</div><div class="pc-line pc-mono"><span>${escapeHTML(formatDateSeconds(r.created_at))}</span></div>${memberName ? `<div class="pc-line"><span>${escapeHTML(memberName(r))}</span></div>` : ''}${r.race_name || r.pigeon_ring ? `<div class="pc-line"><span>${escapeHTML(raceRing(r))}</span></div>` : ''}${reason(r) ? `<div class="pc-line sticker-reason"><span>${escapeHTML(reason(r))}</span></div>` : ''}</li>`).join('')}</ul>` : '';
   return `<div class="sticker-log">${tableRows(rows, columns, empty, false)}${cards}</div>`;
 }
