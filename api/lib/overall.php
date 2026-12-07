@@ -11,8 +11,10 @@
 //      its speed; below the cutoff (or not clocked) the bird stays listed with a
 //      blank speed and points. Knockout: from that lap the bird is K.O. (red, at
 //      the bottom) and later laps do not count.
-//   4. Rank by total points, then total speed (highest first). Birds without
-//      points are listed without a rank.
+//   4. Rank by total points, then total speed (highest first): on a tie in points
+//      the faster bird is first; the same points and speed share the rank (1, 2, 2, 4).
+//      Birds without points are listed without a rank. Lap points may differ per lap
+//      (e.g. 1.1, 1.2, 1.3 …); totals are added in exact thousandths.
 //   5. Checks: the same bird twice in a lap, and one ring under two lofts, are
 //      flagged for review (the first entry is used, nothing is guessed).
 // Members (member_overall_*): every category of the clubs they have switched On, with
@@ -153,7 +155,8 @@ function overall_compute(int $club, string $code, string $kind, array $laps): ar
 
     $rows = [];
     foreach ($birds as $b) {
-        $cells = []; $points = 0.0; $speedSum = 0.0; $ko = null; $started = false;
+        // Totals in whole thousandths: 1.1 + 1.2 is exactly 2.3, so equal points tie and the speed decides.
+        $cells = []; $pointsMilli = 0; $speedMilli = 0; $ko = null; $started = false;
         foreach ($lapInfo as $i => $info) {
             $lap = $b['laps'][$i] ?? null;
             $cell = ['speed' => null, 'points' => null, 'entered' => $lap !== null, 'note' => null];
@@ -162,7 +165,7 @@ function overall_compute(int $club, string $code, string $kind, array $laps): ar
             if ($knockout && $ko !== null) { $cell['note'] = 'K.O.'; $cells[] = $cell; continue; }
             if ($lap && $lap['ok']) {
                 $cell['speed'] = $lap['clocked_speed']; $cell['points'] = $info['points'];
-                $points += $info['points']; $speedSum += $lap['clocked_speed'];
+                $pointsMilli += (int)round($info['points'] * 1000); $speedMilli += (int)round($lap['clocked_speed'] * 1000);
             } else {
                 $cell['note'] = !$lap ? 'not entered' : ($lap['clocked_speed'] === null ? 'no clocking' : 'below cutoff');
                 // Knockout: from the bird's first lap, a lap without a valid clocking puts it out.
@@ -172,7 +175,7 @@ function overall_compute(int $club, string $code, string $kind, array $laps): ar
         }
         $rows[] = ['member_id' => $b['member_id'], 'rank' => null, 'status' => $knockout ? ($ko === null ? 'live' : 'ko') : null, 'ko_lap' => $ko,
             'loft_name' => $b['loft_name'], 'ring' => $b['ring'], 'laps' => $cells,
-            'total_points' => round($points, 3), 'total_speed' => round($speedSum, 3)];
+            'total_points' => $pointsMilli / 1000, 'total_speed' => $speedMilli / 1000];
     }
     // Total points, then total speed (highest first); knockout: LIVE before K.O.
     usort($rows, fn($a, $b) => [$a['status'] === 'ko', -$a['total_points'], -$a['total_speed'], overall_key_text($a['loft_name']), overall_key_text($a['ring'])]
