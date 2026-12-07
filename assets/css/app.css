@@ -2502,3 +2502,8 @@ details.race-summary>summary::after{position:absolute;right:0;top:2px;margin:0}
   .result-search:focus-within{outline:3px solid #9db5f5;outline-offset:1px}
 }
 @media print{.result-cards,.result-search{display:none!important}.has-result-cards>.table-scroll{display:block!important}}
+/* Overall results editor: Points per lap (same, increasing 1.1, 1.2 …, or custom). */
+.overall-points{display:grid;grid-template-columns:minmax(220px,1.4fr) repeat(2,minmax(140px,1fr));gap:12px;align-items:end;margin:0 0 12px;padding:10px 12px 12px;border:1px solid var(--line);border-radius:12px}
+.overall-points legend{padding:0 6px;font-weight:800;font-size:13px}
+.overall-points [hidden]{display:none!important}
+@media (max-width:720px){.overall-points{grid-template-columns:minmax(0,1fr)}}

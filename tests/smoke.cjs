@@ -432,6 +432,20 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         if (!/No entry has the code ZZ/.test(hint) || !/\bSS \(\d+\)/.test(hint)) failures.push(`${name}: empty standing does not list the codes (${hint})`);
         await saveAs('SS');
         if ((await page.locator('[data-ov-row]').count()) !== 4) failures.push(`${name}: back to SS, rows not shown again`);
+        // Points per lap: Increase each lap fills 1.1, 1.2, 1.3; Add lap goes on (1.4); removing a
+        // lap renumbers; a lap's points typed by hand switch to Custom. (Not saved.)
+        const lapPoints = () => page.locator('[data-ov-form] [data-lap-points]').evaluateAll(xs => xs.map(x => x.value).join(' '));
+        await page.locator('[data-ov-form] [name=pmode]').selectOption('increase');
+        await page.fill('[data-ov-form] [name=pstart]', '1.1');
+        await page.fill('[data-ov-form] [name=pstep]', '0.1');
+        const p1 = await lapPoints();
+        await page.locator('[data-ov-form] [data-lap-add]').click();
+        const p2 = await lapPoints();
+        await page.locator('[data-ov-form] [data-lap-remove]').first().click();
+        const p3 = await lapPoints();
+        await page.locator('[data-ov-form] [data-lap-points]').nth(1).fill('2');
+        const mode = await page.locator('[data-ov-form] [name=pmode]').inputValue(), p4 = await lapPoints();
+        if (p1 !== '1.1 1.2 1.3' || p2 !== '1.1 1.2 1.3 1.4' || p3 !== '1.1 1.2 1.3' || mode !== 'custom' || p4 !== '1.1 2 1.3') failures.push(`${name}: points per lap (${JSON.stringify([p1, p2, p3, mode, p4])})`);
       }
       if (/results$/.test(name)) {
         const look = await page.evaluate(() => ({ cards: [...document.querySelectorAll('.result-card')].filter(e => e.offsetParent).length,

@@ -677,6 +677,14 @@ function client() {
     if (r.error) failures.push(`overall release: ${r.error.message}`);
   }
   const ovLaps = [{ race_id: L1, cutoff: 800, points: 1 }, { race_id: L2, cutoff: 800, points: 1.3 }, { race_id: L3, cutoff: 800, points: 1 }];
+  // A 4th race for ties: Alpha fastest (1000 m/min), Beta and Delta exactly the same (800 m/min).
+  const L4 = await lapRace('Overall lap 4');
+  const lap4 = [await ovEntry(L4, ov.A, 'OV-1', 701, ['SS'], 60), await ovEntry(L4, ov.B, 'OV-2', 702, ['SS'], 75), await ovEntry(L4, ov.D, 'OV-7', 703, ['SS'], 75)];
+  for (const e of lap4) {
+    const c = await admin.q('clock_events', 'insert', { values: { race_entry_id: e.id, pigeon_ring: e.ring, received_at_utc: new Date(ovRelease + e.minutes * 60000).toISOString(), verification: 'verified' } });
+    if (c.error) failures.push(`overall clock ${e.ring}: ${c.error.message}`);
+  }
+  await admin.q('races', 'update', { values: { release_at_utc: new Date(ovRelease).toISOString() }, filters: [['id', 'eq', L4]] });
   check((await member.rpc('admin_overall_categories')).error?.code === '42501', 'overall results: club admins and staff only');
   check(/one code/.test((await admin.rpc('admin_save_overall_category', { p_name: 'Bad', p_entry_code: 'CR/SS', p_laps: ovLaps })).error?.message || ''), 'overall: entry code is one code');
   check(/choose a race/.test((await admin.rpc('admin_save_overall_category', { p_name: 'Bad', p_entry_code: 'SS', p_laps: [{ race_id: otherRace?.id, cutoff: 800, points: 1 }] })).error?.message || ''), "overall: another club's race refused");
@@ -715,6 +723,16 @@ function client() {
   check(koA?.status === 'live' && koA.rank === 1 && koB?.status === 'ko' && koB.ko_lap === 1 && koB.rank === null && koB.laps[1].note === 'K.O.' && koB.total_points === 0 && ko.rows[ko.rows.length - 1].status === 'ko', `overall knockout: below cutoff = K.O. from that lap, at the bottom (${JSON.stringify(ko?.rows)})`);
   const none = (await admin.rpc('admin_overall_results', { p_entry_code: 'ZZ', p_kind: 'standard', p_laps: ovLaps })).data;
   check(none?.rows?.length === 0 && none.laps[0].entries > 0 && none.laps[0].codes?.SS >= 1 && !('ZZ' in (none.laps[0].codes || {})), `overall: no bird with the code, the laps tell which codes they have (${JSON.stringify(none?.laps?.map(l => [l.entries, l.codes]))})`);
+  // Points that increase each lap (1.1, 1.2, 1.3): exact totals (1.1 + 1.2 + 1.3 = 3.6, not 3.5999…).
+  const inc = (await admin.rpc('admin_overall_results', { p_entry_code: 'SS', p_kind: 'standard', p_laps: [{ race_id: L1, cutoff: 800, points: 1.1 }, { race_id: L2, cutoff: 800, points: 1.2 }, { race_id: L4, cutoff: 800, points: 1.3 }] })).data;
+  const incA = byRing(inc?.rows, 'OV-1', 'Alpha Loft'), incB = byRing(inc?.rows, 'OV-2', 'Beta Loft');
+  check(incA?.total_points === 3.6 && incA.rank === 1 && incA.laps.map(c => c.points).join() === '1.1,1.2,1.3' && incB?.total_points === 2.5, `overall: increasing lap points add exactly (${JSON.stringify([incA, incB])})`);
+  // Ties: the same points, the faster bird first; the same points and speed share the rank (1, 2, 2).
+  const tie = (await admin.rpc('admin_overall_results', { p_entry_code: 'SS', p_kind: 'standard', p_laps: [{ race_id: L4, cutoff: 800, points: 1.1 }] })).data;
+  check(JSON.stringify(tie?.rows?.map(r => [r.rank, r.ring, r.total_points, r.total_speed])) === JSON.stringify([[1, 'OV-1', 1.1, 1000], [2, 'OV-2', 1.1, 800], [2, 'OV-7', 1.1, 800]]), `overall: a tie in points goes to the faster bird; the same points and speed share the rank (${JSON.stringify(tie?.rows?.map(r => [r.rank, r.ring, r.total_points, r.total_speed]))})`);
+  const tie2 = (await admin.rpc('admin_overall_results', { p_entry_code: 'SS', p_kind: 'standard', p_laps: [{ race_id: L1, cutoff: 0, points: 1.1 }, { race_id: L4, cutoff: 800, points: 1.2 }] })).data;
+  // Beta 1.1 + 1.2 = 2.3 (750 + 800 m/min); Alpha 2.3 too but faster (1000 + 1000): Alpha first.
+  check(byRing(tie2?.rows, 'OV-1', 'Alpha Loft')?.rank === 1 && byRing(tie2?.rows, 'OV-2', 'Beta Loft')?.rank === 2 && byRing(tie2?.rows, 'OV-2', 'Beta Loft')?.total_points === 2.3, `overall: equal totals from increasing points still tie, then speed decides (${JSON.stringify(tie2?.rows?.map(r => [r.rank, r.ring, r.total_points, r.total_speed]))})`);
   check(!(await admin.rpc('admin_delete_overall_category', { p_id: ss?.id })).error && !(await admin.rpc('admin_overall_categories')).data?.length, 'overall category deleted');
   await admin.rpc('admin_save_overall_category', { p_name: 'SUPERSET', p_entry_code: 'SS', p_laps: ovLaps });   // for the browser test
 

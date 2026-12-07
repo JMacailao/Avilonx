@@ -7,7 +7,18 @@ import { supabase, escapeHTML, number, loadSpreadsheetParser } from '../../../as
 
 const fmt = (v, digits = 3) => v === null || v === undefined ? '' : Number(v).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const pts = v => v === null || v === undefined ? '' : Number(v).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 3 });
-const blankLap = () => ({ race_id: '', cutoff: 800, points: 1 });
+const blankLap = () => ({ race_id: '', cutoff: 800, points: 1.1 });
+const round3 = v => Math.round(Number(v) * 1000) / 1000;
+// Points per lap: the same for every lap, increasing each lap (start + step: 1.1, 1.2, 1.3 …),
+// or set by hand. A saved category reopens in the mode its points fit.
+function pointsModeOf(laps) {
+  const p = laps.map(l => round3(l.points));
+  if (!p.length || p.some(Number.isNaN)) return { mode: 'increase', start: 1.1, step: 0.1 };
+  if (p.every(v => v === p[0])) return { mode: 'same', start: p[0], step: 0.1 };
+  const step = round3(p[1] - p[0]);
+  if (step > 0 && p.every((v, i) => v === round3(p[0] + step * i))) return { mode: 'increase', start: p[0], step };
+  return { mode: 'custom', start: p[0], step: 0.1 };
+}
 
 export async function render(view) {
   view.innerHTML = `<div class="split-heading"><div><h2>Overall results</h2><p class="small">Combine laps into one standing: each bird (loft name + ring) earns the lap's points and speed when it clocks at or above the cutoff.</p></div>
@@ -35,8 +46,16 @@ export async function render(view) {
   const raceOptions = selected => `<option value="">Choose a race…</option>${races.map(r => `<option value="${r.id}" ${String(r.id) === String(selected) ? 'selected' : ''}>${escapeHTML(r.name)}${r.lap ? ` · lap ${r.lap}` : ''}${r.is_practice ? ' (practice)' : ''}</option>`).join('')}`;
   function showEditor(cat) {
     const laps = cat ? cat.laps.map(l => ({ ...l })) : [blankLap()];
-    const fields = { name: cat?.name || '', code: cat?.entry_code || '', kind: cat?.kind || 'standard' };
-    const keep = form => { fields.name = form.name.value; fields.code = form.code.value; fields.kind = form.kind.value; };
+    const fields = { name: cat?.name || '', code: cat?.entry_code || '', kind: cat?.kind || 'standard', ...(cat ? pointsModeOf(laps) : { mode: 'increase', start: 1.1, step: 0.1 }) };
+    const keep = form => { fields.name = form.name.value; fields.code = form.code.value; fields.kind = form.kind.value; fields.mode = form.pmode.value; fields.start = form.pstart.value; fields.step = form.pstep.value; };
+    // Fills each lap's points from the mode (Custom leaves them as typed).
+    const fillPoints = () => {
+      if (fields.mode === 'custom') return;
+      const start = Number(fields.start), step = fields.mode === 'increase' ? Number(fields.step) : 0;
+      if (!Number.isFinite(start) || !Number.isFinite(step)) return;
+      laps.forEach((l, i) => { l.points = round3(start + step * i); });
+    };
+    if (!cat) fillPoints();
     editor.hidden = false;
     const draw = () => {
       editor.innerHTML = `<div class="panel-heading"><h3>${cat ? `Category: ${escapeHTML(cat.name)}` : 'New category'}</h3></div>
@@ -46,6 +65,15 @@ export async function render(view) {
           <label class="field"><span>Entry code</span><input name="code" required maxlength="20" placeholder="SS" value="${escapeHTML(fields.code)}"><small>The code in the entry remarks (CR/SS counts for CR and SS).</small></label>
           <label class="field"><span>Type</span><select name="kind"><option value="standard" ${fields.kind !== 'knockout' ? 'selected' : ''}>Standard (points)</option><option value="knockout" ${fields.kind === 'knockout' ? 'selected' : ''}>Knockout (below cutoff = K.O.)</option></select></label>
         </div>
+        <fieldset class="overall-points" data-points-mode>
+          <legend>Points per lap</legend>
+          <label class="field"><span>How</span><select name="pmode">
+            <option value="increase" ${fields.mode === 'increase' ? 'selected' : ''}>Increase each lap (1.1, 1.2, 1.3 …)</option>
+            <option value="same" ${fields.mode === 'same' ? 'selected' : ''}>Same for every lap</option>
+            <option value="custom" ${fields.mode === 'custom' ? 'selected' : ''}>Custom (set each lap)</option></select></label>
+          <label class="field" data-pstart ${fields.mode === 'custom' ? 'hidden' : ''}><span>${fields.mode === 'same' ? 'Points' : 'Lap 1 points'}</span><input name="pstart" type="number" min="0" max="100" step="any" value="${escapeHTML(String(fields.start))}"></label>
+          <label class="field" data-pstep ${fields.mode === 'increase' ? '' : 'hidden'}><span>Add each lap</span><input name="pstep" type="number" min="0" max="10" step="any" value="${escapeHTML(String(fields.step))}"></label>
+        </fieldset>
         <div class="table-scroll"><table class="overall-laps"><thead><tr><th>Lap</th><th>Race</th><th>Cutoff · m/min</th><th>Points</th><th></th></tr></thead><tbody>
           ${laps.map((l, i) => `<tr data-lap="${i}"><td>${i + 1}</td><td><select data-lap-race>${raceOptions(l.race_id)}</select></td><td><input data-lap-cutoff type="number" min="0" step="any" value="${escapeHTML(String(l.cutoff))}"></td><td><input data-lap-points type="number" min="0" step="any" value="${escapeHTML(String(l.points))}"></td><td><button class="button secondary small" type="button" data-lap-remove ${laps.length < 2 ? 'disabled' : ''}>Remove</button></td></tr>`).join('')}
         </tbody></table></div>
@@ -56,8 +84,25 @@ export async function render(view) {
       </form>`;
       const form = editor.querySelector('[data-ov-form]');
       const readLaps = () => [...form.querySelectorAll('[data-lap]')].forEach((row, i) => { laps[i] = { race_id: row.querySelector('[data-lap-race]').value, cutoff: row.querySelector('[data-lap-cutoff]').value, points: row.querySelector('[data-lap-points]').value }; });
-      form.querySelector('[data-lap-add]').onclick = () => { readLaps(); const last = laps[laps.length - 1]; laps.push({ race_id: '', cutoff: last?.cutoff ?? 800, points: last?.points ?? 1 }); keep(form); draw(); };
-      form.querySelectorAll('[data-lap-remove]').forEach(b => b.onclick = () => { readLaps(); laps.splice(Number(b.closest('[data-lap]').dataset.lap), 1); keep(form); draw(); });
+      form.querySelector('[data-lap-add]').onclick = () => { readLaps(); keep(form); const last = laps[laps.length - 1]; laps.push({ race_id: '', cutoff: last?.cutoff ?? 800, points: last?.points ?? 1 }); fillPoints(); draw(); };
+      form.querySelectorAll('[data-lap-remove]').forEach(b => b.onclick = () => { readLaps(); keep(form); laps.splice(Number(b.closest('[data-lap]').dataset.lap), 1); fillPoints(); draw(); });
+      // Changing the mode, start or step refills the laps' points in place (the typing keeps its focus).
+      const refill = () => {
+        readLaps(); keep(form);
+        form.querySelector('[data-pstart]').hidden = fields.mode === 'custom';
+        form.querySelector('[data-pstep]').hidden = fields.mode !== 'increase';
+        form.querySelector('[data-pstart] span').textContent = fields.mode === 'same' ? 'Points' : 'Lap 1 points';
+        fillPoints();
+        form.querySelectorAll('[data-lap]').forEach((row, i) => { row.querySelector('[data-lap-points]').value = String(laps[i].points); });
+      };
+      form.pmode.onchange = refill;
+      form.pstart.oninput = refill;
+      form.pstep.oninput = refill;
+      // A lap's points typed by hand: the mode becomes Custom, so they are not refilled.
+      form.querySelectorAll('[data-lap-points]').forEach(input => input.addEventListener('input', () => {
+        if (form.pmode.value === 'custom') return;
+        form.pmode.value = 'custom'; refill();
+      }));
       form.onsubmit = async event => {
         event.preventDefault(); readLaps();
         const msg = form.querySelector('[data-ov-msg]');
