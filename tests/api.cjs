@@ -842,6 +842,37 @@ function client() {
   check(!(await admin.rpc('admin_link_remark_overall', { p_remark_id: nl?.id, p_category_id: null })).error
     && ((await admin.rpc('admin_overall_categories')).data || []).find(c => c.id === nolink?.id)?.remark_id === null, 'unlinked');
   check(!(await admin.q('entry_remark_options', 'delete', { filters: [['id', 'eq', nl?.id]] })).error, 'an unlinked remark can be deleted');
+  // Auto laps: a category with laps on Auto takes the races where birds are entered with its
+  // remark, in race date order; more races than laps are flagged; Race entries tells each state.
+  const autoRace = async (name, day, practice = false) => (await admin.q('races', 'insert', { values: { name, race_point_id: 1, release_location: 'Batangas', release_latitude: 13.9, release_longitude: 121.05, status: 'draft', is_practice: practice, requires_bonding: false, release_at_utc: new Date(Date.UTC(2026, 1, day, 0, 0, 0)).toISOString() }, returning: 'id', single: 'single' })).data?.id;
+  const A1 = await autoRace('Auto race Feb 10', 10), A2 = await autoRace('Auto race Feb 5', 5), A3 = await autoRace('Auto race Feb 20', 20), AP = await autoRace('Auto practice', 7, true);
+  const autoCat = (await admin.rpc('admin_save_overall_category', { p_name: 'AUTOSET', p_entry_code: 'AU', p_kind: 'standard', p_laps: [{ race_id: null, cutoff: 700, points: 1 }, { race_id: null, cutoff: 700, points: 1 }] })).data;
+  const autoRes = async () => (await admin.rpc('admin_overall_results', { p_id: autoCat?.id })).data;
+  const lapsFor = async race => ((await admin.rpc('admin_race_overall_laps', { p_race_id: race })).data || []).find(l => l.name === 'AUTOSET');
+  let ar = await autoRes();
+  check(autoCat?.laps?.length === 2 && autoCat.laps.every(l => l.race_id === null) && ar?.laps?.every(l => l.pending && l.race_name === 'Next race'), `auto laps: saved without races, not raced yet (${JSON.stringify([autoCat?.laps, ar?.laps])})`);
+  const nextA1 = await lapsFor(A1);
+  check(nextA1?.state === 'next' && nextA1.lap === 1 && nextA1.laps === 2 && nextA1.remark === 'AU' && !(await lapsFor(AP)), `auto laps: a race with no AU yet becomes Lap 1; a practice race never (${JSON.stringify(nextA1)})`);
+  await ovEntry(A1, ov.A, 'AU-1', 701, ['AU'], 60);
+  ar = await autoRes();
+  check(ar?.laps?.[0]?.race_id === A1 && ar.laps[0].auto && ar.laps[1].pending && (await lapsFor(A1))?.state === 'lap' && (await lapsFor(A2))?.lap === 1 && (await lapsFor(A3))?.lap === 2,
+    `auto laps: AU ticked in a race makes it Lap 1; an earlier race would come before it (${JSON.stringify(ar?.laps?.map(l => [l.race_id, l.pending]))})`);
+  await ovEntry(A3, ov.A, 'AU-1', 701, ['CR/AU'], 60);
+  ar = await autoRes();
+  check(ar?.laps?.map(l => l.race_id).join() === `${A1},${A3}` && ar.rows?.length === 1 && (await lapsFor(A2))?.state === 'next' && (await lapsFor(A2))?.lap === 1, `auto laps: the next race is Lap 2; an earlier race would still come first, by date (${JSON.stringify(ar?.laps?.map(l => l.race_id))})`);
+  await ovEntry(A2, ov.A, 'AU-1', 701, ['AU'], 60);
+  ar = await autoRes();
+  const autoOut = ((await admin.rpc('admin_overall_categories')).data || []).find(c => c.id === autoCat?.id);
+  check(ar?.laps?.map(l => l.race_id).join() === `${A2},${A1}` && ar.flags.some(f => /AU is ticked in more races than AUTOSET has laps: Auto race Feb 20 does not count/.test(f)) && (await lapsFor(A3))?.state === 'full'
+    && autoOut?.auto_races?.[0]?.race_name === 'Auto race Feb 5' && autoOut.auto_races?.[1]?.race_id === A1,
+    `auto laps: in race date order (Feb 5, Feb 10), the race after the last lap is flagged (${JSON.stringify([ar?.laps?.map(l => l.race_id), ar?.flags, autoOut?.auto_races])})`);
+  // A lap with a race chosen by hand stays; Auto laps take the other races.
+  await admin.rpc('admin_save_overall_category', { p_id: autoCat?.id, p_name: 'AUTOSET', p_kind: 'standard', p_laps: [{ race_id: A3, cutoff: 700, points: 1 }, { race_id: null, cutoff: 700, points: 1 }] });
+  ar = await autoRes();
+  check(ar?.laps?.map(l => [l.race_id, l.auto]).join('|') === `${A3},false|${A2},true` && ar.flags.some(f => /Auto race Feb 10 does not count/.test(f)), `auto laps: a race picked by hand stays (${JSON.stringify(ar?.laps?.map(l => [l.race_id, l.auto]))})`);
+  check((await admin.rpc('admin_save_overall_category', { p_name: 'BADAUTO', p_kind: 'standard', p_laps: [{ race_id: 99999999, cutoff: 700, points: 1 }] })).error, 'auto laps: an unknown race is still refused');
+  await admin.rpc('admin_delete_overall_category', { p_id: autoCat?.id });
+  for (const r of [A1, A2, A3, AP]) await admin.q('races', 'delete', { filters: [['id', 'eq', r]] });
   await admin.rpc('admin_delete_overall_category', { p_id: nolink?.id });
   check(!(await admin.rpc('admin_delete_overall_category', { p_id: ss?.id })).error && !(await admin.rpc('admin_overall_categories')).data?.length, 'overall category deleted');
   await admin.rpc('admin_save_overall_category', { p_name: 'SUPERSET', p_entry_code: 'SS', p_laps: ovLaps });   // for the browser test

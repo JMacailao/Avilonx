@@ -54,7 +54,7 @@ export async function render(view) {
     const term = fold(search.value.trim());
     const rows = term ? r.rows.filter(b => fold(`${b.ring} ${b.loft_name}`).includes(term)) : r.rows;
     const ranked = r.counts.ranked;
-    const laps = `<ol class="my-overall-laps" aria-label="Laps">${r.laps.map(l => `<li><b>Lap ${l.lap}</b> ${escapeHTML(l.race_name)}<span>${l.released ? `min ${Number(l.cutoff).toLocaleString('en-US')} m/min · ${pts(l.points)} pt` : `not released yet · min ${Number(l.cutoff).toLocaleString('en-US')} m/min`}</span></li>`).join('')}</ol>`;
+    const laps = `<ol class="my-overall-laps" aria-label="Laps">${r.laps.map(l => `<li><b>Lap ${l.lap}</b> ${escapeHTML(l.pending ? 'Next race' : l.race_name)}<span>${l.released ? `min ${Number(l.cutoff).toLocaleString('en-US')} m/min · ${pts(l.points)} pt` : `not released yet · min ${Number(l.cutoff).toLocaleString('en-US')} m/min`}</span></li>`).join('')}</ol>`;
     const head = `<div class="my-overall-head"><h3>${escapeHTML(r.category.name)} <span class="small">· ${escapeHTML(r.category.entry_code)}${ko ? ' · knockout' : ''}</span></h3>
       <p class="small">${escapeHTML(r.category.club_name)} · ${ranked} ranked of ${r.counts.birds} bird${r.counts.birds === 1 ? '' : 's'}${ko ? ` · ${r.counts.ko} K.O.` : ''}</p>${laps}</div>`;
     if (!r.rows.length) {
