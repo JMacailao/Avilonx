@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://127.0.0.1:8090';
 const PAGES = {
   admin: ['admin/dashboard', 'admin/raceday', 'admin/members', 'admin/birds', 'admin/race-points', 'admin/coordinates', 'admin/races', 'admin/entries', 'admin/remarks', 'admin/clocking', 'admin/showup', 'admin/readers', 'admin/results', 'admin/overall', 'admin/history', 'admin/users', 'admin/settings', 'admin/billing'],
-  member: ['member/dashboard', 'member/history', 'member/clocking', 'member/pigeons', 'member/coordinates', 'member/results', 'member/settings'],
+  member: ['member/dashboard', 'member/history', 'member/clocking', 'member/pigeons', 'member/coordinates', 'member/results', 'member/overall', 'member/settings'],
   superadmin: ['superadmin/clubs', 'superadmin/stickers/register', 'superadmin/nfc', 'superadmin/readers', 'superadmin/stickers/generate', 'superadmin/billing', 'superadmin/setup'],
 };
 const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin', 'adminpass1', 'team'], member: ['ana', 'anapass12', 'member'] };
@@ -371,10 +371,27 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         if (JSON.stringify(more) !== JSON.stringify(['Also clocked in Lipa Derby (Lipa Flyers)', 'Not clocked in Cup (JMB Club): not released yet'])) failures.push(`${name}: also / not clocked lines (${JSON.stringify(more)})`);
       }
       // Overall results (category SUPERSET left by tests/api.cjs): ranked by points then speed.
+      if (name === 'member/overall') {
+        // The member's own birds only, with the rank among all ranked birds ("#3 of 3").
+        await page.locator('[data-mo-row]').first().waitFor({ timeout: 10000 }).catch(() => {});
+        const pickText = await page.locator('[data-mo-pick]').evaluate(s => s.options[s.selectedIndex]?.text || '').catch(() => '');
+        const rows = await page.locator('.my-overall-table [data-mo-row]').allInnerTexts().catch(() => []);
+        if (!/SUPERSET \(SS\)/.test(pickText) || rows.length !== 1 || !/#3 of 3\s+OV-5\s+Sky Loft/.test(rows[0]) || /Alpha Loft|Beta Loft/.test(await page.locator('[data-mo-out]').innerText())) failures.push(`${name}: own bird and rank (${pickText}; ${JSON.stringify(rows)})`);
+        await page.fill('[data-mo-search]', 'zzz');
+        if (!(await page.locator('[data-mo-nomatch]').isVisible().catch(() => false))) failures.push(`${name}: search with no match`);
+        await page.fill('[data-mo-search]', 'ov-5');
+        if ((await page.locator('.my-overall-table [data-mo-row]').count()) !== 1) failures.push(`${name}: search by ring`);
+        // On a phone: cards in place of the table.
+        await page.setViewportSize({ width: 390, height: 800 });
+        await page.waitForTimeout(200);
+        const look = await page.evaluate(() => ({ cards: [...document.querySelectorAll('.mo-card')].filter(e => e.offsetParent).length, table: [...document.querySelectorAll('.my-overall-table')].some(e => e.offsetParent), standing: document.querySelector('.mo-card [data-mo-standing]')?.textContent, wide: document.documentElement.scrollWidth > innerWidth }));
+        await page.setViewportSize({ width: 1300, height: 900 });
+        if (look.cards !== 1 || look.table || look.standing !== '#3 of 3' || look.wide) failures.push(`${name}: on a phone, one card (${JSON.stringify(look)})`);
+      }
       if (name === 'admin/overall') {
         const rows = await page.locator('[data-ov-row]').allInnerTexts().catch(() => []);
         const flags = await page.locator('[data-ov-flags]').innerText({ timeout: 5000 }).catch(() => '');
-        if (rows.length !== 3 || !/^1\s+Alpha Loft\s+OV-1\s+1,000\.000\s+1\.0\s+900\.000\s+1\.3\s+2\.3\s+1,900\.000/.test(rows[0]) || !/^2\s+Beta Loft/.test(rows[1])) failures.push(`${name}: results table (${JSON.stringify(rows)})`);
+        if (rows.length !== 4 || !/^1\s+Alpha Loft\s+OV-1\s+1,000\.000\s+1\.0\s+900\.000\s+1\.3\s+2\.3\s+1,900\.000/.test(rows[0]) || !/^2\s+Beta Loft/.test(rows[1])) failures.push(`${name}: results table (${JSON.stringify(rows)})`);
         if (!/Alpha Loft\) and OV-1 \(Delta Loft/.test(flags)) failures.push(`${name}: ring under two lofts not flagged (${flags})`);
         // On a phone: the same table as on a computer (scrolls left to right), not cards.
         const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, storageState: await context.storageState() });
@@ -393,7 +410,7 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         const hint = await page.locator('[data-ov-empty]').innerText({ timeout: 5000 }).catch(() => '');
         if (!/No entry has the code ZZ/.test(hint) || !/\bSS \(\d+\)/.test(hint)) failures.push(`${name}: empty standing does not list the codes (${hint})`);
         await saveAs('SS');
-        if ((await page.locator('[data-ov-row]').count()) !== 3) failures.push(`${name}: back to SS, rows not shown again`);
+        if ((await page.locator('[data-ov-row]').count()) !== 4) failures.push(`${name}: back to SS, rows not shown again`);
       }
       if (/results$/.test(name)) {
         const look = await page.evaluate(() => ({ cards: [...document.querySelectorAll('.result-card')].filter(e => e.offsetParent).length,

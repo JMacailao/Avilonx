@@ -15,6 +15,9 @@
 //      points are listed without a rank.
 //   5. Checks: the same bird twice in a lap, and one ring under two lofts, are
 //      flagged for review (the first entry is used, nothing is guessed).
+// Members (member_overall_*): every category of the clubs they have switched On, with
+// only their own birds' rows (rank of all ranked birds, points, laps); other members'
+// birds and the admin's checks are never sent.
 declare(strict_types=1);
 
 const OVERALL_TABLE = "CREATE TABLE IF NOT EXISTS overall_categories (
@@ -38,6 +41,14 @@ function ensure_overall_schema(): void
     $done = true;
     if (schema_ready()) return;   // checked once per code version (schema.php)
     db()->exec(OVERALL_TABLE);
+}
+
+// The member rows of the signed-in member, in the clubs they have switched On.
+function member_overall_ids(): array
+{
+    member_user();
+    ensure_overall_schema();
+    return array_values(array_filter(array_map('intval', current_member_ids())));
 }
 
 function overall_club(): int
@@ -100,7 +111,7 @@ function overall_compute(int $club, string $code, string $kind, array $laps): ar
             'cutoff' => (float)$l['cutoff'], 'points' => (float)$l['points'], 'released' => $race !== null && $race['release_at_utc'] !== null,
             'release_at_utc' => $race ? format_value($race['release_at_utc'], 'timestamp') : null, 'found' => 0, 'valid' => 0, 'below' => 0, 'not_clocked' => 0, 'entries' => 0, 'codes' => []];
         if ($race) {
-            $entries = rows("SELECT e.id, e.pigeon_ring, e.remarks, e.distance_m, m.loft_name, c.received_at_utc, c.verification
+            $entries = rows("SELECT e.id, e.pigeon_ring, e.remarks, e.distance_m, m.id AS member_id, m.loft_name, c.received_at_utc, c.verification
                                FROM race_entries e JOIN members m ON m.id = e.member_id
                                LEFT JOIN clock_events c ON c.race_entry_id = e.id
                               WHERE e.race_id = ? ORDER BY e.id", [$race['id']]);
@@ -128,7 +139,8 @@ function overall_compute(int $club, string $code, string $kind, array $laps): ar
                 if ($info['released']) {
                     if ($ok) $info['valid']++; elseif ($speed !== null) $info['below']++; else $info['not_clocked']++;
                 }
-                $birds[$key] ??= ['loft_name' => $loft, 'ring' => $ring, 'laps' => []];
+                // member_id: whose bird it is (the member's Overall results show their own birds only).
+                $birds[$key] ??= ['member_id' => (int)$e['member_id'], 'loft_name' => $loft, 'ring' => $ring, 'laps' => []];
                 $birds[$key]['laps'][$i] = ['entered' => true, 'clocked_speed' => $speed, 'ok' => $ok];
             }
         }
@@ -158,7 +170,7 @@ function overall_compute(int $club, string $code, string $kind, array $laps): ar
             }
             $cells[] = $cell;
         }
-        $rows[] = ['rank' => null, 'status' => $knockout ? ($ko === null ? 'live' : 'ko') : null, 'ko_lap' => $ko,
+        $rows[] = ['member_id' => $b['member_id'], 'rank' => null, 'status' => $knockout ? ($ko === null ? 'live' : 'ko') : null, 'ko_lap' => $ko,
             'loft_name' => $b['loft_name'], 'ring' => $b['ring'], 'laps' => $cells,
             'total_points' => round($points, 3), 'total_speed' => round($speedSum, 3)];
     }
@@ -207,6 +219,30 @@ function overall_functions(): array
             $club = overall_club();
             q('DELETE FROM overall_categories WHERE id = ? AND club_id = ?', [(int)($a['p_id'] ?? 0), $club]);
             return null;
+        },
+        // ---- Members ----
+        'member_overall_categories' => function ($a) {
+            $ids = member_overall_ids();
+            if (!$ids) return [];
+            $in = implode(',', $ids);
+            return array_map(fn($r) => ['id' => (int)$r['id'], 'name' => $r['name'], 'entry_code' => $r['entry_code'], 'kind' => $r['kind'],
+                    'club_id' => (int)$r['club_id'], 'club_name' => $r['club_name'], 'laps' => count(json_decode((string)$r['laps'], true) ?: [])],
+                rows("SELECT oc.*, c.name AS club_name FROM overall_categories oc JOIN clubs c ON c.id = oc.club_id
+                       WHERE oc.club_id IN (SELECT club_id FROM members WHERE id IN ($in)) ORDER BY c.name, oc.name"));
+        },
+        'member_overall_results' => function ($a) {
+            $ids = member_overall_ids();
+            $c = row('SELECT oc.*, c.name AS club_name FROM overall_categories oc JOIN clubs c ON c.id = oc.club_id WHERE oc.id = ?', [(int)($a['p_id'] ?? 0)]);
+            // The member's own member rows in that club (a club switched Off, or not theirs: refused).
+            $mine = $c && $ids ? array_map('intval', array_column(rows('SELECT id FROM members WHERE club_id = ? AND id IN (' . implode(',', $ids) . ')', [(int)$c['club_id']]), 'id')) : [];
+            if (!$c || !$mine) fail('Category not found.', '22023', 404);
+            $laps = array_values(array_filter(json_decode((string)$c['laps'], true) ?: [], fn($l) => val('SELECT 1 FROM races WHERE id = ? AND club_id = ?', [$l['race_id'] ?? 0, (int)$c['club_id']])));
+            $r = overall_compute((int)$c['club_id'], $c['entry_code'], $c['kind'], $laps);
+            $rows = array_values(array_map(function ($x) { unset($x['member_id']); return $x; },
+                array_filter($r['rows'], fn($x) => in_array($x['member_id'], $mine, true))));
+            return ['category' => ['id' => (int)$c['id'], 'name' => $c['name'], 'entry_code' => $c['entry_code'], 'kind' => $c['kind'], 'club_name' => $c['club_name']],
+                'laps' => array_map(fn($l) => array_intersect_key($l, array_flip(['lap', 'race_name', 'race_lap', 'cutoff', 'points', 'released', 'release_at_utc'])), $r['laps']),
+                'rows' => $rows, 'counts' => $r['counts']];
         },
         // A saved category (p_id), or one not saved yet (p_entry_code, p_kind, p_laps).
         'admin_overall_results' => function ($a) {
