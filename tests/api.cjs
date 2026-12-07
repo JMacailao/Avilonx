@@ -793,6 +793,44 @@ function client() {
   const tie2 = (await admin.rpc('admin_overall_results', { p_entry_code: 'SS', p_kind: 'standard', p_laps: [{ race_id: L1, cutoff: 0, points: 1.1 }, { race_id: L4, cutoff: 800, points: 1.2 }] })).data;
   // Beta 1.1 + 1.2 = 2.3 (750 + 800 m/min); Alpha 2.3 too but faster (1000 + 1000): Alpha first.
   check(byRing(tie2?.rows, 'OV-1', 'Alpha Loft')?.rank === 1 && byRing(tie2?.rows, 'OV-2', 'Beta Loft')?.rank === 2 && byRing(tie2?.rows, 'OV-2', 'Beta Loft')?.total_points === 2.3, `overall: equal totals from increasing points still tie, then speed decides (${JSON.stringify(tie2?.rows?.map(r => [r.rank, r.ring, r.total_points, r.total_speed]))})`);
+  // Entry remarks ↔ overall: a category counts the birds of the remark linked to it.
+  const remarkRow = async label => ((await admin.q('entry_remark_options', 'select', { filters: [['label', 'eq', label]] })).data || [])[0];
+  const ssRemark = await remarkRow('SS');
+  check(ss?.remark_label === 'SS' && ssRemark?.id === ss.remark_id, `a typed code links the remark of that name, made if missing (${JSON.stringify([ss, ssRemark])})`);
+  const nolink = (await admin.rpc('admin_save_overall_category', { p_name: 'NOLINK', p_kind: 'standard', p_laps: [{ race_id: L4, cutoff: 700, points: 1 }] })).data;
+  const nolinkRes = (await admin.rpc('admin_overall_results', { p_id: nolink?.id })).data;
+  check(nolink?.id && nolink.remark_id === null && nolink.entry_code === '' && nolinkRes?.rows?.length === 0 && /No entry remark is linked/.test(nolinkRes?.flags?.[0] || ''), `a category without a remark counts no bird (${JSON.stringify([nolink, nolinkRes?.flags])})`);
+  check((await member.rpc('admin_link_remark_overall', { p_remark_id: ssRemark?.id, p_category_id: nolink?.id })).error, 'members cannot link remarks');
+  const moveSS = await admin.rpc('admin_link_remark_overall', { p_remark_id: ssRemark?.id, p_category_id: nolink?.id });
+  check(moveSS.error?.code === 'P0010' && /SS is linked to SUPERSET/.test(moveSS.error.message), `moving a linked remark asks first (${JSON.stringify(moveSS)})`);
+  const nl = (await admin.q('entry_remark_options', 'insert', { values: { label: 'NL', sort_order: 99 }, returning: 'id', single: 'single' })).data;
+  check(!(await admin.rpc('admin_link_remark_overall', { p_remark_id: nl?.id, p_category_id: nolink?.id })).error, 'remark NL linked to NOLINK');
+  const afterLink = (await admin.rpc('admin_overall_categories')).data || [];
+  check(afterLink.find(c => c.id === nolink?.id)?.remark_label === 'NL' && afterLink.find(c => c.id === nolink?.id)?.entry_code === 'NL', 'the category now counts NL birds');
+  const replaceSS = await admin.rpc('admin_link_remark_overall', { p_remark_id: nl?.id, p_category_id: ss?.id });
+  check(replaceSS.error?.code === 'P0010' && /SUPERSET is linked to the remark SS/.test(replaceSS.error.message), `replacing a category's remark asks first (${JSON.stringify(replaceSS)})`);
+  const delSS = await admin.q('entry_remark_options', 'delete', { filters: [['id', 'eq', ssRemark?.id]] });
+  check(/linked to the overall category SUPERSET/.test(delSS.error?.message || '') && await remarkRow('SS'), `a linked remark cannot be deleted (${JSON.stringify(delSS)})`);
+  // Renamed: the category and the entries follow (also inside CR/SS), no bird drops out.
+  check(!(await admin.q('entry_remark_options', 'update', { values: { label: 'SUPER' }, filters: [['id', 'eq', ssRemark?.id]] })).error, 'remark SS renamed SUPER');
+  const renamed = (await staff.rpc('admin_overall_results', { p_id: ss?.id })).data;
+  const ov2 = ((await admin.q('race_entries', 'select', { filters: [['id', 'eq', lap1[1].id]] })).data || [])[0];
+  check(renamed?.entry_code === 'SUPER' && renamed.rows?.length === 4 && JSON.stringify(ov2?.remarks) === '["CR/SUPER"]', `renamed: same birds, entries follow (${JSON.stringify([renamed?.entry_code, renamed?.rows?.length, ov2?.remarks])})`);
+  await admin.q('entry_remark_options', 'update', { values: { label: 'SS' }, filters: [['id', 'eq', ssRemark?.id]] });
+  check((await staff.rpc('admin_overall_results', { p_id: ss?.id })).data?.rows?.length === 4, 'renamed back to SS: same birds');
+  // Race entries: this race as Lap 2 of SUPERSET, with its birds.
+  const lapInfo = ((await admin.rpc('admin_race_overall_laps', { p_race_id: L2 })).data || []).find(l => l.name === 'SUPERSET');
+  check(lapInfo?.lap === 2 && lapInfo.laps === 3 && lapInfo.remark === 'SS' && lapInfo.min_speed === 800 && lapInfo.entered === 2 && lapInfo.entered_before === 3
+    && lapInfo.earlier_birds.length === 3 && lapInfo.earlier_birds.some(b => b.member_id === 1 && b.pigeon_ring === 'OV-5') && lapInfo.missing.length === 0 && lapInfo.not_entered === 1,
+    `race entries: lap info (${JSON.stringify(lapInfo)})`);
+  const extra = await ovEntry(L2, 1, 'OV-5', 704, ['OC'], 1);
+  const lapInfo2 = ((await admin.rpc('admin_race_overall_laps', { p_race_id: L2 })).data || []).find(l => l.name === 'SUPERSET');
+  check(lapInfo2?.missing?.length === 1 && lapInfo2.missing[0].pigeon_ring === 'OV-5' && lapInfo2.not_entered === 0, `race entries: entered without SS is flagged (${JSON.stringify(lapInfo2?.missing)})`);
+  await admin.q('race_entries', 'delete', { filters: [['id', 'eq', extra.id]] });
+  check(!(await admin.rpc('admin_link_remark_overall', { p_remark_id: nl?.id, p_category_id: null })).error
+    && ((await admin.rpc('admin_overall_categories')).data || []).find(c => c.id === nolink?.id)?.remark_id === null, 'unlinked');
+  check(!(await admin.q('entry_remark_options', 'delete', { filters: [['id', 'eq', nl?.id]] })).error, 'an unlinked remark can be deleted');
+  await admin.rpc('admin_delete_overall_category', { p_id: nolink?.id });
   check(!(await admin.rpc('admin_delete_overall_category', { p_id: ss?.id })).error && !(await admin.rpc('admin_overall_categories')).data?.length, 'overall category deleted');
   await admin.rpc('admin_save_overall_category', { p_name: 'SUPERSET', p_entry_code: 'SS', p_laps: ovLaps });   // for the browser test
 

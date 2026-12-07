@@ -452,6 +452,19 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         await page.setViewportSize({ width: 1300, height: 900 });
         if (look.cards !== 1 || look.table || look.standing !== '#3 of 3' || look.wide) failures.push(`${name}: on a phone, one card (${JSON.stringify(look)})`);
       }
+      // Entry remarks: SS is linked to SUPERSET (tests/api.cjs), shown with its laps; it cannot be deleted.
+      if (name === 'admin/remarks') {
+        const row = page.locator('[data-remark]').filter({ hasText: /^SS/ }).first();
+        const text = await row.innerText({ timeout: 5000 }).catch(() => '');
+        const picked = await row.locator('[data-overall-link]').evaluate(s => s.options[s.selectedIndex]?.text || '').catch(() => '');
+        const locked = await row.locator('[data-delete]').isDisabled().catch(() => false);
+        if (!/🏆 SUPERSET · 3 laps · min 800 m\/min/.test(text) || picked !== 'SUPERSET' || !locked) failures.push(`${name}: SS → SUPERSET link (${JSON.stringify([text, picked, locked])})`);
+      }
+      // Race entries: the remark linked to an overall category is marked with its name.
+      if (name === 'admin/entries') {
+        const mark = await page.locator('.entry-remarks-options label.is-overall').allInnerTexts().catch(() => []);
+        if (!mark.some(t => /SS\s*🏆 SUPERSET/.test(t))) failures.push(`${name}: SS not marked 🏆 SUPERSET (${JSON.stringify(mark)})`);
+      }
       if (name === 'admin/overall') {
         const rows = await page.locator('[data-ov-row]').allInnerTexts().catch(() => []);
         const flags = await page.locator('[data-ov-flags]').innerText({ timeout: 5000 }).catch(() => '');
@@ -468,13 +481,18 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         }));
         if (look.length !== 2 || look.some(x => !/:table-header-group\/table-row\/none$/.test(x))) failures.push(`${name}: on a phone the results are not a plain table (${look.join(' | ')})`);
         await phone.close();
-        // A code no entry has: the page says which codes the laps do have; then back to SS.
-        const saveAs = async code => { await page.fill('[data-ov-form] [name=code]', code); await page.locator('[data-ov-form] [type=submit]').click(); await page.waitForTimeout(1200); };
-        await saveAs('ZZ');
-        const hint = await page.locator('[data-ov-empty]').innerText({ timeout: 5000 }).catch(() => '');
-        if (!/No entry has the code ZZ/.test(hint) || !/\bSS \(\d+\)/.test(hint)) failures.push(`${name}: empty standing does not list the codes (${hint})`);
-        await saveAs('SS');
-        if ((await page.locator('[data-ov-row]').count()) !== 4) failures.push(`${name}: back to SS, rows not shown again`);
+        // The category's birds: the remark linked on Entry remarks (SS), shown read-only here.
+        const remarkBox = await page.locator('[data-ov-remark]').innerText({ timeout: 5000 }).catch(() => '');
+        if (!/SS/.test(remarkBox) || !/Entry remarks/.test(remarkBox) || await page.locator('[data-ov-form] [name=code]').count()) failures.push(`${name}: linked remark shown (${remarkBox})`);
+        // Minimum speed for all laps fills every lap; one lap changed by hand clears it.
+        const cutoffs = () => page.locator('[data-ov-form] [data-lap-cutoff]').evaluateAll(xs => xs.map(x => x.value).join(' '));
+        const min0 = await page.locator('[data-ov-form] [name=pmin]').inputValue();
+        await page.fill('[data-ov-form] [name=pmin]', '700');
+        const c1 = await cutoffs();
+        await page.locator('[data-ov-form] [data-lap-cutoff]').first().fill('650');
+        const min1 = await page.locator('[data-ov-form] [name=pmin]').inputValue();
+        const head = await page.locator('.overall-laps thead').innerText();
+        if (min0 !== '800' || c1 !== '700 700 700' || min1 !== '' || !/Minimum speed/i.test(head)) failures.push(`${name}: minimum speed for all laps (${JSON.stringify([min0, c1, min1, head])})`);
         // Points per lap: Increase each lap fills 1.1, 1.2, 1.3; Add lap goes on (1.4); removing a
         // lap renumbers; a lap's points typed by hand switch to Custom. (Not saved.)
         const lapPoints = () => page.locator('[data-ov-form] [data-lap-points]').evaluateAll(xs => xs.map(x => x.value).join(' '));

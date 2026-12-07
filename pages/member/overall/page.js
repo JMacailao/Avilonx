@@ -54,17 +54,18 @@ export async function render(view) {
     const term = fold(search.value.trim());
     const rows = term ? r.rows.filter(b => fold(`${b.ring} ${b.loft_name}`).includes(term)) : r.rows;
     const ranked = r.counts.ranked;
-    const laps = `<ol class="my-overall-laps" aria-label="Laps">${r.laps.map(l => `<li><b>Lap ${l.lap}</b> ${escapeHTML(l.race_name)}<span>${l.released ? `cutoff ${Number(l.cutoff).toLocaleString('en-US')} m/min · ${pts(l.points)} pt` : 'not released yet'}</span></li>`).join('')}</ol>`;
+    const laps = `<ol class="my-overall-laps" aria-label="Laps">${r.laps.map(l => `<li><b>Lap ${l.lap}</b> ${escapeHTML(l.race_name)}<span>${l.released ? `min ${Number(l.cutoff).toLocaleString('en-US')} m/min · ${pts(l.points)} pt` : `not released yet · min ${Number(l.cutoff).toLocaleString('en-US')} m/min`}</span></li>`).join('')}</ol>`;
     const head = `<div class="my-overall-head"><h3>${escapeHTML(r.category.name)} <span class="small">· ${escapeHTML(r.category.entry_code)}${ko ? ' · knockout' : ''}</span></h3>
       <p class="small">${escapeHTML(r.category.club_name)} · ${ranked} ranked of ${r.counts.birds} bird${r.counts.birds === 1 ? '' : 's'}${ko ? ` · ${r.counts.ko} K.O.` : ''}</p>${laps}</div>`;
     if (!r.rows.length) {
-      out.innerHTML = `${head}<div class="result-cards-empty my-overall-empty" data-mo-empty><p><strong>None of your birds is in ${escapeHTML(r.category.name)}.</strong></p><p class="small">A bird counts when its race entry has the code <strong>${escapeHTML(r.category.entry_code)}</strong> in the remarks. Ask your club if you think one is missing.</p></div>`;
+      out.innerHTML = `${head}<div class="result-cards-empty my-overall-empty" data-mo-empty><p><strong>None of your birds is in ${escapeHTML(r.category.name)}.</strong></p><p class="small">A bird counts when it is entered with the remark <strong>${escapeHTML(r.category.entry_code)}</strong>. Ask your club to tick ${escapeHTML(r.category.entry_code)} on your bird's race entry if you think one is missing.</p></div>`;
       return;
     }
     // One line for the rank: "#3 of 42", or why it has none.
     const standing = b => b.status === 'ko' ? `K.O. at lap ${b.ko_lap}` : b.rank ? `#${b.rank} of ${ranked}` : 'Not ranked yet';
     const medal = b => b.status === 'ko' ? 'is-ko' : ({ 1: 'is-gold', 2: 'is-silver', 3: 'is-bronze' }[b.rank] || (b.rank ? '' : 'is-none'));
-    const lapText = (c, i) => c.speed !== null ? `${fmt(c.speed)} m/min · ${pts(c.points)} pt` : r.laps[i] && !r.laps[i].released ? 'Not raced yet' : (NOTES[c.note] || '—');
+    const lapText = (c, i) => c.speed !== null ? `${fmt(c.speed)} m/min · ${pts(c.points)} pt` : r.laps[i] && !r.laps[i].released ? 'Not raced yet'
+      : c.note === 'below cutoff' && r.laps[i] ? `Below ${Number(r.laps[i].cutoff).toLocaleString('en-US')} m/min` : (NOTES[c.note] || '—');
     const cards = rows.map(b => `<article class="mo-card ${b.status === 'ko' ? 'is-ko' : ''}" data-mo-row>
       <div class="mo-top"><span class="mo-rank ${medal(b)}">${b.status === 'ko' ? 'K.O.' : b.rank ? `#${b.rank}` : '–'}</span>
         <div class="mo-who"><b>${escapeHTML(b.ring)}</b><span>${escapeHTML(b.loft_name)}</span></div>

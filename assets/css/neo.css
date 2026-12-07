@@ -610,3 +610,25 @@ html body .cbx-search input{flex:1;min-width:0;width:auto;min-height:38px!import
 .button.cs-danger{border-color:#b42323!important;color:#b42323!important;background:#fff!important}
 .cs-decided{margin:0}
 @media (max-width:520px){.cs-compare{grid-template-columns:1fr 1fr}.cs-compare>div:last-child{grid-column:1/-1}.cs-bar [data-cs-accept-all]{margin-left:0}}
+
+/* ---- Entry remarks ↔ Overall results ---- */
+.remark-list li.is-linked{border-left:5px solid #f0a54a}
+.remark-label{display:grid;gap:2px;min-width:0}
+.remark-overall{font-size:12px;font-weight:700;color:#9a4b00;text-decoration:none}
+.remark-overall:hover{text-decoration:underline}
+.remark-overall-pick{display:grid;gap:2px;font-size:11px;font-weight:700;color:var(--muted);min-width:170px}
+.remark-overall-pick select{min-height:36px;font-size:14px}
+.remark-list li{flex-wrap:wrap}
+.overall-remark p{margin:4px 0 0}
+.overall-remark-code{display:inline-block;padding:1px 8px;border:2px solid #111;border-radius:6px;background:#fff4e5;font-size:15px}
+.overall-remark-none{color:#b42323;font-weight:700}
+.entry-overall-laps{display:grid;gap:8px;margin-bottom:12px}
+.entry-overall-laps[hidden]{display:none}
+.entry-overall-lap{padding:10px 12px;border:2px solid #f0a54a;border-radius:12px;background:#fffaf2}
+.entry-overall-lap p{margin:0}
+.entry-overall-lap p+p{margin-top:4px}
+.entry-overall-warn{color:#9a2b00!important;font-weight:600}
+.entry-overall-auto{color:#0d6b2f!important;font-weight:600}
+.entry-overall-auto[hidden]{display:none}
+.entry-remarks-options label.is-overall{border-color:#f0a54a}
+.entry-remark-overall{color:#9a4b00;font-weight:700}
