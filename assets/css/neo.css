@@ -545,3 +545,17 @@ html body .cbx-search input{flex:1;min-width:0;width:auto;min-height:38px!import
   .my-overall .my-overall-table{display:none!important}
   .mo-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 }
+
+/* Race cards on the public results: a wide card (one race, full width) shows the location,
+   coordinates, release time and clocked on its top line, at the right; nothing to open.
+   Narrow cards and phones keep the line and open for the details. */
+.race-summary dl.race-summary-facts{display:none}
+.public-results-content .race-summary{container-type:inline-size}
+@container (min-width:760px){
+  .public-results-content .race-summary>summary{grid-template-columns:44px minmax(200px,1fr) auto auto!important;grid-template-areas:"icon name facts status" "icon line facts status"!important;column-gap:28px!important;cursor:default}
+  .public-results-content .race-summary>summary::after{display:none!important}
+  .public-results-content .race-summary>summary .race-summary-status{align-self:start}
+  .public-results-content .race-summary dl.race-summary-facts{grid-area:facts;display:grid;grid-template-columns:repeat(4,auto);gap:2px 28px;margin:0;align-self:center}
+  .public-results-content .race-summary>:not(summary){display:none!important}
+  .public-results-content .race-summary[open]>summary{margin-bottom:0}
+}
