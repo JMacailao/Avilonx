@@ -1,7 +1,9 @@
 // Overall results (club admins and staff): a category such as SUPERSET or KNOCKOUT1
 // over several laps, each lap a race with its own minimum speed (m/min) and points.
 // The birds of a category are those entered with the entry remark linked to it on
-// Entry remarks (SS → SUPERSET; CR/SS counts for both). The server computes it like the club's Excel
+// Entry remarks (SS → SUPERSET; CR/SS counts for both). A lap's race can be left on Auto:
+// the races where birds are entered with the remark on Race entries become the laps, in
+// race date order (the first race with SS is Lap 1, the next Lap 2…). The server computes it like the club's Excel
 // workflow: valid clocks earn the lap's points and speed, birds are ranked by
 // total points then total speed; knockout birds below a cutoff are K.O.
 import { supabase, escapeHTML, number, loadSpreadsheetParser } from '../../../assets/js/shared.js';
@@ -9,6 +11,7 @@ import { supabase, escapeHTML, number, loadSpreadsheetParser } from '../../../as
 const fmt = (v, digits = 3) => v === null || v === undefined ? '' : Number(v).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const pts = v => v === null || v === undefined ? '' : Number(v).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 3 });
 const blankLap = () => ({ race_id: '', cutoff: 800, points: 1.1 });
+const NEW_LAPS = 5;
 const REMARKS_PAGE = '../remarks/index.html';
 // One minimum speed for all laps, when every lap has the same ('' when they differ).
 const sameMin = laps => laps.length && laps.every(l => String(l.cutoff) === String(laps[0].cutoff)) ? String(laps[0].cutoff) : '';
@@ -44,12 +47,13 @@ export async function render(view) {
     current = categories.find(c => c.id === selectId) || categories[0] || null;
     if (current) pick.value = String(current.id);
     if (current) { showEditor(current); await compute(); }
-    else { showEditor(null); out.innerHTML = `<p class="small">No categories yet. Create one, for example <strong>SUPERSET</strong> over laps 1 to 5 with a minimum speed of 700 m/min, then link the remark <strong>SS</strong> to it on <a href="${REMARKS_PAGE}">Entry remarks</a>.</p>`; }
+    else { showEditor(null); out.innerHTML = `<p class="small">No categories yet. Create one, for example <strong>SUPERSET</strong> with 5 laps and a minimum speed of 700 m/min, then link the remark <strong>SS</strong> to it on <a href="${REMARKS_PAGE}">Entry remarks</a>. Leave the races on Auto: the races where you tick SS on Race entries become Lap 1, Lap 2… in date order.</p>`; }
   };
 
-  const raceOptions = selected => `<option value="">Choose a race…</option>${races.map(r => `<option value="${r.id}" ${String(r.id) === String(selected) ? 'selected' : ''}>${escapeHTML(r.name)}${r.lap ? ` · lap ${r.lap}` : ''}${r.is_practice ? ' (practice)' : ''}</option>`).join('')}`;
+  const raceOptions = selected => `<option value="" ${selected ? '' : 'selected'}>Auto (from Race entries)</option>${races.map(r => `<option value="${r.id}" ${String(r.id) === String(selected) ? 'selected' : ''}>${escapeHTML(r.name)}${r.lap ? ` · lap ${r.lap}` : ''}${r.is_practice ? ' (practice)' : ''}</option>`).join('')}`;
   function showEditor(cat) {
-    const laps = cat ? cat.laps.map(l => ({ ...l })) : [blankLap()];
+    const laps = cat ? cat.laps.map(l => ({ ...l, race_id: l.race_id ?? '' })) : Array.from({ length: NEW_LAPS }, blankLap);
+    const autoRace = i => cat?.auto_races?.[i] || null;
     const fields = { name: cat?.name || '', kind: cat?.kind || 'standard', min: sameMin(laps), ...(cat ? pointsModeOf(laps) : { mode: 'increase', start: 1.1, step: 0.1 }) };
     const keep = form => { fields.name = form.name.value; fields.kind = form.kind.value; fields.min = form.pmin.value; fields.mode = form.pmode.value; fields.start = form.pstart.value; fields.step = form.pstep.value; };
     // Fills each lap's points from the mode (Custom leaves them as typed).
@@ -70,6 +74,7 @@ export async function render(view) {
             ? `<p><strong class="overall-remark-code">${escapeHTML(cat.remark_label)}</strong> 🏆 birds entered with ${escapeHTML(cat.remark_label)} count.${cat.remark_hidden ? ' <span class="tag closed">Hidden on Race entries</span>' : ''}</p><small>Change it on <a href="${REMARKS_PAGE}">Entry remarks</a>.</small>`
             : `<p class="overall-remark-none">${cat ? 'Not linked yet: no bird counts.' : 'Linked after saving.'}</p><small>${cat ? `Link one on <a href="${REMARKS_PAGE}">Entry remarks</a> (for example SS → ${escapeHTML(cat.name)}).` : 'Save the category, then link its remark on Entry remarks.'}</small>`}</div>
           <label class="field"><span>Type</span><select name="kind"><option value="standard" ${fields.kind !== 'knockout' ? 'selected' : ''}>Standard (points)</option><option value="knockout" ${fields.kind === 'knockout' ? 'selected' : ''}>Knockout (below the minimum = K.O.)</option></select></label>
+          <label class="field"><span>Number of laps</span><input name="nlaps" type="number" min="1" max="20" step="1" value="${laps.length}"><small>Laps on Auto take the races where birds are entered with the remark, in date order.</small></label>
           <label class="field"><span>Minimum speed (all laps) · m/min</span><input name="pmin" type="number" min="0" max="5000" step="any" placeholder="different per lap" value="${escapeHTML(fields.min)}"><small>Fills every lap; change one lap below if needed.</small></label>
         </div>
         <fieldset class="overall-points" data-points-mode>
@@ -82,7 +87,7 @@ export async function render(view) {
           <label class="field" data-pstep ${fields.mode === 'increase' ? '' : 'hidden'}><span>Add each lap</span><input name="pstep" type="number" min="0" max="10" step="any" value="${escapeHTML(String(fields.step))}"></label>
         </fieldset>
         <div class="table-scroll"><table class="overall-laps"><thead><tr><th>Lap</th><th>Race</th><th>Minimum speed · m/min</th><th>Points</th><th></th></tr></thead><tbody>
-          ${laps.map((l, i) => `<tr data-lap="${i}"><td>${i + 1}</td><td><select data-lap-race>${raceOptions(l.race_id)}</select></td><td><input data-lap-cutoff type="number" min="0" step="any" value="${escapeHTML(String(l.cutoff))}"></td><td><input data-lap-points type="number" min="0" step="any" value="${escapeHTML(String(l.points))}"></td><td><button class="button secondary small" type="button" data-lap-remove ${laps.length < 2 ? 'disabled' : ''}>Remove</button></td></tr>`).join('')}
+          ${laps.map((l, i) => `<tr data-lap="${i}"><td>${i + 1}</td><td><select data-lap-race>${raceOptions(l.race_id)}</select>${!l.race_id ? `<small class="overall-auto-race" data-lap-auto>${autoRace(i) ? `→ ${escapeHTML(autoRace(i).race_name)} (from Race entries)` : `The ${i ? 'next' : 'first'} race where you tick ${escapeHTML(cat?.remark_label || 'the remark')} on Race entries`}</small>` : ''}</td><td><input data-lap-cutoff type="number" min="0" step="any" value="${escapeHTML(String(l.cutoff))}"></td><td><input data-lap-points type="number" min="0" step="any" value="${escapeHTML(String(l.points))}"></td><td><button class="button secondary small" type="button" data-lap-remove ${laps.length < 2 ? 'disabled' : ''}>Remove</button></td></tr>`).join('')}
         </tbody></table></div>
         <div class="overall-buttons"><button class="button secondary" type="button" data-lap-add>Add lap</button><span class="spacer"></span>
           ${cat ? '<button class="button secondary danger-text" type="button" data-ov-delete>Delete category</button>' : ''}
@@ -92,6 +97,14 @@ export async function render(view) {
       const form = editor.querySelector('[data-ov-form]');
       const readLaps = () => [...form.querySelectorAll('[data-lap]')].forEach((row, i) => { laps[i] = { race_id: row.querySelector('[data-lap-race]').value, cutoff: row.querySelector('[data-lap-cutoff]').value, points: row.querySelector('[data-lap-points]').value }; });
       form.querySelector('[data-lap-add]').onclick = () => { readLaps(); keep(form); const last = laps[laps.length - 1]; laps.push({ race_id: '', cutoff: fields.min !== '' ? fields.min : last?.cutoff ?? 800, points: last?.points ?? 1 }); fillPoints(); draw(); };
+      // Number of laps: adds Auto laps at the end, or removes the last ones.
+      form.nlaps.onchange = () => {
+        const n = Math.round(Number(form.nlaps.value));
+        if (!Number.isFinite(n) || n < 1 || n > 20) { form.nlaps.value = String(laps.length); return; }
+        readLaps(); keep(form);
+        while (laps.length < n) { const last = laps[laps.length - 1]; laps.push({ race_id: '', cutoff: fields.min !== '' ? fields.min : last?.cutoff ?? 800, points: last?.points ?? 1 }); }
+        laps.length = n; fillPoints(); draw();
+      };
       form.querySelectorAll('[data-lap-remove]').forEach(b => b.onclick = () => { readLaps(); keep(form); laps.splice(Number(b.closest('[data-lap]').dataset.lap), 1); fillPoints(); draw(); });
       // Changing the mode, start or step refills the laps' points in place (the typing keeps its focus).
       const refill = () => {
@@ -122,7 +135,7 @@ export async function render(view) {
         const msg = form.querySelector('[data-ov-msg]');
         const { data, error } = await supabase.rpc('admin_save_overall_category', {
           p_id: cat?.id ?? null, p_name: form.name.value, p_kind: form.kind.value,
-          p_laps: laps.map(l => ({ race_id: Number(l.race_id), cutoff: l.cutoff === '' ? null : Number(l.cutoff), points: l.points === '' ? null : Number(l.points) })),
+          p_laps: laps.map(l => ({ race_id: l.race_id ? Number(l.race_id) : null, cutoff: l.cutoff === '' ? null : Number(l.cutoff), points: l.points === '' ? null : Number(l.points) })),
         });
         if (error) { msg.innerHTML = `<div class="notice error">${escapeHTML(error.message)}</div>`; return; }
         await loadCategories(data.id);
@@ -147,7 +160,7 @@ export async function render(view) {
   function drawResults() {
     const r = result, ko = r.kind === 'knockout';
     const summary = `<div class="table-scroll scroll-x"><table class="overall-summary"><thead><tr><th>Lap</th><th>Race</th><th>Minimum speed</th><th>Points</th><th>Found</th><th>Valid</th><th>Below minimum</th><th>No clocking</th></tr></thead><tbody>
-      ${r.laps.map(l => `<tr><td>${l.lap}</td><td>${escapeHTML(l.race_name)}${l.released ? '' : ' <span class="small">(not released yet)</span>'}</td><td>${number(l.cutoff)}</td><td>${pts(l.points)}</td><td>${l.found}</td><td>${l.released ? l.valid : '—'}</td><td>${l.released ? l.below : '—'}</td><td>${l.released ? l.not_clocked : '—'}</td></tr>`).join('')}
+      ${r.laps.map(l => `<tr><td>${l.lap}</td><td>${l.pending ? `<span class="small" data-ov-pending>Next race where ${escapeHTML(r.category?.remark_label || r.entry_code || 'the remark')} is ticked on Race entries</span>` : `${escapeHTML(l.race_name)}${l.auto ? ' <span class="small">(auto)</span>' : ''}${l.released ? '' : ' <span class="small">(not released yet)</span>'}`}</td><td>${number(l.cutoff)}</td><td>${pts(l.points)}</td><td>${l.found}</td><td>${l.released ? l.valid : '—'}</td><td>${l.released ? l.below : '—'}</td><td>${l.released ? l.not_clocked : '—'}</td></tr>`).join('')}
     </tbody></table></div>`;
     const flags = r.flags.length ? `<div class="notice warning" data-ov-flags><strong>Check before publishing:</strong><ul>${r.flags.map(f => `<li>${escapeHTML(f)}</li>`).join('')}</ul></div>` : '';
     const head = `<tr><th>Rank</th><th>Loft name</th><th>Ring number</th>${r.laps.map(l => `<th class="r">Lap ${l.lap} speed</th><th class="r">P</th>`).join('')}<th class="r">Total pts</th><th class="r">Total speed</th>${ko ? '<th>Status</th>' : ''}</tr>`;

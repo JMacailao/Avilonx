@@ -175,6 +175,8 @@ function overall_tokens($remarks): array
 function overall_key_text(?string $text): string { return strtoupper(trim((string)preg_replace('/\s+/u', ' ', (string)$text))); }
 
 // Checks and cleans a category's laps: [{race_id, cutoff, points}], races of this club, each once.
+// A lap without a race (race_id null) is Auto: it takes the next race where a bird is entered
+// with the category's remark on Race entries (overall_resolve_laps).
 function overall_laps($laps, int $club): array
 {
     if (!is_array($laps) || !$laps) fail('Add at least one lap (a race).');
@@ -182,15 +184,59 @@ function overall_laps($laps, int $club): array
     $out = []; $seen = [];
     foreach (array_values($laps) as $i => $l) {
         $race = (int)($l['race_id'] ?? 0); $n = $i + 1;
-        if (!val('SELECT 1 FROM races WHERE id = ? AND club_id = ?', [$race, $club])) fail("Lap $n: choose a race of your club.");
-        if (isset($seen[$race])) fail("Lap $n: that race is already lap {$seen[$race]}.");
-        $seen[$race] = $n;
+        if ($race > 0) {
+            if (!val('SELECT 1 FROM races WHERE id = ? AND club_id = ?', [$race, $club])) fail("Lap $n: choose a race of your club, or Auto.");
+            if (isset($seen[$race])) fail("Lap $n: that race is already lap {$seen[$race]}.");
+            $seen[$race] = $n;
+        }
         $cutoff = $l['cutoff'] ?? null; $points = $l['points'] ?? null;
         if (!is_numeric($cutoff) || (float)$cutoff < 0 || (float)$cutoff > 5000) fail("Lap $n: the cutoff is a speed in m/min, for example 700 or 800.");
         if (!is_numeric($points) || (float)$points <= 0 || (float)$points > 100) fail("Lap $n: points per valid clock, for example 1.0 or 1.3.");
-        $out[] = ['race_id' => $race, 'cutoff' => round((float)$cutoff, 3), 'points' => round((float)$points, 3)];
+        $out[] = ['race_id' => $race > 0 ? $race : null, 'cutoff' => round((float)$cutoff, 3), 'points' => round((float)$points, 3)];
     }
     return $out;
+}
+
+// The club's races (not practice) where a bird is entered with this code, in race date order:
+// [race_id => order key]. $extra: a race to place in that order as well (Race entries asks
+// which lap it would become).
+function overall_code_races(int $club, string $code, ?int $extra = null): array
+{
+    if ($code === '') return [];
+    $like = '%' . addcslashes($code, '%_\\') . '%';
+    $out = [];
+    foreach (rows("SELECT r.id, e.remarks, COALESCE(r.release_at_utc, r.open_date, r.created_at) AS k FROM races r JOIN race_entries e ON e.race_id = r.id
+                    WHERE r.club_id = ? AND r.is_practice = 0 AND e.remarks LIKE ?", [$club, $like]) as $e) {
+        if (!isset($out[(int)$e['id']]) && in_array($code, overall_tokens($e['remarks']), true)) $out[(int)$e['id']] = (string)$e['k'];
+    }
+    if ($extra && !isset($out[$extra])) {
+        $k = val('SELECT COALESCE(release_at_utc, open_date, created_at) FROM races WHERE id = ? AND club_id = ? AND is_practice = 0', [$extra, $club]);
+        if ($k !== null && $k !== false) $out[$extra] = (string)$k;
+    }
+    uksort($out, fn($a, $b) => [$out[$a], $a] <=> [$out[$b], $b]);
+    return $out;
+}
+// A category's laps with the race of each Auto lap filled in: the races where a bird is
+// entered with its remark, in date order, that are not already a lap. 'auto' marks those laps;
+// one not raced yet has race_id null. A lap's race that was deleted is left out. $over gets
+// the races with the remark that came after the last lap (they do not count).
+function overall_resolve_laps(array $c, ?int $extra = null, ?array &$over = null): array
+{
+    $club = (int)$c['club_id'];
+    $laps = [];
+    foreach (json_decode((string)$c['laps'], true) ?: [] as $i => $l) {
+        $race = (int)($l['race_id'] ?? 0);
+        if ($race > 0 && !val('SELECT 1 FROM races WHERE id = ? AND club_id = ?', [$race, $club])) continue;
+        $laps[] = ['race_id' => $race > 0 ? $race : null, 'cutoff' => $l['cutoff'], 'points' => $l['points'], 'auto' => $race <= 0, 'index' => $i];
+    }
+    $over = [];
+    if (!array_filter($laps, fn($l) => $l['auto'])) return $laps;
+    $fixed = array_flip(array_filter(array_column($laps, 'race_id')));
+    $free = array_values(array_filter(array_keys(overall_code_races($club, (string)$c['entry_code'], $extra)), fn($id) => !isset($fixed[$id])));
+    foreach ($laps as &$l) if ($l['auto'] && $free) $l['race_id'] = array_shift($free);
+    unset($l);
+    $over = $free;
+    return $laps;
 }
 
 function overall_category_out(array $r): array
@@ -198,7 +244,10 @@ function overall_category_out(array $r): array
     $remark = !empty($r['remark_id']) ? row('SELECT id, label, is_active FROM entry_remark_options WHERE id = ?', [$r['remark_id']]) : null;
     return ['id' => (int)$r['id'], 'name' => $r['name'], 'entry_code' => $r['entry_code'], 'kind' => $r['kind'],
         'remark_id' => $remark ? (int)$remark['id'] : null, 'remark_label' => $remark['label'] ?? null, 'remark_hidden' => $remark ? !(int)$remark['is_active'] : false,
-        'laps' => json_decode((string)$r['laps'], true) ?: [], 'updated_at' => format_value($r['updated_at'], 'timestamptz')];
+        'laps' => json_decode((string)$r['laps'], true) ?: [], 'updated_at' => format_value($r['updated_at'], 'timestamptz'),
+        // The race each Auto lap took from Race entries (lap index => race), for the form.
+        'auto_races' => (object)array_column(array_map(fn($l) => ['index' => $l['index'], 'race' => ['race_id' => $l['race_id'], 'race_name' => val('SELECT name FROM races WHERE id = ?', [$l['race_id']])]],
+            array_filter(overall_resolve_laps($r), fn($l) => $l['auto'] && $l['race_id'])), 'race', 'index')];
 }
 
 // Race entries: the categories this race is a lap of (with a linked remark): the lap, the
@@ -215,16 +264,32 @@ function overall_race_laps(int $raceId): array
     };
     $key = fn($e) => $e['member_id'] . '|' . overall_key_text($e['pigeon_ring']);
     $out = [];
+    $lapOf = function (array $laps) use ($raceId) { foreach ($laps as $i => $l) if ((int)($l['race_id'] ?? 0) === $raceId) return $i; return null; };
     foreach (rows("SELECT * FROM overall_categories WHERE club_id = ? AND entry_code <> '' ORDER BY name", [$club]) as $c) {
-        $laps = json_decode((string)$c['laps'], true) ?: [];
-        $at = null;
-        foreach ($laps as $i => $l) if ((int)($l['race_id'] ?? 0) === $raceId) { $at = $i; break; }
-        if ($at === null) continue;
         $code = $c['entry_code'];
+        $laps = overall_resolve_laps($c);
+        $at = $lapOf($laps); $state = 'lap';
+        // Not a lap yet: with an Auto lap free, this race becomes the next lap when a bird is
+        // entered here with the remark; with every lap taken, the remark here does not count.
+        if ($at === null) {
+            if (!array_filter($laps, fn($l) => $l['auto'])) continue;
+            $try = overall_resolve_laps($c, $raceId);
+            $at = $lapOf($try);
+            if ($at !== null) { $laps = $try; $state = 'next'; }
+            elseif (val('SELECT is_practice FROM races WHERE id = ?', [$raceId])) continue;
+            else {
+                $remark = $c['remark_id'] ? val('SELECT label FROM entry_remark_options WHERE id = ?', [$c['remark_id']]) : null;
+                $here = array_filter($entriesOf($raceId), fn($e) => in_array($code, overall_tokens($e['remarks']), true));
+                $out[] = ['category_id' => (int)$c['id'], 'name' => $c['name'], 'kind' => $c['kind'], 'remark' => $remark ?? $code, 'code' => $code, 'state' => 'full',
+                    'lap' => null, 'laps' => count($laps), 'min_speed' => null, 'points' => null, 'entered' => count($here), 'entered_before' => null,
+                    'earlier_birds' => [], 'missing' => [], 'not_entered' => 0];
+                continue;
+            }
+        }
         $with = fn(array $list) => array_values(array_filter($list, fn($e) => in_array($code, overall_tokens($e['remarks']), true)));
         $here = $entriesOf($raceId);
         $earlier = [];
-        for ($i = 0; $i < $at; $i++) foreach ($with($entriesOf((int)$laps[$i]['race_id'])) as $e) $earlier[$key($e)] ??= ['member_id' => (int)$e['member_id'], 'pigeon_ring' => $e['pigeon_ring'], 'member' => trim($e['member_no'] . ' · ' . $e['full_name'])];
+        for ($i = 0; $i < $at; $i++) if ($laps[$i]['race_id']) foreach ($with($entriesOf((int)$laps[$i]['race_id'])) as $e) $earlier[$key($e)] ??= ['member_id' => (int)$e['member_id'], 'pigeon_ring' => $e['pigeon_ring'], 'member' => trim($e['member_no'] . ' · ' . $e['full_name'])];
         $hereKeys = []; $missing = [];
         foreach ($here as $e) {
             $hereKeys[$key($e)] = true;
@@ -232,8 +297,8 @@ function overall_race_laps(int $raceId): array
         }
         $remark = $c['remark_id'] ? val('SELECT label FROM entry_remark_options WHERE id = ?', [$c['remark_id']]) : null;
         $out[] = ['category_id' => (int)$c['id'], 'name' => $c['name'], 'kind' => $c['kind'], 'remark' => $remark ?? $code, 'code' => $code,
-            'lap' => $at + 1, 'laps' => count($laps), 'min_speed' => (float)($laps[$at]['cutoff'] ?? 0), 'points' => (float)($laps[$at]['points'] ?? 0),
-            'entered' => count($with($here)), 'entered_before' => $at > 0 ? count($with($entriesOf((int)$laps[$at - 1]['race_id']))) : null,
+            'state' => $state, 'auto' => (bool)$laps[$at]['auto'], 'lap' => $at + 1, 'laps' => count($laps), 'min_speed' => (float)($laps[$at]['cutoff'] ?? 0), 'points' => (float)($laps[$at]['points'] ?? 0),
+            'entered' => count($with($here)), 'entered_before' => $at > 0 && $laps[$at - 1]['race_id'] ? count($with($entriesOf((int)$laps[$at - 1]['race_id']))) : null,
             'earlier_birds' => array_values($earlier), 'missing' => $missing,
             'not_entered' => count(array_filter(array_keys($earlier), fn($k) => !isset($hereKeys[$k])))];
     }
@@ -246,8 +311,11 @@ function overall_compute(int $club, string $code, string $kind, array $laps): ar
     $knockout = $kind === 'knockout';
     $lapInfo = []; $birds = []; $flags = []; $ringLofts = [];
     foreach ($laps as $i => $l) {
-        $race = row('SELECT id, name, lap, release_at_utc, status, requires_show_up FROM races WHERE id = ? AND club_id = ?', [$l['race_id'], $club]);
-        $info = ['lap' => $i + 1, 'race_id' => (int)$l['race_id'], 'race_name' => $race['name'] ?? '(deleted race)', 'race_lap' => $race && $race['lap'] !== null ? (int)$race['lap'] : null,
+        // An Auto lap not raced yet: no race until a bird is entered with the remark.
+        $pending = empty($l['race_id']);
+        $race = $pending ? null : row('SELECT id, name, lap, release_at_utc, status, requires_show_up FROM races WHERE id = ? AND club_id = ?', [$l['race_id'], $club]);
+        $info = ['lap' => $i + 1, 'race_id' => $pending ? null : (int)$l['race_id'], 'race_name' => $pending ? 'Next race' : ($race['name'] ?? '(deleted race)'),
+            'auto' => !empty($l['auto']), 'pending' => $pending, 'race_lap' => $race && $race['lap'] !== null ? (int)$race['lap'] : null,
             'cutoff' => (float)$l['cutoff'], 'points' => (float)$l['points'], 'released' => $race !== null && $race['release_at_utc'] !== null,
             'release_at_utc' => $race ? format_value($race['release_at_utc'], 'timestamp') : null, 'found' => 0, 'valid' => 0, 'below' => 0, 'not_clocked' => 0, 'entries' => 0, 'codes' => []];
         if ($race) {
@@ -390,12 +458,11 @@ function overall_functions(): array
             // The member's own member rows in that club (a club switched Off, or not theirs: refused).
             $mine = $c && $ids ? array_map('intval', array_column(rows('SELECT id FROM members WHERE club_id = ? AND id IN (' . implode(',', $ids) . ')', [(int)$c['club_id']]), 'id')) : [];
             if (!$c || !$mine) fail('Category not found.', '22023', 404);
-            $laps = array_values(array_filter(json_decode((string)$c['laps'], true) ?: [], fn($l) => val('SELECT 1 FROM races WHERE id = ? AND club_id = ?', [$l['race_id'] ?? 0, (int)$c['club_id']])));
-            $r = overall_compute((int)$c['club_id'], $c['entry_code'], $c['kind'], $laps);
+            $r = overall_compute((int)$c['club_id'], $c['entry_code'], $c['kind'], overall_resolve_laps($c));
             $rows = array_values(array_map(function ($x) { unset($x['member_id']); return $x; },
                 array_filter($r['rows'], fn($x) => in_array($x['member_id'], $mine, true))));
             return ['category' => ['id' => (int)$c['id'], 'name' => $c['name'], 'entry_code' => $c['entry_code'], 'kind' => $c['kind'], 'club_name' => $c['club_name']],
-                'laps' => array_map(fn($l) => array_intersect_key($l, array_flip(['lap', 'race_name', 'race_lap', 'cutoff', 'points', 'released', 'release_at_utc'])), $r['laps']),
+                'laps' => array_map(fn($l) => array_intersect_key($l, array_flip(['lap', 'race_name', 'race_lap', 'cutoff', 'points', 'released', 'release_at_utc', 'pending'])), $r['laps']),
                 'rows' => $rows, 'counts' => $r['counts']];
         },
         // A saved category (p_id), or one not saved yet (p_entry_code, p_kind, p_laps).
@@ -404,13 +471,15 @@ function overall_functions(): array
             if (isset($a['p_id']) && $a['p_id'] !== null) {
                 $c = row('SELECT * FROM overall_categories WHERE id = ? AND club_id = ?', [(int)$a['p_id'], $club]);
                 if (!$c) fail('Category not found.', '22023', 404);
-                $laps = array_values(array_filter(json_decode((string)$c['laps'], true) ?: [], fn($l) => val('SELECT 1 FROM races WHERE id = ? AND club_id = ?', [$l['race_id'] ?? 0, $club])));
-                $r = overall_compute($club, $c['entry_code'], $c['kind'], $laps);
+                $r = overall_compute($club, $c['entry_code'], $c['kind'], overall_resolve_laps($c, null, $over));
+                if ($over) $r['flags'][] = ($c['remark_id'] ? val('SELECT label FROM entry_remark_options WHERE id = ?', [$c['remark_id']]) : $c['entry_code']) . ' is ticked in more races than ' . $c['name'] . ' has laps: '
+                    . implode(', ', array_map(fn($id) => val('SELECT name FROM races WHERE id = ?', [$id]), $over)) . ' do' . (count($over) === 1 ? 'es' : '') . " not count. Add a lap, or untick it there.";
                 if ($c['entry_code'] === '') array_unshift($r['flags'], "No entry remark is linked to {$c['name']} yet: no bird counts. Link one on Entry remarks (for example SS → {$c['name']}).");
                 return ['category' => overall_category_out($c)] + $r;
             }
             $code = trim((string)($a['p_entry_code'] ?? '')) !== '' ? overall_code($a['p_entry_code']) : '';
-            return ['category' => null] + overall_compute($club, $code, ($a['p_kind'] ?? '') === 'knockout' ? 'knockout' : 'standard', overall_laps($a['p_laps'] ?? null, $club));
+            $laps = overall_resolve_laps(['club_id' => $club, 'entry_code' => $code, 'laps' => json_encode(overall_laps($a['p_laps'] ?? null, $club))]);
+            return ['category' => null] + overall_compute($club, $code, ($a['p_kind'] ?? '') === 'knockout' ? 'knockout' : 'standard', $laps);
         },
     ];
 }

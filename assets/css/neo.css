@@ -636,3 +636,5 @@ html body .cbx-search input{flex:1;min-width:0;width:auto;min-height:38px!import
 .entry-overall-auto[hidden]{display:none}
 .entry-remarks-options label.is-overall{border-color:#f0a54a}
 .entry-remark-overall{color:#9a4b00;font-weight:700}
+.overall-auto-race{display:block;margin-top:3px;font-size:12px;color:var(--muted)}
+.entry-overall-lap.is-full{border-color:#f3c98f}
