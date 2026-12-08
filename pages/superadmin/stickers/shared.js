@@ -68,18 +68,21 @@ export const STICKER_SIZE_PRESETS=[
 const r2=v=>Math.round(v*100)/100;
 // Text grows with the sticker: 4.5 pt at 0.5 cm, up to 12 pt.
 const textPtFor=heightMm=>r2(Math.min(12,Math.max(4.5,heightMm*.9)));
+// The font size of the numbers can be chosen (the logo text follows it); null = Auto.
+export const STICKER_FONT_SIZES_PT=[3,3.5,4,4.5,5,5.5,6,7,8,9,10,11,12,14];
+const MIN_BARCODE_HEIGHT_MM=1.5;
 const numberPartWidth=pt=>r2(Math.max(9,8*.556*pt*.3528+1.5));
 // The widest barcode that fits the space while keeping its quiet zone.
 const barcodeWidthFor=(spaceMm,units,quietMm=null)=>r2(quietMm==null?Math.min(spaceMm-2*BARCODE_QUIET_MM,spaceMm/(1+12/units)):spaceMm-2*quietMm);
 // Smallest widths that still give barcodes with readable bars.
-export function stickerMinimumWidths(heightMm=DEFAULT_STICKER_SIZE.heightMm,quietMm=null){
+export function stickerMinimumWidths(heightMm=DEFAULT_STICKER_SIZE.heightMm,quietMm=null,fontPt=null){
   const quiet=quietMm==null?Math.max(BARCODE_QUIET_MM,6*MIN_BAR_MM):quietMm;
   return {refWidthMm:r2(REF_BAR_UNITS*MIN_BAR_MM+2*quiet+PIECE_FRAME_MM),
-    labelWidthMm:r2(numberPartWidth(textPtFor(heightMm))+CLOCK_BAR_UNITS*MIN_BAR_MM+2*quiet+PIECE_FRAME_MM)};
+    labelWidthMm:r2(numberPartWidth(fontPt??textPtFor(heightMm))+CLOCK_BAR_UNITS*MIN_BAR_MM+2*quiet+PIECE_FRAME_MM)};
 }
 // Returns the full layout, or {errors:[...]} when the size cannot print readable stickers.
 // unit: 'cm' or 'mm', for the sizes in the error messages.
-export function stickerLayout({heightMm=DEFAULT_STICKER_SIZE.heightMm,refWidthMm=DEFAULT_STICKER_SIZE.refWidthMm,labelWidthMm=DEFAULT_STICKER_SIZE.labelWidthMm,orientation='portrait',borderMm=DEFAULT_STICKER_BORDER_MM,quietMm=null,unit='cm'}={}){
+export function stickerLayout({heightMm=DEFAULT_STICKER_SIZE.heightMm,refWidthMm=DEFAULT_STICKER_SIZE.refWidthMm,labelWidthMm=DEFAULT_STICKER_SIZE.labelWidthMm,orientation='portrait',borderMm=DEFAULT_STICKER_BORDER_MM,quietMm=null,fontPt=null,unit='cm'}={}){
   if(!PAGE_SIZES_MM[orientation])orientation='portrait';
   const PAGE_WIDTH_MM=PAGE_SIZES_MM[orientation].width,PAGE_HEIGHT_MM=PAGE_SIZES_MM[orientation].height;
   const errors=[],cm=mm=>unit==='mm'?`${r2(mm)} mm`:`${r2(mm/10)} cm`;
@@ -89,7 +92,13 @@ export function stickerLayout({heightMm=DEFAULT_STICKER_SIZE.heightMm,refWidthMm
   if(!(borderMm>=minB&&borderMm<=maxB))errors.push(`Border line must be ${cm(minB)} to ${cm(maxB)} thick (0 = no line).`);
   const [minQ,maxQ]=BARCODE_QUIET_RANGE_MM;
   if(quietMm!=null&&!(quietMm>=minQ&&quietMm<=maxQ))errors.push(`Space between barcode and border must be ${cm(minQ)} to ${cm(maxQ)}.`);
-  const mins=stickerMinimumWidths(heightMm,quietMm);
+  if(fontPt!=null&&!(fontPt>=STICKER_FONT_SIZES_PT[0]&&fontPt<=STICKER_FONT_SIZES_PT.at(-1)))errors.push(`Font size must be ${STICKER_FONT_SIZES_PT[0]} to ${STICKER_FONT_SIZES_PT.at(-1)} pt.`);
+  // A chosen font must leave room for the barcode under the number, and for the logo line.
+  if(fontPt!=null&&!errors.length){
+    const mm=fontPt*.3528,box=heightMm-ROW_ALLOWANCE_MM-2*BOX_INSET_MM,logo=Math.max(3,fontPt*.67)*.32;
+    if(Math.min(15,box-mm-.45)<MIN_BARCODE_HEIGHT_MM||logo+.2+mm>box)return {errors:[`Font size ${fontPt} pt is too big for a ${cm(heightMm)} high sticker: the barcodes would be too short to scan. Choose a smaller font or a taller sticker.`]};
+  }
+  const mins=stickerMinimumWidths(heightMm,quietMm,fontPt);
   if(!(refWidthMm>=mins.refWidthMm))errors.push(`Left column (reference stub) must be at least ${cm(mins.refWidthMm)} wide, or its barcode is too small to scan.`);
   if(!(labelWidthMm>=mins.labelWidthMm))errors.push(`Right column (clocking label) must be at least ${cm(mins.labelWidthMm)} wide at this height, or its barcode is too small to scan.`);
   const setWidthMm=r2(refWidthMm+labelWidthMm);
@@ -97,7 +106,7 @@ export function stickerLayout({heightMm=DEFAULT_STICKER_SIZE.heightMm,refWidthMm
   const rows=Math.floor((PAGE_HEIGHT_MM-2*PAGE_MIN_MARGIN_MM)/heightMm);
   if(!errors.length&&perRow<1)errors.push(`The whole sticker must be at most ${cm(PAGE_WIDTH_MM-2*PAGE_MIN_MARGIN_MM)} wide to fit on A4 ${orientation}.`);
   if(errors.length)return {errors};
-  const textPt=textPtFor(heightMm),textMm=textPt*.3528,brandPt=r2(Math.max(3,textPt*.67)),logoMm=r2(brandPt*.32);
+  const textPt=fontPt??textPtFor(heightMm),textMm=textPt*.3528,brandPt=r2(Math.max(3,textPt*.67)),logoMm=r2(brandPt*.32);
   const cellHeight=r2(heightMm-ROW_ALLOWANCE_MM),boxHeight=r2(cellHeight-2*BOX_INSET_MM);
   const barcodeHeight=r2(Math.min(15,boxHeight-textMm-.45));
   const numberWidth=numberPartWidth(textPt);
