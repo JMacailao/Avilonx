@@ -452,6 +452,29 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         await page.setViewportSize({ width: 1300, height: 900 });
         if (look.cards !== 1 || look.table || look.standing !== '#3 of 3' || look.wide) failures.push(`${name}: on a phone, one card (${JSON.stringify(look)})`);
       }
+      // Generate sticker: cm or mm, and the border line thickness.
+      if (name === 'superadmin/stickers/generate') {
+        const read = () => page.evaluate(() => ['size_height', 'size_width', 'border_width'].map(n => document.querySelector(`[name=${n}]`)?.value).join('|') + '|' + document.querySelector('[data-size-summary]')?.textContent.split(':')[0]);
+        await page.selectOption('[name=size_unit]', 'cm').catch(() => {});
+        const inCm = await read();
+        await page.selectOption('[name=size_unit]', 'mm').catch(() => {});
+        await page.fill('[name=border_width]', '2').catch(() => {});
+        const tooThick = await page.locator('[data-size-summary]').innerText().catch(() => '');
+        await page.fill('[name=border_width]', '0.4').catch(() => {});
+        const inMm = await read();
+        const before = await page.locator('[data-size-summary]').innerText().catch(() => '');
+        await page.fill('[name=barcode_space]', '2.5').catch(() => {});
+        const wider = await page.locator('[data-size-summary]').innerText().catch(() => '');
+        await page.fill('[name=barcode_space]', '9').catch(() => {});
+        const tooWide = await page.locator('[data-size-summary]').innerText().catch(() => '');
+        await page.fill('[name=barcode_space]', '1').catch(() => {});
+        const closer = await page.locator('[data-size-summary]').innerText().catch(() => '');
+        await page.fill('[name=barcode_space]', '').catch(() => {});
+        if (!/Barcodes 23\.96/.test(before) || !/Barcodes 22\.6\b/.test(wider) || !/Barcodes 25\.6\b/.test(closer) || !/Space between barcode and border must be 0\.5 mm to 5 mm/.test(tooWide)) failures.push(`${name}: barcode space (${JSON.stringify([before, wider, closer, tooWide])})`);
+        await page.selectOption('[name=size_unit]', 'cm').catch(() => {});
+        await page.fill('[name=border_width]', '0.018').catch(() => {});
+        if (inCm !== '0.5|6.3|0.018|6.3 × 0.5 cm' || inMm !== '5|63|0.4|63 × 5 mm' || !/Border line must be 0 mm to 1 mm/.test(tooThick)) failures.push(`${name}: units and border (${JSON.stringify([inCm, inMm, tooThick])})`);
+      }
       // Entry remarks: SS is linked to SUPERSET (tests/api.cjs), shown with its laps; it cannot be deleted.
       if (name === 'admin/remarks') {
         const row = page.locator('[data-remark]').filter({ hasText: /^SS/ }).first();
