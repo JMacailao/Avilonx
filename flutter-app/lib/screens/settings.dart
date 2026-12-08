@@ -10,7 +10,9 @@ import '../widgets/biometric_switch.dart';
 import '../widgets/common.dart';
 import '../widgets/email_card.dart';
 import '../widgets/menu_grid.dart';
+import '../widgets/telegram_card.dart';
 import 'join_club.dart';
+import 'member_overall.dart';
 import 'my_birds.dart';
 import 'my_coordinates.dart';
 
@@ -70,6 +72,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final p = widget.profile, club = widget.club;
     final Widget page = switch (key) {
       'member-birds' => MyBirdsScreen(profile: p, club: club),
+      'member-overall' => MemberOverallScreen(club: club),
       'member-coordinates' => Scaffold(body: MyCoordinatesScreen(club: club)),
       _ => JoinClubScreen(club: club), // member-join
     };
@@ -104,6 +107,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 12),
             const EmailCard(),
             const SizedBox(height: 12),
+            const TelegramCard(),
             SectionCard(
               title: 'Change password',
               icon: Icons.lock_outline,

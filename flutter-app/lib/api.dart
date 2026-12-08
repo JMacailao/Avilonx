@@ -259,8 +259,13 @@ class Api {
 
   // ---- Clocking -----------------------------------------------------------------------
   /// Sticker: the server finds the race from the sticker.
-  static Future<Map<String, dynamic>> clockSticker(String code) async =>
-      Map<String, dynamic>.from(await Backend.rpc('submit_member_sticker_clock', {'p_code': code.trim()}) as Map);
+  static Future<Map<String, dynamic>> clockSticker(String code, {int? raceId}) async =>
+      Map<String, dynamic>.from(await Backend.rpc('submit_member_sticker_clock', {'p_code': code.trim(), 'p_race_id': ?raceId}) as Map);
+
+  /// Check sticker: a code that matched nothing, saved for one of the member's birds
+  /// at the time it was sent; the club checks the sticker, then accepts it.
+  static Future<Map<String, dynamic>> saveCheckSticker(int logId, int entryId) async =>
+      Map<String, dynamic>.from(await Backend.rpc('submit_member_check_sticker', {'p_log_id': logId, 'p_entry_id': entryId}) as Map);
 
   /// NFC tag (from the phone's NFC or a reader).
   static Future<Map<String, dynamic>> clockTag(String uid, {int? raceId}) async =>
@@ -417,9 +422,35 @@ class Api {
   // Overall results: categories (entry code over laps) and their standings, computed by the server.
   static Future<List<Map<String, dynamic>>> overallCategories() async =>
       [for (final c in (await Backend.rpc('admin_overall_categories') as List? ?? const [])) Map<String, dynamic>.from(c as Map)];
-  static Future<Map<String, dynamic>> saveOverallCategory({int? id, required String name, required String code, required String kind, required List<Map<String, dynamic>> laps}) async =>
-      Map<String, dynamic>.from(await Backend.rpc('admin_save_overall_category', {'p_id': id, 'p_name': name.trim(), 'p_entry_code': code.trim(), 'p_kind': kind, 'p_laps': laps}) as Map);
+  /// The birds come from the remark linked on Entry remarks (no entry code sent).
+  static Future<Map<String, dynamic>> saveOverallCategory({int? id, required String name, required String kind, required List<Map<String, dynamic>> laps}) async =>
+      Map<String, dynamic>.from(await Backend.rpc('admin_save_overall_category', {'p_id': id, 'p_name': name.trim(), 'p_kind': kind, 'p_laps': laps}) as Map);
+  /// Entry remarks: link a remark to one more overall category (replace: take it from
+  /// the remark it had), or unlink it from that category.
+  static Future<void> linkRemarkOverall(int remarkId, int categoryId, {bool replace = false, bool unlink = false}) =>
+      Backend.rpc('admin_link_remark_overall', {'p_remark_id': remarkId, 'p_category_id': categoryId, 'p_replace': replace, 'p_unlink': unlink});
+  /// Race entries: the overall categories this race is a lap of.
+  static Future<List<Map<String, dynamic>>> raceOverallLaps(int raceId) async =>
+      [for (final c in (await Backend.rpc('admin_race_overall_laps', {'p_race_id': raceId}) as List? ?? const [])) Map<String, dynamic>.from(c as Map)];
   static Future<void> deleteOverallCategory(int id) => Backend.rpc('admin_delete_overall_category', {'p_id': id});
+  static Future<List<Map<String, dynamic>>> memberOverallCategories() async =>
+      [for (final c in (await Backend.rpc('member_overall_categories') as List? ?? const [])) Map<String, dynamic>.from(c as Map)];
+  static Future<Map<String, dynamic>> memberOverallResults(int id) async => Map<String, dynamic>.from(await Backend.rpc('member_overall_results', {'p_id': id}) as Map);
+  // ---- Check sticker (club) ----
+  static Future<Map<String, dynamic>> checkStickerList(String status, String? date) async =>
+      Map<String, dynamic>.from(await Backend.rpc('admin_check_sticker_list', {'p_status': status, 'p_date': date}) as Map);
+  static Future<void> checkStickerDecide(List<int> ids, bool accept, String reason) =>
+      Backend.rpc('admin_check_sticker_decide', {'p_ids': ids, 'p_accept': accept, 'p_reason': reason});
+  static Future<void> setCheckSticker(bool on) => Backend.rpc('admin_set_check_sticker', {'p_on': on});
+  static Future<int> checkStickerWaiting() async => ((await Backend.rpc('admin_check_sticker_waiting')) as num?)?.toInt() ?? 0;
+
+  // ---- Member: Telegram clocking, loft readers ----
+  static Future<Map<String, dynamic>> telegramStatus() async => Map<String, dynamic>.from(await Backend.rpc('member_telegram_status') as Map);
+  static Future<String> telegramLink() async => '${((await Backend.rpc('member_telegram_link')) as Map)['url']}';
+  static Future<void> telegramUnlink() => Backend.rpc('member_telegram_unlink');
+  static Future<List<Map<String, dynamic>>> readerStatus() async =>
+      [for (final r in (await Backend.rpc('member_reader_status') as List? ?? const [])) Map<String, dynamic>.from(r as Map)];
+
   static Future<Map<String, dynamic>> overallResults(int id) async => Map<String, dynamic>.from(await Backend.rpc('admin_overall_results', {'p_id': id}) as Map);
   static Future<Map<String, dynamic>> joinRequests() async => Map<String, dynamic>.from(await Backend.rpc('admin_join_requests') as Map);
   /// [linkMemberIds]: per request, an existing member to merge the account into (null: a new member).

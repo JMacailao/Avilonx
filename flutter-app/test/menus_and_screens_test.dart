@@ -2,6 +2,7 @@ import 'package:avilonx/club_admin_logic.dart';
 import 'package:avilonx/screens/club/change_history.dart';
 import 'package:avilonx/screens/club/join_requests.dart';
 import 'package:avilonx/screens/club/overall.dart';
+import 'package:avilonx/screens/club/overall_editor.dart';
 import 'package:avilonx/widgets/common.dart';
 import 'package:avilonx/widgets/menu_grid.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,8 +26,8 @@ void main() {
       }
       expect(menuFor(clubMenu, admin: false).every((g) => g.tiles.isNotEmpty), isTrue, reason: 'no empty groups');
     });
-    test('members: My birds, My coordinates, Join a club', () {
-      expect(keys(memberMenu), ['member-birds', 'member-coordinates', 'member-join']);
+    test('members: My birds, My coordinates, Overall results, Join a club', () {
+      expect(keys(memberMenu), ['member-birds', 'member-coordinates', 'member-overall', 'member-join']);
     });
 
     testWidgets('tiles in groups, two per row on a phone, a badge, a tap opens', (t) async {
@@ -210,8 +211,8 @@ void main() {
     expect(t.widget<Card>(find.byKey(const Key('overall-row-Beta Loft-OV-2'))).color, isNotNull, reason: 'K.O. rows are red');
   });
 
-  testWidgets('Overall results: create a category on the phone, then edit and delete it', (t) async {
-    t.view.physicalSize = const Size(390 * 3, 2400 * 3);
+  testWidgets('Overall results: create a category like the website (Auto laps, minimum, points), then edit and delete it', (t) async {
+    t.view.physicalSize = const Size(390 * 3, 4000 * 3);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
     final cats = <Map<String, dynamic>>[];
@@ -222,10 +223,10 @@ void main() {
         load: () async => [...cats],
         compute: (id) async => result(id),
         races: () async => [{'id': 11, 'name': 'Lipa 1', 'lap': 1}, {'id': 12, 'name': 'Lipa 2', 'lap': 2}],
-        save: ({int? id, required String name, required String code, required String kind, required List<Map<String, dynamic>> laps}) async {
-          saved.add('$id $name $code $kind $laps');
-          if (code.contains('/')) throw Exception('Entry code: one code such as SS');
-          final c = {'id': id ?? 7, 'name': name, 'entry_code': code.trim().toUpperCase(), 'kind': kind, 'laps': laps};
+        save: ({int? id, required String name, required String kind, required List<Map<String, dynamic>> laps}) async {
+          saved.add('$id $name $kind $laps');
+          if (name.trim().isEmpty) throw Exception('Give the category a name, for example SUPERSET');
+          final c = {'id': id ?? 7, 'name': name, 'entry_code': 'SS', 'remark_label': 'SS', 'kind': kind, 'laps': laps, 'auto_races': {'1': {'race_id': 12, 'race_name': 'Lipa 2'}}};
           cats..removeWhere((x) => x['id'] == c['id'])..add(c);
           return c;
         },
@@ -238,40 +239,39 @@ void main() {
     await t.tap(find.byKey(const Key('overall-new')));
     await t.pumpAndSettle();
     expect(find.text('New category'), findsOneWidget);
+    expect(find.text('Linked after saving.'), findsOneWidget);
+    expect(find.byKey(const Key('overall-lap-4')), findsOneWidget, reason: 'five laps to start, as on the website');
+    expect(t.widget<TextField>(find.byKey(const Key('overall-lap-points-2'))).controller!.text, '1.3', reason: 'points increase each lap');
+    await t.tap(find.byKey(const Key('overall-save')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Give the category a name'), findsOneWidget, reason: 'the server message is shown');
     await t.enterText(find.byKey(const Key('overall-name')), 'SUPERSET');
-    await t.enterText(find.byKey(const Key('overall-code')), 'CR/SS');
+    await t.enterText(find.byKey(const Key('overall-nlaps')), '2');
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('overall-min')), '900');
+    await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('overall-lap-race-0')));
     await t.pumpAndSettle();
     await t.tap(find.text('Lipa 1 · lap 1').last);
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('overall-lap-add')));
-    await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('overall-lap-race-1')));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Lipa 2 · lap 2').last);
-    await t.pumpAndSettle();
-    await t.enterText(find.byKey(const Key('overall-lap-points-1')), '1.3');
     await t.tap(find.byKey(const Key('overall-save')));
     await t.pumpAndSettle();
-    expect(find.textContaining('one code such as SS'), findsOneWidget, reason: 'the server message is shown');
-    await t.enterText(find.byKey(const Key('overall-code')), 'ss');
-    await t.tap(find.byKey(const Key('overall-save')));
-    await t.pumpAndSettle();
-    expect(saved.last, 'null SUPERSET ss standard [{race_id: 11, cutoff: 800, points: 1}, {race_id: 12, cutoff: 800, points: 1.3}]');
-    expect(find.text('SUPERSET (SS)'), findsOneWidget, reason: 'back on the results with the new category');
+    expect(saved.last, 'null SUPERSET standard [{race_id: 11, cutoff: 900, points: 1.1}, {race_id: null, cutoff: 900, points: 1.2}]');
+    expect(find.text('SUPERSET · SS'), findsOneWidget, reason: 'back on the results with the new category');
     await t.tap(find.byKey(const Key('overall-edit')));
     await t.pumpAndSettle();
     expect(t.widget<TextField>(find.byKey(const Key('overall-name'))).controller!.text, 'SUPERSET');
-    expect(t.widget<TextField>(find.byKey(const Key('overall-lap-points-1'))).controller!.text, '1.3');
+    expect(find.textContaining('SS 🏆 birds entered with SS count.'), findsOneWidget);
+    expect(find.text('→ Lipa 2 (from Race entries)'), findsOneWidget, reason: 'the Auto lap shows the race it took');
+    await t.enterText(find.byKey(const Key('overall-lap-points-1')), '2');
+    await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('overall-kind')));
     await t.pumpAndSettle();
-    await t.tap(find.text('Knockout (below cutoff = K.O.)').last);
-    await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('overall-lap-remove-1')));
+    await t.tap(find.text('Knockout (below the minimum = K.O.)').last);
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('overall-save')));
     await t.pumpAndSettle();
-    expect(saved.last, '7 SUPERSET SS knockout [{race_id: 11, cutoff: 800, points: 1}]');
+    expect(saved.last, '7 SUPERSET knockout [{race_id: 11, cutoff: 900, points: 1.1}, {race_id: null, cutoff: 900, points: 2}]', reason: 'custom points kept');
     await t.tap(find.byKey(const Key('overall-edit')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('overall-delete')));
@@ -280,5 +280,11 @@ void main() {
     await t.pumpAndSettle();
     expect(cats, isEmpty);
     expect(find.textContaining('No categories yet'), findsOneWidget);
+  });
+
+  test('points mode of a saved category', () {
+    expect(pointsModeOf([1.1, 1.2, 1.3]), ('increase', 1.1, 0.1));
+    expect(pointsModeOf([2, 2]), ('same', 2, 0.1));
+    expect(pointsModeOf([1, 3, 2]).$1, 'custom');
   });
 }
