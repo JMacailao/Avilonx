@@ -1,6 +1,11 @@
 // Club → Race entries: the birds entered in a race. Add one (a bonded bird, or
-// ring + sticker when the race does not need bonded birds) or remove one before
-// the race is released. Each bird entered uses the club's credits (non-refundable).
+// ring + sticker when the race does not need bonded birds) with its category, race
+// type, pooling and remarks, or remove one before the race is released. Each bird
+// entered uses the club's credits (non-refundable). As on the website, the race's
+// overall laps show above the list (SUPERSET Lap 2 of 5 · tick SS · minimum speed),
+// and a bird that had the remark in an earlier lap gets it ticked.
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../api.dart';
@@ -17,7 +22,10 @@ class EntriesScreen extends StatefulWidget {
 }
 
 class _EntriesScreenState extends State<EntriesScreen> {
-  List<Map<String, dynamic>> _races = [], _entries = [], _members = [], _birds = [], _clocks = [];
+  List<Map<String, dynamic>> _races = [], _entries = [], _members = [], _birds = [], _clocks = [], _laps = [];
+  List<String> _remarks = [];
+  /// Remark (upper case) → the overall categories it is linked to.
+  Map<String, String> _overallByRemark = {};
   Map<String, dynamic>? _credit;
   int? _raceId;
   bool _loading = true;
@@ -41,6 +49,12 @@ class _EntriesScreenState extends State<EntriesScreen> {
       final entries = _raceId == null ? <Map<String, dynamic>>[] : await Api.entriesOfRace(_raceId!);
       final clocks = await Api.clocksOfEntries(entries.map((e) => (e['id'] as num).toInt()).toList());
       final credit = await Api.creditStatus();
+      final extra = await Future.wait<Object>([
+        Api.remarks().catchError((_) => <Map<String, dynamic>>[]),
+        Api.overallCategories().catchError((_) => <Map<String, dynamic>>[]),
+        _raceId == null ? Future.value(<Map<String, dynamic>>[]) : Api.raceOverallLaps(_raceId!).catchError((_) => <Map<String, dynamic>>[]),
+      ]);
+      final remarkRows = extra[0] as List<Map<String, dynamic>>, cats = extra[1] as List<Map<String, dynamic>>;
       if (!mounted) return;
       setState(() {
         _races = races;
@@ -49,6 +63,14 @@ class _EntriesScreenState extends State<EntriesScreen> {
         _entries = entries;
         _clocks = clocks;
         _credit = credit;
+        _remarks = [for (final o in remarkRows) if (o['is_active'] != false && o['is_active'] != 0) '${o['label']}'];
+        _overallByRemark = {};
+        for (final c in cats) {
+          final label = '${c['remark_label'] ?? ''}'.trim().toUpperCase();
+          if (label.isEmpty) continue;
+          _overallByRemark[label] = _overallByRemark[label] == null ? '${c['name']}' : '${_overallByRemark[label]}, ${c['name']}';
+        }
+        _laps = extra[2] as List<Map<String, dynamic>>;
         _error = null;
       });
     } catch (error) {
@@ -88,7 +110,7 @@ class _EntriesScreenState extends State<EntriesScreen> {
     final added = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => AddEntrySheet(race: race, members: _members, birds: _birds, entered: _entries),
+      builder: (_) => AddEntrySheet(race: race, members: _members, birds: _birds, entered: _entries, remarks: _remarks, overallByRemark: _overallByRemark, laps: _laps),
     );
     if (added == true) _load();
   }
@@ -132,6 +154,7 @@ class _EntriesScreenState extends State<EntriesScreen> {
                   },
                 ),
               if (released) ...[const SizedBox(height: 10), const Note('This race is released: entries can no longer be added, edited or removed.', kind: NoteKind.warn)],
+              for (final l in _laps) ...[const SizedBox(height: 10), OverallLapBanner(lap: l)],
             ]),
           ),
           if (_loading && _entries.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator())),
@@ -143,6 +166,7 @@ class _EntriesScreenState extends State<EntriesScreen> {
               title: Text('${e['pigeon_ring']}', style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text([
                 _member(e['member_id']),
+                if (entryRemarks(e['remarks']).isNotEmpty) entryRemarks(e['remarks']).join(', '),
                 if (e['barcode'] != null) 'Sticker ${e['barcode']}',
                 if (e['nfc_tag'] != null) 'Tag ${formatNfcUid('${e['nfc_tag']}')}',
               ].join(' · ')),
@@ -162,9 +186,15 @@ class _EntriesScreenState extends State<EntriesScreen> {
 /// Enter one bird: a bonded bird (its member, ring and tag come with it) plus
 /// its sticker, or (races without bonding) member, ring and sticker or tag.
 class AddEntrySheet extends StatefulWidget {
-  const AddEntrySheet({super.key, required this.race, required this.members, required this.birds, required this.entered});
+  const AddEntrySheet({super.key, required this.race, required this.members, required this.birds, required this.entered, this.remarks = const [], this.overallByRemark = const {}, this.laps = const [], this.save});
   final Map<String, dynamic> race;
   final List<Map<String, dynamic>> members, birds, entered;
+  /// The club's remarks (tick boxes), the overall categories each feeds, the race's overall laps.
+  final List<String> remarks;
+  final Map<String, String> overallByRemark;
+  final List<Map<String, dynamic>> laps;
+  /// For tests (default: the server).
+  final Future<void> Function(Map<String, dynamic> values)? save;
 
   @override
   State<AddEntrySheet> createState() => _AddEntrySheetState();
@@ -174,6 +204,11 @@ class _AddEntrySheetState extends State<AddEntrySheet> {
   final _sticker = TextEditingController(), _ring = TextEditingController(), _search = TextEditingController();
   int? _birdId, _memberId;
   bool _saving = false;
+  String _category = entryCategories.first, _raceType = entryRaceTypes.first;
+  bool _pooling = false;
+  final Set<String> _ticked = {};
+  /// Remarks ticked by themselves (bird of an earlier lap) and those the user changed.
+  final Set<String> _autoTicked = {}, _manual = {};
 
   bool get _bonding => widget.race['requires_bonding'] != false;
 
@@ -196,9 +231,13 @@ class _AddEntrySheetState extends State<AddEntrySheet> {
       values['pigeon_ring'] = _ring.text.trim().toUpperCase();
     }
     if (_sticker.text.trim().isNotEmpty) values['barcode'] = _sticker.text.trim();
+    values['category'] = _category;
+    values['race_type'] = _raceType;
+    values['pooling'] = _pooling ? 1 : 0;
+    if (_ticked.isNotEmpty) values['remarks'] = [for (final r in widget.remarks) if (_ticked.contains(r)) r];
     setState(() => _saving = true);
     try {
-      await Api.addEntry(values);
+      await (widget.save ?? Api.addEntry)(values);
       if (!mounted) return;
       showMessage(context, 'Bird entered.');
       Navigator.pop(context, true);
@@ -209,8 +248,43 @@ class _AddEntrySheetState extends State<AddEntrySheet> {
     }
   }
 
+  /// The member and ring chosen now (a bonded bird brings both).
+  (int?, String) get _who {
+    if (_bonding) {
+      final b = widget.birds.where((x) => x['id'] == _birdId).firstOrNull;
+      return ((b?['member_id'] as num?)?.toInt(), '${b?['ring_number'] ?? ''}'.trim().toUpperCase());
+    }
+    return (_memberId, _ring.text.trim().toUpperCase());
+  }
+
+  /// The laps whose remark this bird had in an earlier lap: ticked by themselves.
+  List<Map<String, dynamic>> get _earlierLaps {
+    final (member, ring) = _who;
+    if (member == null || ring.isEmpty) return const [];
+    return [
+      for (final l in widget.laps)
+        if ((l['earlier_birds'] as List? ?? const []).any((b) => (b as Map)['member_id'] == member && '${b['pigeon_ring'] ?? ''}'.trim().toUpperCase() == ring)) l,
+    ];
+  }
+
+  void _autoTick() {
+    final earlier = {for (final l in _earlierLaps) '${l['remark']}'.trim().toUpperCase()};
+    for (final r in widget.remarks) {
+      final key = r.trim().toUpperCase();
+      if (_manual.contains(r)) continue;
+      if (earlier.contains(key) && !_ticked.contains(r)) {
+        _ticked.add(r);
+        _autoTicked.add(r);
+      } else if (!earlier.contains(key) && _autoTicked.remove(r)) {
+        _ticked.remove(r);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    _autoTick();
+    final earlierLaps = _earlierLaps;
     final taken = widget.entered.map((e) => e['pigeon_id']).toSet();
     final q = _search.text.trim().toLowerCase();
     String owner(Object? id) => '${widget.members.where((m) => m['id'] == id).firstOrNull?['full_name'] ?? ''}';
@@ -248,14 +322,138 @@ class _AddEntrySheetState extends State<AddEntrySheet> {
               onChanged: (v) => setState(() => _memberId = v),
             ),
             const SizedBox(height: 10),
-            TextField(controller: _ring, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Ring number')),
+            TextField(
+              key: const Key('entry-ring'),
+              controller: _ring,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(labelText: 'Ring number'),
+              onChanged: (_) => setState(() {}),
+            ),
           ],
           const SizedBox(height: 10),
           TextField(key: const Key('entry-sticker'), controller: _sticker, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Sticker reference number', hintText: 'e.g. 00012326')),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(
+              child: DropdownButtonFormField<String>(
+                key: const Key('entry-category'),
+                initialValue: _category,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Category'),
+                items: [for (final c in entryCategories) DropdownMenuItem(value: c, child: Text(c, overflow: TextOverflow.ellipsis))],
+                onChanged: (v) => setState(() => _category = v ?? _category),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: DropdownButtonFormField<String>(
+                key: const Key('entry-race-type'),
+                initialValue: _raceType,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Race type'),
+                items: [for (final c in entryRaceTypes) DropdownMenuItem(value: c, child: Text(c, overflow: TextOverflow.ellipsis))],
+                onChanged: (v) => setState(() => _raceType = v ?? _raceType),
+              ),
+            ),
+          ]),
+          SwitchListTile(
+            key: const Key('entry-pooling'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Pooling'),
+            value: _pooling,
+            onChanged: (v) => setState(() => _pooling = v),
+          ),
+          for (final l in widget.laps) ...[OverallLapBanner(lap: l, compact: true), const SizedBox(height: 6)],
+          if (widget.remarks.isNotEmpty) ...[
+            const Text('Remarks', style: TextStyle(fontWeight: FontWeight.w700)),
+            Wrap(spacing: 6, runSpacing: 4, children: [
+              for (final r in widget.remarks)
+                FilterChip(
+                  key: Key('entry-remark-$r'),
+                  selected: _ticked.contains(r),
+                  label: Text(widget.overallByRemark[r.trim().toUpperCase()] == null ? r : '$r 🏆 ${widget.overallByRemark[r.trim().toUpperCase()]}'),
+                  onSelected: (on) => setState(() {
+                    _manual.add(r);
+                    on ? _ticked.add(r) : _ticked.remove(r);
+                  }),
+                ),
+            ]),
+            for (final l in earlierLaps)
+              if (widget.remarks.any((r) => r.trim().toUpperCase() == '${l['remark']}'.trim().toUpperCase()))
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text('${l['remark']} ticked: this bird was in ${l['name']} in an earlier lap. Untick it to leave ${l['name']}.',
+                      key: Key('entry-auto-${l['category_id']}'), style: const TextStyle(fontSize: 12.5, color: AvColors.blue)),
+                ),
+          ],
           const SizedBox(height: 14),
           MainButton(label: 'Enter bird', icon: Icons.check, busy: _saving, onPressed: _save),
         ]),
       ),
+    );
+  }
+}
+
+/// The choices of the website's entry form.
+const entryCategories = ['Open Category', 'Young Bird', 'Old Bird', 'Special Category'];
+const entryRaceTypes = ['Regular Race/Set', 'Training Toss', 'Special Race'];
+
+/// An entry's remarks (a JSON list or a list).
+List<String> entryRemarks(Object? value) {
+  if (value is List) return [for (final r in value) '$r'];
+  if (value is String && value.trim().startsWith('[')) {
+    try {
+      return [for (final r in jsonDecode(value) as List) '$r'];
+    } catch (_) {/* not JSON */}
+  }
+  return const [];
+}
+
+/// One overall category this race is a lap of (as on the website): the lap, the remark
+/// to tick, the minimum speed and the birds counted; 'next' (becomes the next Auto lap
+/// when you tick it) and 'full' (every lap taken: the remark here does not count).
+List<String> overallLapLines(Map<String, dynamic> l) {
+  String n(Object? v) => v is num ? (v == v.roundToDouble() ? '${v.toInt()}' : '$v') : '${v ?? ''}';
+  final entered = (l['entered'] as num?)?.toInt() ?? 0;
+  if (l['state'] == 'full') {
+    return [
+      '🏆 ${l['name']} is full (${l['laps']} of ${l['laps']} laps).',
+      '⚠ ${l['remark']} ticked in this race does not count for ${l['name']}${entered > 0 ? ' ($entered bird${entered == 1 ? '' : 's'} entered with it here)' : ''}. Add a lap on Overall results to count it.',
+    ];
+  }
+  final missing = [for (final m in (l['missing'] as List? ?? const [])) Map<String, dynamic>.from(m as Map)];
+  final notEntered = (l['not_entered'] as num?)?.toInt() ?? 0;
+  return [
+    '🏆 ${l['name']} · ${l['state'] == 'next' ? 'becomes Lap ${l['lap']} of ${l['laps']} when you tick' : 'Lap ${l['lap']} of ${l['laps']} · tick'} ${l['remark']} · minimum ${n(l['min_speed'])} m/min${l['kind'] == 'knockout' ? ' · knockout' : ''}',
+    '$entered bird${entered == 1 ? '' : 's'} entered with ${l['remark']}${l['entered_before'] != null ? ' (Lap ${(l['lap'] as num) - 1}: ${l['entered_before']})' : ''}.'
+        '${notEntered > 0 ? ' $notEntered bird${notEntered == 1 ? '' : 's'} from earlier laps not entered yet.' : ''}',
+    if (missing.isNotEmpty)
+      '⚠ Entered here without ${l['remark']} (in ${l['name']} in an earlier lap, so this lap counts 0): '
+          '${missing.take(8).map((m) => '${m['pigeon_ring']} (${m['member']})').join(', ')}${missing.length > 8 ? ' and ${missing.length - 8} more' : ''}.',
+  ];
+}
+
+class OverallLapBanner extends StatelessWidget {
+  const OverallLapBanner({super.key, required this.lap, this.compact = false});
+  final Map<String, dynamic> lap;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = overallLapLines(lap);
+    final full = lap['state'] == 'full';
+    return Container(
+      key: Key('overall-lap-banner-${lap['category_id']}'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: full ? AvColors.warnBg : AvColors.blueLight, borderRadius: BorderRadius.circular(14)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(lines.first, style: TextStyle(fontWeight: FontWeight.w800, color: full ? AvColors.warn : AvColors.blueDeep)),
+        for (final line in lines.skip(1).take(compact ? 1 : lines.length))
+          Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Text(line, style: TextStyle(fontSize: 12.5, color: line.startsWith('⚠') ? AvColors.warn : AvColors.ink)),
+          ),
+      ]),
     );
   }
 }

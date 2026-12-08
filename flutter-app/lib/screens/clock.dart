@@ -12,9 +12,14 @@ import '../widgets/common.dart';
 import '../widgets/sticker_scan_box.dart';
 
 class ClockScreen extends StatefulWidget {
-  const ClockScreen({super.key, required this.profile, this.club});
+  const ClockScreen({super.key, required this.profile, this.club, this.races, this.send, this.saveCheck});
   final Profile profile;
   final String? club;
+
+  /// Replaced in tests: the member's open races, sending a code, saving a Check sticker.
+  final Future<List<Map<String, dynamic>>> Function()? races;
+  final Future<Map<String, dynamic>> Function(String code, int? raceId)? send;
+  final Future<Map<String, dynamic>> Function(int logId, int entryId)? saveCheck;
 
   @override
   State<ClockScreen> createState() => _ClockScreenState();
@@ -25,15 +30,28 @@ class _ClockScreenState extends State<ClockScreen> {
   final _code = TextEditingController();
   bool _sending = false;
   int? _raceId;
+  /// Check sticker after a code that matched nothing: the bird picked, saving.
+  bool _checkOpen = false, _checkSaving = false;
+  int? _checkEntry;
+  String? _checkNote;
   /// The last sticker sent: the server's answer, shown under SEND.
   Map<String, dynamic>? _last;
   late Future<List<Map<String, dynamic>>> _races = _loadRaces();
 
   Future<List<Map<String, dynamic>>> _loadRaces() async {
-    final ids = await Api.myMemberIds(widget.profile);
-    final results = await Future.wait([Api.openRaces(), Api.entries(ids)]);
-    final entries = results[1];
-    return results[0].where((r) => entries.any((e) => e['race_id'] == r['id'])).toList();
+    final List<Map<String, dynamic>> races;
+    if (widget.races != null) {
+      races = await widget.races!();
+    } else {
+      final ids = await Api.myMemberIds(widget.profile);
+      final results = await Future.wait([Api.openRaces(), Api.entries(ids)]);
+      final entries = results[1];
+      races = results[0].where((r) => entries.any((e) => e['race_id'] == r['id'])).toList();
+    }
+    // Both Race dropdowns start on the club's latest race (as on the website).
+    final keep = races.any((r) => r['id'] == _raceId);
+    if (!keep && mounted) setState(() => _raceId = (latestRace(races)?['id'] as num?)?.toInt());
+    return races;
   }
 
   @override
@@ -49,9 +67,12 @@ class _ClockScreenState extends State<ClockScreen> {
     setState(() {
       _sending = true;
       _last = null;
+      _resetCheck();
     });
     try {
-      final data = await Api.clockSticker(code);
+      final data = await (widget.send ?? (c, race) => Api.clockSticker(c, raceId: race))(code, _raceId);
+      if (!mounted) return;
+      if (data['status'] == 'accepted' || data['status'] == 'duplicate') _code.clear();
       if (!mounted) return;
       setState(() => _last = data);
     } catch (error) {
@@ -61,10 +82,45 @@ class _ClockScreenState extends State<ClockScreen> {
     }
   }
 
+  void _resetCheck() {
+    _checkOpen = false;
+    _checkSaving = false;
+    _checkEntry = null;
+    _checkNote = null;
+  }
+
+  /// Check sticker: save the code that matched nothing for the bird picked.
+  Future<void> _saveCheck(Map<String, dynamic> offer) async {
+    final entry = _checkEntry;
+    if (entry == null) return;
+    setState(() {
+      _checkSaving = true;
+      _checkNote = null;
+    });
+    try {
+      final data = await (widget.saveCheck ?? Api.saveCheckSticker)((offer['log_id'] as num).toInt(), entry);
+      if (!mounted) return;
+      if (data['status'] != 'accepted') {
+        setState(() => _checkNote = '${data['message'] ?? 'Could not save it.'}');
+      } else {
+        _code.clear();
+        setState(() {
+          _last = data;
+          _resetCheck();
+        });
+      }
+    } catch (error) {
+      if (mounted) setState(() => _checkNote = errorText(error));
+    } finally {
+      if (mounted) setState(() => _checkSaving = false);
+    }
+  }
+
   /// The camera read a code: filled in, the member checks it and presses SEND.
   void _codeRead(String value) => setState(() {
         _code.text = value;
         _last = null;
+        _resetCheck();
       });
 
   @override
@@ -133,7 +189,7 @@ class _ClockScreenState extends State<ClockScreen> {
               ? 'Checking your open races…'
               : races.isEmpty
                   ? 'No race of yours is open right now.'
-                  : 'Open now: ${races.map((r) => r['name']).join(', ')}. The race is found from the sticker.';
+                  : 'Open now: ${races.map((r) => r['name']).join(', ')}. Pick the race, or leave Any open race: the race is found from the sticker.';
           return Text(text, style: const TextStyle(color: AvColors.muted));
         },
       );
@@ -142,6 +198,8 @@ class _ClockScreenState extends State<ClockScreen> {
         title: 'Clock with sticker scratch code',
         icon: Icons.qr_code_2,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _raceDropdown(const Key('sticker-race')),
+          const SizedBox(height: 14),
           StickerScanBox(onCode: _codeRead, accept: sixDigitCode, frameOnly: true, skippedHint: 'Only the 6-digit scratch code is read. Aim the frame at it.'),
           const SizedBox(height: 16),
           const Text('Scratch code', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -153,9 +211,14 @@ class _ClockScreenState extends State<ClockScreen> {
             sixDigits: true,
             hint: '6-digit scratch code',
             sendKey: const Key('sticker-send'),
-            onChanged: (_) => _last == null ? null : setState(() => _last = null),
+            onChanged: (_) => _last == null
+                ? null
+                : setState(() {
+                    _last = null;
+                    _resetCheck();
+                  }),
           ),
-          if (_last != null) ...[const SizedBox(height: 14), _stickerResult(_last!)],
+          if (_last != null) ...[const SizedBox(height: 14), _stickerResult(_last!), ..._checkOffer(_last!)],
           const SizedBox(height: 12),
           _openRaces(),
         ]),
@@ -165,6 +228,20 @@ class _ClockScreenState extends State<ClockScreen> {
   Widget _stickerResult(Map<String, dynamic> d) {
     final status = '${d['status']}';
     final ok = status == 'accepted', again = status == 'duplicate';
+    if (ok && d['check_sticker'] == true) {
+      return ScanResultCard(
+        key: const Key('sticker-result'),
+        status: status,
+        title: 'Clocked – Check sticker in ${d['race'] ?? 'the race'}${d['club_name'] != null ? ' (${d['club_name']})' : ''}',
+        detail: [
+          if (d['pigeon_ring'] != null) 'Ring ${d['pigeon_ring']}',
+          if (d['received_at_utc'] != null) phDateTime(d['received_at_utc']),
+          'code sent ${d['code'] ?? ''}',
+          'the club checks the sticker',
+        ].join(' · '),
+        onReceipt: () => showReceipt(context, d),
+      );
+    }
     return ScanResultCard(
       key: const Key('sticker-result'),
       status: status,
@@ -177,6 +254,74 @@ class _ClockScreenState extends State<ClockScreen> {
     );
   }
 
+  /// The Race dropdown (Sticker and Eclock tabs): "Any open race" or one race.
+  Widget _raceDropdown(Key key) => FutureBuilder<List<Map<String, dynamic>>>(
+        future: _races,
+        builder: (context, snap) => DropdownButtonFormField<int?>(
+          key: ValueKey('$key-$_raceId-${snap.data?.length ?? -1}'),
+          initialValue: _raceId,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Race', prefixIcon: Icon(Icons.emoji_events_outlined)),
+          items: [
+            const DropdownMenuItem<int?>(value: null, child: Text("Any open race I'm entered in")),
+            for (final r in snap.data ?? const <Map<String, dynamic>>[])
+              DropdownMenuItem<int?>(value: (r['id'] as num).toInt(), child: Text('${r['name']} · ${r['release_location'] ?? ''}', overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged: (v) => setState(() => _raceId = v),
+        ),
+      );
+
+  /// After a code that matched nothing: "Clock anyway – Check sticker" for one of
+  /// the member's birds (the server lists them; none: no offer).
+  List<Widget> _checkOffer(Map<String, dynamic> d) {
+    final offer = d['check_sticker'];
+    if (d['status'] == 'accepted' || d['status'] == 'duplicate' || offer is! Map) return const [];
+    final birds = [for (final b in (offer['birds'] as List? ?? const [])) Map<String, dynamic>.from(b as Map)];
+    if (birds.isEmpty) return const [];
+    String label(Map<String, dynamic> b) => '${b['pigeon_ring'] ?? 'Bird'} · ${b['race']}${b['club_name'] != null ? ' (${b['club_name']})' : ''}';
+    return [
+      const SizedBox(height: 10),
+      Container(
+        key: const Key('check-offer'),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: AvColors.warnBg, borderRadius: BorderRadius.circular(16)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('Sure the code is right? Save this clocking for one of your birds: the time you sent the code is kept and the club checks the sticker. Each bird can be saved once per race.',
+              style: TextStyle(color: AvColors.ink)),
+          const SizedBox(height: 10),
+          if (!_checkOpen)
+            OutlinedButton(
+              key: const Key('check-open'),
+              onPressed: () => setState(() {
+                _checkOpen = true;
+                _checkEntry = (birds.first['entry_id'] as num).toInt();
+              }),
+              child: const Text('Clock anyway – Check sticker'),
+            )
+          else ...[
+            DropdownButtonFormField<int>(
+              key: const Key('check-bird'),
+              initialValue: _checkEntry,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Bird'),
+              items: [for (final b in birds) DropdownMenuItem(value: (b['entry_id'] as num).toInt(), child: Text(label(b), overflow: TextOverflow.ellipsis))],
+              onChanged: (v) => setState(() => _checkEntry = v),
+            ),
+            const SizedBox(height: 10),
+            FilledButton(
+              key: const Key('check-save'),
+              onPressed: _checkSaving ? null : () => _saveCheck(Map<String, dynamic>.from(offer)),
+              child: Text(_checkSaving ? 'Saving…' : 'Save with Check sticker'),
+            ),
+            const SizedBox(height: 6),
+            Text(_checkNote ?? 'Within ${offer['minutes'] ?? 15} minutes of sending the code.',
+                key: const Key('check-note'), style: TextStyle(fontSize: 12.5, color: _checkNote != null ? AvColors.bad : AvColors.muted)),
+          ],
+        ]),
+      ),
+    ];
+  }
+
   Widget _eclockCard() => SectionCard(
         title: 'Clock with NFC tag',
         subtitle: "Use your phone's NFC to scan the pigeon's tag and record its arrival.",
@@ -184,22 +329,7 @@ class _ClockScreenState extends State<ClockScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Note('Press Start scanning, then hold each arriving pigeon\'s tag against the back of this phone. Each tap is sent straight away.'),
           const SizedBox(height: 14),
-          const Text('Race', style: TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 6),
-          FutureBuilder<List<Map<String, dynamic>>>(
-            future: _races,
-            builder: (context, snap) => DropdownButtonFormField<int?>(
-              initialValue: _raceId,
-              isExpanded: true,
-              decoration: const InputDecoration(prefixIcon: Icon(Icons.emoji_events_outlined)),
-              items: [
-                const DropdownMenuItem<int?>(value: null, child: Text("Any open race I'm entered in")),
-                for (final r in snap.data ?? const <Map<String, dynamic>>[])
-                  DropdownMenuItem<int?>(value: (r['id'] as num).toInt(), child: Text('${r['name']} · ${r['release_location'] ?? ''}', overflow: TextOverflow.ellipsis)),
-              ],
-              onChanged: (v) => setState(() => _raceId = v),
-            ),
-          ),
+          _raceDropdown(const Key('nfc-race')),
           const SizedBox(height: 16),
           MainButton(label: 'Start scanning', icon: Icons.contactless, onPressed: () => showScanSheet(context, raceId: _raceId)),
         ]),
@@ -217,14 +347,15 @@ Future<void> showReceipt(BuildContext context, Map<String, dynamic> d) => showDi
           ('Pigeon ring', '${d['pigeon_ring'] ?? '—'}'),
           ('Release point', '${d['release_location'] ?? '—'}'),
           ('Arrival time', phDateTime(d['received_at_utc'])),
+          if (d['check_sticker'] == true) ('Code sent', '${d['code'] ?? '—'} (Check sticker)'),
           ('Flying time', flightTime(d['flight_seconds'])),
           ('Distance', km(d['distance_m'])),
           ('Speed', d['speed_m_per_min'] == null ? '—' : '${speed(d['speed_m_per_min'])} m/min'),
         ];
         return AlertDialog(
-          title: Text(accepted ? 'Pigeon clocked' : 'Already clocked'),
+          title: Text(d['check_sticker'] == true ? 'Clocked – Check sticker' : accepted ? 'Pigeon clocked' : 'Already clocked'),
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(accepted ? 'Provisional until verified by the club.' : 'This pigeon already had a receipt; here are its details.', style: const TextStyle(color: AvColors.muted, fontSize: 13)),
+            Text(d['check_sticker'] == true ? 'Saved at the time you sent the code. The club checks the sticker, then accepts it.' : accepted ? 'Provisional until verified by the club.' : 'This pigeon already had a receipt; here are its details.', style: const TextStyle(color: AvColors.muted, fontSize: 13)),
             const SizedBox(height: 10),
             for (final (label, value) in rows)
               Padding(

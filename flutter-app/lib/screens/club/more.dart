@@ -16,6 +16,7 @@ import '../results.dart';
 import 'billing.dart';
 import 'birds.dart';
 import 'change_history.dart';
+import 'check_sticker.dart';
 import 'club_settings.dart';
 import 'entries.dart';
 import 'join_requests.dart';
@@ -38,7 +39,7 @@ class ClubMoreScreen extends StatefulWidget {
 }
 
 class _ClubMoreScreenState extends State<ClubMoreScreen> {
-  int _waiting = 0;
+  int _waiting = 0, _checks = 0;
 
   @override
   void initState() {
@@ -48,6 +49,10 @@ class _ClubMoreScreenState extends State<ClubMoreScreen> {
 
   /// Member requests waiting: a number on their tile (administrators).
   Future<void> _countRequests() async {
+    try {
+      final n = await Api.checkStickerWaiting();
+      if (mounted) setState(() => _checks = n);
+    } catch (_) {/* older server: no Check sticker */}
     if (!widget.profile.isAdmin) return;
     try {
       final n = ((await Api.joinRequests())['requests'] as List? ?? const []).length;
@@ -70,6 +75,7 @@ class _ClubMoreScreenState extends State<ClubMoreScreen> {
     final Widget page = switch (key) {
       'club-entries' => EntriesScreen(club: club),
       'club-showup' => Scaffold(body: ShowUpScreen(club: club)),
+      'club-check-sticker' => CheckStickerScreen(club: club, admin: p.isAdmin),
       'club-race-results' => Scaffold(body: ClubResultsScreen(club: club)),
       'club-join-requests' => JoinRequestsScreen(club: club),
       'club-birds' => BirdsScreen(club: club, clubId: p.clubId),
@@ -85,7 +91,7 @@ class _ClubMoreScreenState extends State<ClubMoreScreen> {
       _ => Scaffold(body: ResultsScreen(club: club, clubId: p.clubId)), // club-results
     };
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
-    if (key == 'club-join-requests') _countRequests();
+    if (key == 'club-join-requests' || key == 'club-check-sticker') _countRequests();
   }
 
   @override
@@ -112,7 +118,7 @@ class _ClubMoreScreenState extends State<ClubMoreScreen> {
                 ),
               ),
             ],
-            MenuGrid(groups: menuFor(clubMenu, admin: p.isAdmin), badges: {'club-join-requests': _waiting}, onOpen: _open),
+            MenuGrid(groups: menuFor(clubMenu, admin: p.isAdmin), badges: {'club-join-requests': _waiting, 'club-check-sticker': _checks}, onOpen: _open),
             const SizedBox(height: 18),
             SectionCard(
               title: 'Signed in as ${p.username}',

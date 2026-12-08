@@ -27,6 +27,7 @@ const clubMenu = [
     MenuTile('club-entries', Icons.playlist_add_check, 'Race entries', 'Enter birds, remove entries'),
     MenuTile('club-scan-sheet', Icons.document_scanner_outlined, 'Scan race sheet', 'Photo of the loading form'),
     MenuTile('club-showup', Icons.verified_outlined, 'Show up', 'Verify clocked birds'),
+    MenuTile('club-check-sticker', Icons.rule, 'Check sticker', 'Codes that did not match'),
     MenuTile('club-race-results', Icons.leaderboard_outlined, 'Results', 'Ranking of each race'),
     MenuTile('club-overall', Icons.emoji_events_outlined, 'Overall results', 'Points over several laps'),
     MenuTile('club-results', Icons.trending_up, 'Results by date', 'Public results, any club'),
@@ -54,6 +55,9 @@ const memberMenu = [
   MenuGroup('My birds and loft', [
     MenuTile('member-birds', Icons.flutter_dash, 'My birds', 'Bonded birds and tags'),
     MenuTile('member-coordinates', Icons.my_location, 'My coordinates', 'Your loft from the GPS'),
+  ]),
+  MenuGroup('Results', [
+    MenuTile('member-overall', Icons.emoji_events_outlined, 'Overall results', 'My birds over several laps'),
   ]),
   MenuGroup('My clubs', [
     MenuTile('member-join', Icons.group_add_outlined, 'Join a club', 'Race with another club'),

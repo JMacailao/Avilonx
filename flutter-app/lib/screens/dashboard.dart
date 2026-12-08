@@ -7,6 +7,7 @@ import '../format.dart';
 import '../theme.dart';
 import '../update.dart';
 import '../widgets/common.dart';
+import '../widgets/reader_status_card.dart';
 import 'member_races.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -76,6 +77,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           } else if (snap.hasError) {
             children.add(Padding(padding: const EdgeInsets.all(18), child: Note(errorText(snap.error!), kind: NoteKind.bad)));
           } else {
+            children.add(const Padding(padding: EdgeInsets.fromLTRB(16, 14, 16, 0), child: ReaderStatusCard()));
             children.add(_body(snap.data!));
           }
           return ListView(padding: EdgeInsets.zero, children: children);

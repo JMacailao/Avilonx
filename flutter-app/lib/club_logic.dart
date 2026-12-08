@@ -69,3 +69,18 @@ List<String> scanMoreLines(Map<String, dynamic> answer) => [
       for (final c in (answer['also_clocked'] as List? ?? const [])) 'Also clocked in ${c['race']} (${c['club_name']})',
       for (final c in (answer['not_clocked'] as List? ?? const [])) 'Not clocked in ${c['race']} (${c['club_name']}): ${c['reason']}',
     ];
+
+/// The race the member's Race dropdowns start on (as on the website): the latest
+/// one already released, else the newest one; null when there are none.
+Map<String, dynamic>? latestRace(List<Map<String, dynamic>> races, [DateTime? now]) {
+  final at = (now ?? DateTime.now()).toUtc();
+  DateTime? rel(Map<String, dynamic> r) => r['release_at_utc'] == null ? null : DateTime.tryParse('${r['release_at_utc']}'.replaceFirst(' ', 'T') + ('${r['release_at_utc']}'.contains(RegExp(r'Z|[+-]\d\d:?\d\d$')) ? '' : 'Z'));
+  final list = [...races]..sort((a, b) {
+      final ra = rel(a), rb = rel(b);
+      final da = ra != null && !ra.isAfter(at), db = rb != null && !rb.isAfter(at);
+      if (da != db) return db ? 1 : -1;
+      final t = (rb?.millisecondsSinceEpoch ?? 0).compareTo(ra?.millisecondsSinceEpoch ?? 0);
+      return t != 0 ? t : ((b['id'] as num?) ?? 0).compareTo((a['id'] as num?) ?? 0);
+    });
+  return list.firstOrNull;
+}

@@ -105,7 +105,7 @@ class _OverallResultsScreenState extends State<OverallResultsScreen> {
                   isExpanded: true,
                   initialValue: _id,
                   decoration: const InputDecoration(labelText: 'Category'),
-                  items: [for (final c in _categories) DropdownMenuItem(value: c['id'] as int, child: Text('${c['name']} (${c['entry_code']})', overflow: TextOverflow.ellipsis))],
+                  items: [for (final c in _categories) DropdownMenuItem(value: c['id'] as int, child: Text('${c['name']} · ${c['remark_label'] ?? (c.containsKey('remark_label') ? 'no remark yet' : c['entry_code'])}', overflow: TextOverflow.ellipsis))],
                   onChanged: (v) => v == null ? null : _compute(v),
                 ),
               const SizedBox(height: 8),
@@ -120,11 +120,12 @@ class _OverallResultsScreenState extends State<OverallResultsScreen> {
               if (_busy) const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator())),
               if (_error != null) Note(errorText(_error!), kind: NoteKind.bad),
               if (!_busy && _error == null && _categories.isEmpty)
-                const Note('No categories yet. Tap New category: for example SUPERSET with entry code SS over laps 1 to 3, each with a cutoff and points.'),
+                const Note('No categories yet. Tap New category: for example SUPERSET with 5 laps and a minimum speed of 700 m/min, then link the remark SS to it on Entry remarks. Leave the races on Auto: the races where you tick SS on Race entries become Lap 1, Lap 2… in date order.'),
               if (r != null && !_busy) ...[
                 Wrap(spacing: 8, runSpacing: 6, children: [
                   for (final l in laps)
-                    Pill('Lap ${l['lap']}: ${l['released'] == true ? '${l['valid']}/${l['found']} valid' : 'not released'} · ≥${l['cutoff']} m/min · ${overallPoints(l['points'] as num?)} pt'),
+                    Pill('Lap ${l['lap']}${l['pending'] == true ? ' · Next race' : l['race_name'] != null ? ' · ${l['race_name']}' : ''}: '
+                        '${l['released'] == true ? '${l['valid']}/${l['found']} valid' : 'not released'} · ≥${l['cutoff']} m/min · ${overallPoints(l['points'] as num?)} pt'),
                 ]),
                 const SizedBox(height: 10),
                 if (flags.isNotEmpty) Note(flags.join('\n'), kind: NoteKind.warn),
