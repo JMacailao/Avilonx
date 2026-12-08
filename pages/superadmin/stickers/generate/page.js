@@ -78,7 +78,7 @@ export async function render(view){
     // A font too big for the height is said first (it is why the width is too narrow).
     const fontError=size.tooNarrowMm&&size.fontPt!=null?stickerLayout({...size,refWidthMm:100,labelWidthMm:100}).errors?.find(e=>/^Font size/.test(e)):null;
     layout=fontError?{errors:[fontError]}:size.tooNarrowMm?{errors:[`The whole stub must be at least ${cm(size.tooNarrowMm)} ${unit} wide at this height, or the barcodes are too small to scan.`]}:stickerLayout(size);
-    if(layout.errors){summary.textContent=layout.errors.join(' ');summary.className='small notice error sticker-size-summary';sizeFields.size_preset.value='';updateToggleLabel();return;}
+    if(layout.errors){summary.textContent=layout.errors.join(' ');summary.className='small notice error sticker-size-summary';sizeFields.size_preset.value='';updateToggleLabel();if(rerender)showBatch().catch(error=>message(error.message,'error'));return;}
     summary.className='small sticker-size-summary';
     const u=` ${unit}`;
     summary.textContent=`${cm(layout.setWidthMm)} × ${cm(layout.heightMm)}${u}: left ${cm(layout.refWidthMm)}${u} + right ${cm(layout.labelWidthMm)}${u}. Fits ${layout.perPage} per A4 ${layout.orientation} (${layout.perRow} across × ${layout.rows} down). Barcodes ${cm(layout.refBarcode.widthMm)} and ${cm(layout.clockBarcode.widthMm)} × ${cm(layout.clockBarcode.heightMm)}${u}; text ${layout.textPt} pt${sizeFields.font_size.value?'':' (Auto)'}.`;
@@ -89,7 +89,7 @@ export async function render(view){
     try{localStorage.setItem(SIZE_KEY,JSON.stringify({mode:sizeFields.size_mode.value,orientation:layout.orientation,heightMm:layout.heightMm,refWidthMm:layout.refWidthMm,labelWidthMm:layout.labelWidthMm,borderMm:layout.borderMm,quietMm:layout.quietMm,fontPt:sizeFields.font_size.value?Number(sizeFields.font_size.value):null,unit}));}catch{}
     sizeFields.size_preset.value=matchingPreset(layout)?.key||'';
     updateToggleLabel();
-    if(rerender&&generatedCodes.length)showBatch().catch(error=>message(error.message,'error'));
+    if(rerender)showBatch().catch(error=>message(error.message,'error'));
   };
   const saved=savedSize();
   if(saved?.unit==='mm')unit='mm';
@@ -117,15 +117,24 @@ export async function render(view){
   updateSize({rerender:false});
   const requireLayout=()=>{if(!layout||layout.errors)throw new Error(layout?.errors?.join(' ')||'Choose a sticker size first.');return layout;};
   const stickerLabelText=()=>form.elements.sticker_label.value.trim().toUpperCase().slice(0,8);
-  form.elements.sticker_label.addEventListener('input',()=>{if(generatedCodes.length)showBatch().catch(error=>message(error.message,'error'));});
+  form.elements.sticker_label.addEventListener('input',()=>{showBatch().catch(error=>message(error.message,'error'));});
+  // Before a batch is generated, a sample sticker shows the settings as they are edited
+  // (border, spacing, font, size, label), so they can be tried before generating.
+  const SAMPLE_CODES=[{number:'00012326',scratch:'123456'}];
+  let drawTicket=0;
   const showBatch=async()=>{
+    const ticket=++drawTicket,sample=!generatedCodes.length,codes=sample?SAMPLE_CODES:generatedCodes;
     if(layout?.errors){preview.innerHTML=`<p class="notice error">${layout.errors.join(' ')}</p>`;return;}
     const logo=await stickerLogoDataUrl();
-    view.querySelector('[data-sticker-batch-note]').textContent=generatedRegistered?`${generatedCodes.length} registered stickers`:`${generatedCodes.length} stickers, not registered (clubs cannot use them until registered)`;updateToggleLabel();
+    if(ticket!==drawTicket)return;
+    view.querySelector('[data-sticker-batch-note]').textContent=sample?'Sample sticker: it changes as you edit the settings. Generate a batch to print.':generatedRegistered?`${generatedCodes.length} registered stickers`:`${generatedCodes.length} stickers, not registered (clubs cannot use them until registered)`;updateToggleLabel();
     // A grid of stickers at their real shape, enlarged to fill the frame (the
     // printed sheet layout is unchanged).
-    preview.innerHTML=stickerPreviewStyle(layout)+`<div class="sticker-gallery">${generatedCodes.map(code=>`<div class="sticker-gallery-item"><table class="sticker-sheet" style="width:${layout.setWidthMm}mm"><tbody><tr>${stickerPreviewCell(code,stickerLabelText(),logo)}</tr></tbody></table></div>`).join('')}</div>`;
-    await loadBarcodeRenderer();drawStickerPreviews(preview);fitPreview();
+    preview.innerHTML=stickerPreviewStyle(layout)+`<div class="sticker-gallery">${codes.map(code=>`<div class="sticker-gallery-item${sample?' is-sample':''}"><table class="sticker-sheet" style="width:${layout.setWidthMm}mm"><tbody><tr>${stickerPreviewCell(code,stickerLabelText(),logo)}</tr></tbody></table></div>`).join('')}</div>`;
+    fitPreview();
+    // The sample's barcodes are left blank when the barcode renderer cannot load (offline).
+    try{await loadBarcodeRenderer();}catch(error){if(sample)return;throw error;}
+    if(ticket!==drawTicket)return;drawStickerPreviews(preview);fitPreview();
   };
   // Preview zoom: stickers per row in the preview grid. "Fit" picks 2 (1 on
   // narrow screens); + shows fewer, bigger stickers and - more, smaller ones.
@@ -134,7 +143,7 @@ export async function render(view){
     const gallery=preview.querySelector('.sticker-gallery');if(!gallery)return;
     const items=[...gallery.querySelectorAll('.sticker-gallery-item')];if(!items.length)return;
     const available=preview.clientWidth-16,gap=10;
-    const columns=perRowChoice??(available<520?1:2);
+    const columns=perRowChoice??(available<520||gallery.querySelector('.is-sample')?1:2);
     gallery.style.gridTemplateColumns=`repeat(${columns},minmax(0,1fr))`;
     const cellWidth=(available-gap*(columns-1))/columns;
     items.forEach(item=>{const table=item.firstElementChild;table.style.zoom='';const natural=table.scrollWidth||1;table.style.zoom=String(Math.floor(cellWidth/natural*1000)/1000);});
@@ -145,6 +154,7 @@ export async function render(view){
     perRowChoice=step==='fit'?null:Math.min(6,Math.max(1,current+(step==='+'?-1:1)));fitPreview();
   });
   window.addEventListener('resize',fitPreview);
+  showBatch().catch(error=>message(error.message,'error'));
   form.onsubmit=async event=>{event.preventDefault();const quantity=Number(form.elements.quantity.value),shouldRegister=registerToggle.checked;if(!Number.isInteger(quantity)||quantity<1||quantity>500){message('Choose a batch quantity from 1 to 500.','error');return;}generateButton.disabled=true;registerToggle.disabled=true;generateButton.textContent=shouldRegister?'Generating and registering…':'Generating without registration…';const {data,error}=await supabase.rpc('superadmin_generate_sticker_batch',{p_quantity:quantity,p_register:shouldRegister});generateButton.disabled=false;registerToggle.disabled=false;generateButton.textContent=registerToggle.checked?'Generate and register stickers':'Generate without registering';if(error){message(authError(error),'error');return;}generatedCodes=(data||[]).map(row=>({number:String(row.barcode_number),scratch:row.scratch_code?String(row.scratch_code):''}));if(generatedCodes.some(code=>!code.scratch)){message('The scratch codes were not returned. Re-run sticker-barcodes.sql in the Supabase SQL Editor, then generate a new batch.','error');return;}generatedRegistered=Boolean(data?.[0]?.registered);if(generatedCodes.length!==quantity){message('The sticker numbers could not be loaded. Check the batch result before trying again.','error');return;}if(generatedRegistered!==shouldRegister){message('The generated batch registration result did not match the selected option. Check the sticker registry before using these codes.','error');return;}try{await showBatch();message(shouldRegister?`${generatedCodes.length} unique stickers generated and registered globally.`:`${generatedCodes.length} sticker numbers generated but not registered. They cannot be used for race entries until registered.`,shouldRegister?'success':'info');}catch(renderError){message(shouldRegister?`The stickers were registered, but the barcode preview could not load: ${renderError.message}`:`Sticker numbers were generated but not registered; the barcode preview could not load: ${renderError.message}`,'error');}};
   const buildDocument=async()=>{
     if(!generatedCodes.length)throw new Error('Generate a sticker batch first.');

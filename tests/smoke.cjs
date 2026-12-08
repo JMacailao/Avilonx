@@ -454,6 +454,17 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
       }
       // Generate sticker: cm or mm, and the border line thickness.
       if (name === 'superadmin/stickers/generate') {
+        // A sample sticker shows before generating, and follows the border as it is edited.
+        const sampleBorder = async () => page.locator('.sticker-gallery-item.is-sample .sticker-box').first().evaluate(e => getComputedStyle(e).borderTopStyle).catch(() => 'none-found');
+        await page.waitForSelector('.sticker-gallery-item.is-sample', { timeout: 5000 }).catch(() => {});
+        const sampleBefore = await sampleBorder();
+        await page.selectOption('[name=size_unit]', 'mm').catch(() => {});
+        await page.fill('[name=border_width]', '0').catch(() => {});
+        await page.waitForTimeout(300);
+        const sampleNone = await sampleBorder();
+        await page.fill('[name=border_width]', '0.18').catch(() => {});
+        await page.selectOption('[name=size_unit]', 'cm').catch(() => {});
+        if (sampleBefore !== 'solid' || sampleNone !== 'none') failures.push(`${name}: live sample (${JSON.stringify([sampleBefore, sampleNone])})`);
         const read = () => page.evaluate(() => ['size_height', 'size_width', 'border_width'].map(n => document.querySelector(`[name=${n}]`)?.value).join('|') + '|' + document.querySelector('[data-size-summary]')?.textContent.split(':')[0]);
         await page.selectOption('[name=size_unit]', 'cm').catch(() => {});
         const inCm = await read();
