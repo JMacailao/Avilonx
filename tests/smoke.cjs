@@ -471,8 +471,21 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         const closer = await page.locator('[data-size-summary]').innerText().catch(() => '');
         await page.fill('[name=barcode_space]', '').catch(() => {});
         if (!/Barcodes 23\.96/.test(before) || !/Barcodes 22\.6\b/.test(wider) || !/Barcodes 25\.6\b/.test(closer) || !/Space between barcode and border must be 0\.5 mm to 5 mm/.test(tooWide)) failures.push(`${name}: barcode space (${JSON.stringify([before, wider, closer, tooWide])})`);
+        await page.selectOption('[name=font_size]', '6').catch(() => {});
+        const font6 = await page.locator('[data-size-summary]').innerText().catch(() => '');
+        await page.selectOption('[name=font_size]', '14').catch(() => {});
+        const font14 = await page.locator('[data-size-summary]').innerText().catch(() => '');
+        await page.selectOption('[name=font_size]', '').catch(() => {});
+        const fontAuto = await page.locator('[data-size-summary]').innerText().catch(() => '');
+        if (!/text 6 pt\./.test(font6) || !/Font size 14 pt is too big for a 5 mm high sticker/.test(font14) || !/text 4\.5 pt \(Auto\)/.test(fontAuto)) failures.push(`${name}: font size (${JSON.stringify([font6, font14, fontAuto])})`);
         await page.selectOption('[name=size_unit]', 'cm').catch(() => {});
         await page.fill('[name=border_width]', '0.018').catch(() => {});
+        // Generate works with the default border (0.018 cm is not a multiple of the arrow step).
+        await page.fill('[name=quantity]', '2').catch(() => {});
+        await page.uncheck('[name=register_stickers]').catch(() => {});
+        await page.click('.sticker-generate-button').catch(() => {});
+        const made = await page.locator('.sticker-gallery-item').count().then(async n => n || (await page.waitForSelector('.sticker-gallery-item', { timeout: 5000 }).then(() => 1).catch(() => 0)));
+        if (!made) failures.push(`${name}: Generate did nothing with the default border`);
         if (inCm !== '0.5|6.3|0.018|6.3 × 0.5 cm' || inMm !== '5|63|0.4|63 × 5 mm' || !/Border line must be 0 mm to 1 mm/.test(tooThick)) failures.push(`${name}: units and border (${JSON.stringify([inCm, inMm, tooThick])})`);
       }
       // Entry remarks: SS is linked to SUPERSET (tests/api.cjs), shown with its laps; it cannot be deleted.
