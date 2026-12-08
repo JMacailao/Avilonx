@@ -482,6 +482,23 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         const closer = await page.locator('[data-size-summary]').innerText().catch(() => '');
         await page.fill('[name=barcode_space]', '').catch(() => {});
         if (!/Barcodes 23\.96/.test(before) || !/Barcodes 22\.6\b/.test(wider) || !/Barcodes 25\.6\b/.test(closer) || !/Space between barcode and border must be 0\.5 mm to 5 mm/.test(tooWide)) failures.push(`${name}: barcode space (${JSON.stringify([before, wider, closer, tooWide])})`);
+        // Space top and bottom: the barcode gets shorter; too much is refused; Auto as before.
+        await page.selectOption('[name=size_unit]', 'mm').catch(() => {});
+        await page.fill('[name=pad_top]', '0.3').catch(() => {});
+        const padSame = await page.locator('[data-size-summary]').innerText().catch(() => '');
+        const bottomCopied = await page.inputValue('[name=pad_bottom]').catch(() => '');
+        await page.fill('[name=pad_top]', '1').catch(() => {});
+        const padBig = await page.locator('[data-size-summary]').innerText().catch(() => '');
+        await page.uncheck('[name=pad_same]').catch(() => {});
+        await page.fill('[name=pad_top]', '0.4').catch(() => {});
+        await page.fill('[name=pad_bottom]', '0').catch(() => {});
+        const padApart = await page.locator('[data-size-summary]').innerText().catch(() => '');
+        const tdPad = await page.locator('.sticker-gallery-item .sticker-box td').first().evaluate(e => [getComputedStyle(e).paddingTop, getComputedStyle(e).paddingBottom].join(' ')).catch(() => '');
+        await page.check('[name=pad_same]').catch(() => {});
+        await page.fill('[name=pad_top]', '').catch(() => {});
+        const padAuto = await page.locator('[data-size-summary]').innerText().catch(() => '');
+        if (!/× 1\.56 mm/.test(padSame) || bottomCopied !== '0.3' || !/Space top and bottom 1 mm is too big for a 5 mm high sticker/.test(padBig) || !/× 1\.76 mm/.test(padApart) || !/^[1-9][\d.]*px 0px$/.test(tdPad) || !/× 2\.16 mm/.test(padAuto))
+          failures.push(`${name}: space top and bottom (${JSON.stringify([padSame, bottomCopied, padBig, padApart, tdPad, padAuto])})`);
         await page.selectOption('[name=font_size]', '6').catch(() => {});
         const font6 = await page.locator('[data-size-summary]').innerText().catch(() => '');
         await page.selectOption('[name=font_size]', '14').catch(() => {});
