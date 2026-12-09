@@ -185,6 +185,7 @@ td[data-label*="m/min"] strong,td[data-label*="Speed"] strong,td[data-label*="Ve
 .scan-result.is-ok{background:#B9F5CF!important;color:var(--neo-ink)!important}
 .scan-result.is-bad{background:#FFC2CB!important;color:var(--neo-ink)!important}
 .scan-result.is-info{background:var(--neo-sky)!important;color:var(--neo-ink)!important}
+.scan-result.is-saved{background:#FFE3A8!important;color:var(--neo-ink)!important}
 
 /* ---- Member home ---------------------------------------------------------------------------- */
 .member-reminders li.is-showup{background:#FFE08A!important}

@@ -10,6 +10,29 @@ const API = new URL('../../api/index.php', import.meta.url).href;
 // The server answers 53300 when the host has too many database connections open
 // (nothing was done): wait and send the same request again, a few times.
 const BUSY_WAITS = [700, 1500, 3000];
+const OFFLINE_MESSAGE = 'Cannot reach the AvilonX server. Check the connection and try again.';
+
+// The server's clock: this device's clock plus the difference seen in the last
+// answer (its Date header), and when that answer came. Offline clocking
+// (offline-queue.js) dates a scan kept with no signal by it.
+const OFFSET_KEY = 'avilonx.serverOffsetMs', CONTACT_KEY = 'avilonx.lastContactAt';
+function noteServerTime(date) {
+  const at = date ? Date.parse(date) : NaN;
+  if (!Number.isFinite(at)) return;
+  const diff = at - Date.now();
+  try {
+    localStorage.setItem(OFFSET_KEY, String(Math.abs(diff) < 1000 ? 0 : diff));   // the header has whole seconds
+    localStorage.setItem(CONTACT_KEY, new Date(at).toISOString());
+  } catch { /* storage unavailable */ }
+}
+export function serverNow() {
+  let offset = 0;
+  try { offset = Number(localStorage.getItem(OFFSET_KEY)) || 0; } catch { /* storage unavailable */ }
+  return new Date(Date.now() + offset);
+}
+export function lastServerContact() {
+  try { return localStorage.getItem(CONTACT_KEY) || null; } catch { return null; }
+}
 async function call(route, body, options = {}) {
   for (let attempt = 0; ; attempt++) {
     const result = await callOnce(route, body, options);
@@ -27,10 +50,13 @@ async function callOnce(route, body, { form = false } = {}) {
       body: form ? body : JSON.stringify(body ?? {}),
     });
   } catch {
-    return { data: null, error: { message: 'Cannot reach the AvilonX server. Check the connection and try again.', code: 'NETWORK' }, count: null };
+    return { data: null, error: { message: OFFLINE_MESSAGE, code: 'NETWORK' }, count: null };
   }
+  noteServerTime(response.headers.get('date'));
   let payload = null;
   try { payload = await response.json(); } catch { /* not JSON */ }
+  // A gateway error page (server down): the same as no signal.
+  if (!payload && response.status >= 500) return { data: null, error: { message: OFFLINE_MESSAGE, code: 'NETWORK', status: response.status }, count: null };
   if (!response.ok || payload?.error) {
     const error = payload?.error || { message: `Server error (${response.status}).` };
     return { data: null, error: { status: response.status, ...error }, count: null };

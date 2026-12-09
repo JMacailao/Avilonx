@@ -2350,6 +2350,8 @@ body:is([data-view="clocking"],[data-view="member-clocking"]) .topbar::after{bac
 .scan-result-icon{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;color:#fff;font-weight:800;font-size:14px}
 .scan-result.is-ok{background:#e8f8ee;border-color:#9fd8b9;color:#166534}.scan-result.is-ok .scan-result-icon{background:#16a34a}
 .scan-result.is-info{background:#eaf3ff;border-color:#b9d3f5;color:#063a8c}.scan-result.is-info .scan-result-icon{background:#0a5bd3}
+.scan-result.is-saved{background:#fff4dc;border-color:#f3d08a;color:#7a4b00}.scan-result.is-saved .scan-result-icon{background:#d97706}
+.offline-queue-list{margin:.4rem 0 .8rem;padding-left:1.1rem}.offline-queue-list li{margin:.2rem 0}.offline-queue-list .is-ok{color:#166534}.offline-queue-list .is-info{color:#063a8c}.offline-queue-list .is-bad{color:#a61b1b}
 .scan-result.is-bad{background:#fdecec;border-color:#f3b4b4;color:#a61b1b}.scan-result.is-bad .scan-result-icon{background:#dc2626}
 
 /* Overall results */

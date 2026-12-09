@@ -353,7 +353,7 @@ function client() {
   const phoneScan = (code, scanned, synced) => member.rpc('submit_member_sticker_clock', { p_code: code, p_race_id: offRace?.id, p_scanned_at: scanned, p_synced_at: synced }).then(r => r.data || r.error);
   const secs = t => Math.round(Date.parse(t) / 1000);
   const kept = await phoneScan('931931', ago(10), ago(15));
-  check(kept?.status === 'accepted' && Math.abs(secs(kept.received_at_utc) - secs(ago(10))) <= 2 && kept.time_source === 'phone' && /Scan time from the phone/.test(kept.message) && /no signal/.test(kept.message),
+  check(kept?.status === 'accepted' && Math.abs(secs(kept.received_at_utc) - secs(ago(10))) <= 2 && kept.time_source === 'phone' && /Scan time recorded \(saved with no signal\)/.test(kept.message) && /no signal/.test(kept.message),
     `offline scan: the scan time is used (${JSON.stringify(kept)})`);
   const early2 = await phoneScan('932932', ago(40), ago(45));
   check(early2?.status === 'rejected' && /release/i.test(early2.message || ''), `offline scan before the release: refused (${JSON.stringify(early2)})`);

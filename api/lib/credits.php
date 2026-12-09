@@ -259,7 +259,7 @@ function member_sticker_clock(string $raw, int $raceId = 0, ?array $offline = nu
         [$entry, $clock] = $clocked[0];
         $race = $raceOf($entry); $club = $clubOf($race);
         return ['status' => 'accepted', 'race_id' => (int)$race['id'], 'race' => $race['name'], 'pigeon_ring' => $entry['pigeon_ring'],
-            'message' => "Clocked in {$race['name']} ($club). " . ($clock['time_source'] === 'phone' ? 'Scan time from the phone recorded' : 'Server time recorded') . ", provisional until the club verifies it.$note", 'receipt_id' => (int)$clock['id'],
+            'message' => "Clocked in {$race['name']} ($club). " . ($clock['time_source'] === 'phone' ? 'Scan time recorded (saved with no signal)' : 'Server time recorded') . ", provisional until the club verifies it.$note", 'receipt_id' => (int)$clock['id'],
             'received_at_utc' => format_value($clock['received_at_utc'], 'timestamp'), 'barcode' => $entry['barcode'], 'club_name' => $club]
             + clock_receipt_details($entry, $clock)
             + ['also_clocked' => array_map(fn($c) => $line($c[0]) + ['receipt_id' => (int)$c[1]['id']], array_slice($clocked, 1)),

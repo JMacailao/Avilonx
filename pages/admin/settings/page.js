@@ -45,8 +45,8 @@ export async function render(view,identity){
       <label><input type="radio" name="chat_clocking" value="on"><span><strong>Allowed</strong>Members can clock by sending the sticker's scratch code to the AvilonX Telegram bot. Same rules as the website; each code is in the clock log as Telegram.</span></label>
       <label><input type="radio" name="chat_clocking" value="off"><span><strong>Not allowed</strong>Members clock only in the AvilonX app or on the website.</span></label>
     </fieldset>`:''}
-    ${club&&'allow_offline_clock' in club?`<fieldset class="settings-choice" data-offline-clock><legend>Clocking with no signal (AvilonX app)</legend>
-      <label><input type="radio" name="allow_offline_clock" value="on"><span><strong>Use the scan time</strong>With no signal at the loft, the app keeps the scan and sends it when the phone is online again. The time it was scanned is the arrival time (up to 24 hours later, never before the release; a phone clock that is ahead or was changed is not trusted). These clockings show an <b>Offline</b> tag.</span></label>
+    ${club&&'allow_offline_clock' in club?`<fieldset class="settings-choice" data-offline-clock><legend>Clocking with no signal (app and website)</legend>
+      <label><input type="radio" name="allow_offline_clock" value="on"><span><strong>Use the scan time</strong>With no signal at the loft, the AvilonX app or website keeps the scan on the member's device and sends it when the phone is online again. The time it was scanned is the arrival time (up to 24 hours later, never before the release; a phone clock that is ahead or was changed is not trusted). These clockings show an <b>Offline</b> tag.</span></label>
       <label><input type="radio" name="allow_offline_clock" value="off"><span><strong>Use the time received</strong>Saved scans are still sent, but the arrival time is when AvilonX receives them.</span></label>
     </fieldset>`:''}
     <div class="form-actions"><button class="button primary" type="button" data-save-settings ${missing?'disabled':''}>Save settings</button></div>
