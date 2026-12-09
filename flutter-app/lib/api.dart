@@ -16,9 +16,15 @@ class ApiException implements Exception {
   ApiException(this.message, [this.code = '']);
   final String message;
   final String code;
+
+  /// No answer from the server (no signal, or the server is down): a clocking can
+  /// be kept on the phone and sent later (offline_queue.dart).
+  bool get isOffline => code == 'offline';
   @override
   String toString() => message;
 }
+
+const offlineMessage = 'Cannot reach the AvilonX server. Check the connection and the server address, then try again.';
 
 /// A message people can read, from any server or network error.
 String errorText(Object error) {
@@ -60,14 +66,65 @@ class Backend {
     } catch (_) {/* no secure storage (tests) */}
   }
 
+  /// Replaced in tests.
+  static http.Client? client;
+
+  /// The server's clock: this phone's clock plus the difference seen in the last
+  /// answer (its Date header), and when that answer came (server time).
+  static Duration serverOffset = Duration.zero;
+  static DateTime? lastContactAt;
+  static const _offsetKey = 'avilonx.serverOffsetMs', _contactKey = 'avilonx.lastContactAt';
+
+  static void _noteServerTime(String? date) {
+    final at = date == null ? null : _parseHttpDate(date);
+    if (at == null) return;
+    // The Date header has whole seconds: keep the phone's time when it is within a second.
+    final diff = at.difference(DateTime.now().toUtc());
+    serverOffset = diff.inMilliseconds.abs() < 1000 ? Duration.zero : diff;
+    lastContactAt = at;
+    SharedPreferences.getInstance().then((p) {
+      p.setInt(_offsetKey, serverOffset.inMilliseconds);
+      p.setString(_contactKey, at.toIso8601String());
+    }).catchError((_) {});
+  }
+
+  /// The server time now (by this phone's clock and the last difference seen).
+  static Future<DateTime> serverNow() async {
+    if (lastContactAt == null) {
+      try {
+        final p = await SharedPreferences.getInstance();
+        serverOffset = Duration(milliseconds: p.getInt(_offsetKey) ?? 0);
+        lastContactAt = DateTime.tryParse(p.getString(_contactKey) ?? '');
+      } catch (_) {}
+    }
+    return DateTime.now().toUtc().add(serverOffset);
+  }
+
+  static DateTime? _parseHttpDate(String text) {
+    // "Wed, 09 Dec 2026 03:04:05 GMT"
+    final m = RegExp(r'(\d{1,2}) (\w{3}) (\d{4}) (\d\d):(\d\d):(\d\d)').firstMatch(text);
+    if (m == null) return null;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final month = months.indexOf(m[2]!) + 1;
+    if (month == 0) return null;
+    return DateTime.utc(int.parse(m[3]!), month, int.parse(m[1]!), int.parse(m[4]!), int.parse(m[5]!), int.parse(m[6]!));
+  }
+
   /// POST `api/index.php?r=ROUTE`; the answer's data, or an ApiException.
   static Future<dynamic> call(String route, [Map<String, dynamic>? body]) async {
     if (!Server.isSet) throw ApiException('Enter the AvilonX server address first.');
     await _loadCookie();
     final uri = Uri.parse('${Server.base}/api/index.php?r=${Uri.encodeComponent(route)}');
-    final response = await http
-        .post(uri, headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'Cookie': ?_cookie}, body: jsonEncode(body ?? {}))
-        .timeout(const Duration(seconds: 30));
+    final http.Response response;
+    try {
+      final headers = {'Content-Type': 'application/json', 'Accept': 'application/json', 'Cookie': ?_cookie};
+      final text = jsonEncode(body ?? {});
+      response = await (client != null ? client!.post(uri, headers: headers, body: text) : http.post(uri, headers: headers, body: text))
+          .timeout(const Duration(seconds: 30));
+    } catch (_) {
+      throw ApiException(offlineMessage, 'offline');   // no signal, no server, timed out
+    }
+    _noteServerTime(response.headers['date']);
     final setCookie = response.headers['set-cookie'];
     final session = setCookie == null ? null : RegExp(r'avilonx_session=([^;,]*)').firstMatch(setCookie);
     if (session != null) await _saveCookie(session[1]!.isEmpty || session[1] == 'deleted' ? null : 'avilonx_session=${session[1]}');
@@ -75,6 +132,7 @@ class Backend {
     try {
       payload = jsonDecode(utf8.decode(response.bodyBytes));
     } catch (_) {
+      if (response.statusCode >= 500) throw ApiException(offlineMessage, 'offline');   // server down (gateway page)
       throw ApiException(response.statusCode == 404
           ? 'No AvilonX server at ${Server.base}. Check the server address.'
           : 'Server error (${response.statusCode}).');
@@ -259,8 +317,14 @@ class Api {
 
   // ---- Clocking -----------------------------------------------------------------------
   /// Sticker: the server finds the race from the sticker.
-  static Future<Map<String, dynamic>> clockSticker(String code, {int? raceId}) async =>
-      Map<String, dynamic>.from(await Backend.rpc('submit_member_sticker_clock', {'p_code': code.trim(), 'p_race_id': ?raceId}) as Map);
+  /// scannedAt / syncedAt: a scan kept on the phone with no signal (offline_queue.dart).
+  static Future<Map<String, dynamic>> clockSticker(String code, {int? raceId, DateTime? scannedAt, DateTime? syncedAt}) async =>
+      Map<String, dynamic>.from(await Backend.rpc('submit_member_sticker_clock', {
+        'p_code': code.trim(),
+        'p_race_id': ?raceId,
+        'p_scanned_at': ?scannedAt?.toUtc().toIso8601String(),
+        'p_synced_at': ?syncedAt?.toUtc().toIso8601String(),
+      }) as Map);
 
   /// Check sticker: a code that matched nothing, saved for one of the member's birds
   /// at the time it was sent; the club checks the sticker, then accepts it.
@@ -268,8 +332,13 @@ class Api {
       Map<String, dynamic>.from(await Backend.rpc('submit_member_check_sticker', {'p_log_id': logId, 'p_entry_id': entryId}) as Map);
 
   /// NFC tag (from the phone's NFC or a reader).
-  static Future<Map<String, dynamic>> clockTag(String uid, {int? raceId}) async =>
-      Map<String, dynamic>.from(await Backend.rpc('submit_member_nfc_clock', {'p_tag': uid, 'p_race_id': raceId}) as Map);
+  static Future<Map<String, dynamic>> clockTag(String uid, {int? raceId, DateTime? scannedAt, DateTime? syncedAt}) async =>
+      Map<String, dynamic>.from(await Backend.rpc('submit_member_nfc_clock', {
+        'p_tag': uid,
+        'p_race_id': raceId,
+        'p_scanned_at': ?scannedAt?.toUtc().toIso8601String(),
+        'p_synced_at': ?syncedAt?.toUtc().toIso8601String(),
+      }) as Map);
 
   /// Every sticker code this member sent and NFC tag they tapped, clocked or not.
   static Future<List<Map<String, dynamic>>> stickerLog() =>
@@ -370,6 +439,8 @@ class Api {
   static Future<Map<String, dynamic>?> myClub(int? clubId) => Backend.one('clubs', '*', [['id', 'eq', clubId]]);
   static Future<void> setStickerRule(String rule) => Backend.rpc('admin_update_club_settings', {'p_rfid_entry_sticker': rule});
   static Future<void> setSingleDevice(bool on) => Backend.rpc('admin_set_single_device', {'p_on': on});
+  /// Offline clocking: the scan time of a scan kept on the phone with no signal is used.
+  static Future<void> setOfflineClock(bool on) => Backend.rpc('admin_set_offline_clock', {'p_on': on});
   static Future<void> setChatClocking(bool on) => Backend.rpc('admin_set_chat_clocking', {'p_on': on});
 
   static Future<List<Map<String, dynamic>>> remarks() => Backend.select('entry_remark_options', '*', order: [['sort_order', true], ['label', true]]);

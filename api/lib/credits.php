@@ -188,7 +188,7 @@ function clock_log(string $method, string $code, array $result): ?int
 
 // Sticker clocking without choosing the race: the sticker is found in any of the
 // member's clubs (open races first); 10 wrong codes in 30 minutes pause it.
-function member_sticker_clock(string $raw, int $raceId = 0): array
+function member_sticker_clock(string $raw, int $raceId = 0, ?array $offline = null): array
 {
     if (current_member_id() === null) deny('Member account required.');
     ensure_credits_schema();
@@ -235,6 +235,7 @@ function member_sticker_clock(string $raw, int $raceId = 0): array
     foreach ($matches as $e) { $r = $raceOf($e); if ($r['status'] === 'open') { $firstOpen = $r; break; } }
     $day = $phDay($firstOpen['release_at_utc'] ?? null) ?? $phDay($now);
     $clocked = []; $skipped = [];   // skipped: [entry, reason]
+    $note = '';                     // offline scan: which time was used
     foreach ($matches as $e) {
         if (row('SELECT 1 FROM clock_events WHERE race_entry_id = ?', [$e['id']])) continue;
         $r = $raceOf($e);
@@ -243,7 +244,10 @@ function member_sticker_clock(string $raw, int $raceId = 0): array
         if (!in_array((int)$e['member_id'], $on, true)) { if ($today) $skipped[] = [$e, 'switched Off: turn it On in Settings → My clubs']; continue; }
         if ($r['status'] !== 'open') { if ($today) $skipped[] = [$e, 'not open for clocking']; continue; }
         if ($r['release_at_utc'] === null || $now <= $r['release_at_utc']) { $skipped[] = [$e, 'not released yet']; continue; }
-        $clocked[] = [$e, new_clock($e, $now, 'barcode', 'server', false)];
+        [$at, $timeSource, $why, $refused] = offline_arrival($offline, $r, $now);
+        if ($refused !== null) { $skipped[] = [$e, $refused]; continue; }
+        if (!$clocked) $note = $why;
+        $clocked[] = [$e, new_clock($e, $at, 'barcode', $timeSource, false)];
     }
     // One notification to the member for every club clocked by this scan.
     if ($clocked) push_clock_summary(array_map(fn($c) => $c[1], $clocked));
@@ -255,7 +259,7 @@ function member_sticker_clock(string $raw, int $raceId = 0): array
         [$entry, $clock] = $clocked[0];
         $race = $raceOf($entry); $club = $clubOf($race);
         return ['status' => 'accepted', 'race_id' => (int)$race['id'], 'race' => $race['name'], 'pigeon_ring' => $entry['pigeon_ring'],
-            'message' => "Clocked in {$race['name']} ($club). Server time recorded, provisional until the club verifies it.", 'receipt_id' => (int)$clock['id'],
+            'message' => "Clocked in {$race['name']} ($club). " . ($clock['time_source'] === 'phone' ? 'Scan time recorded (saved with no signal)' : 'Server time recorded') . ", provisional until the club verifies it.$note", 'receipt_id' => (int)$clock['id'],
             'received_at_utc' => format_value($clock['received_at_utc'], 'timestamp'), 'barcode' => $entry['barcode'], 'club_name' => $club]
             + clock_receipt_details($entry, $clock)
             + ['also_clocked' => array_map(fn($c) => $line($c[0]) + ['receipt_id' => (int)$c[1]['id']], array_slice($clocked, 1)),
@@ -280,6 +284,8 @@ function member_sticker_clock(string $raw, int $raceId = 0): array
             'received_at_utc' => format_value($clock['received_at_utc'], 'timestamp'), 'barcode' => $entry['barcode'], 'club_name' => $club] + clock_receipt_details($entry, $clock) + $more;
     }
     if ($race['status'] !== 'open') return ['status' => 'rejected'] + $base + ['message' => "This sticker is entered in {$race['name']} ($club), which is not open for clocking."] + $more;
+    // An offline scan the server could not use (too old, or before the release).
+    foreach ($skipped as [$e, $reason]) if ($e['id'] === $entry['id'] && $reason !== 'not released yet') return ['status' => 'rejected'] + $base + ['message' => $reason] + $more;
     return ['status' => 'rejected'] + $base + ['message' => "{$race['name']} ($club) has not been released yet."] + $more;
 }
 
@@ -426,7 +432,8 @@ function credit_functions(): array
         'submit_member_sticker_clock' => function ($a) {
             $code = (string)($a['p_code'] ?? '');
             $raceId = (int)($a['p_race_id'] ?? 0);
-            $result = transaction(fn() => member_sticker_clock($code, $raceId));
+            $offline = offline_clock_input($a);   // scanned with no signal, sent later by the app
+            $result = transaction(fn() => member_sticker_clock($code, $raceId, $offline));
             $logId = clock_log('sticker', $code, $result);
             // A code that matched nothing: it can still be saved for a bird (Check sticker).
             if (!empty($result['no_match']) && $logId) {

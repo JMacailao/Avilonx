@@ -4,6 +4,7 @@ import { normalizeNfcUid, formatNfcUid, phoneNfcSupported, startPhoneNfc, NFC_HE
 import { createRadarScan } from '../../../assets/js/radar-scan.js';
 import { addClockVideo } from '../../../assets/js/clock-video.js';
 import { scanBoxHtml, bindScanBox, showScanResult, sixDigitCode, scanMoreLines } from '../../../assets/js/sticker-scan-box.js';
+import { keepScan, isOffline, pendingScans, sentScans, sendKeptScans, describeScan } from '../../../assets/js/offline-queue.js';
 
 export async function render(view,identity,setPageCleanup) {
  const memberId=identity.profile.member_id;if(!memberId)throw new Error('This account is missing its member record.');
@@ -57,6 +58,8 @@ export async function render(view,identity,setPageCleanup) {
   // A race picked in the Race dropdown limits the search to that race.
   const pickedRace=Number(f.querySelector('[data-sticker-race]')?.value||0);
   let {data,error}=await supabase.rpc('submit_member_sticker_clock',pickedRace?{p_code:code,p_race_id:pickedRace}:{p_code:code});
+  // No signal: kept on this device with the scan time, sent by itself when the server answers.
+  if(isOffline(error)){keepScan({kind:'sticker',value:code,raceId:pickedRace||null,user:identity.profile.id});showScanResult(f,{status:'saved',title:'Saved on this device – no signal',detail:`Sticker ${code}: the scan time is kept. It is sent by itself as soon as you are online, and marked Offline in the results.`});const raceSel=f.querySelector('[data-sticker-race]'),keepRace=raceSel?.value;f.reset();if(raceSel)raceSel.value=keepRace;return;}
   // Before sticker-auto-race.sql is installed: the one open race of the member, if there is only one.
   if(error&&(error.code==='PGRST202'||/submit_member_sticker_clock/.test(error.message||''))){if(pickedRace||eligible.length===1)({data,error}=await supabase.rpc('submit_member_clock',{p_race_id:pickedRace||eligible[0].id,p_barcode:code}));else{message('Clocking without choosing a race is not set up yet. Ask your club to run avilonx-update.sql.','error');return;}}
   if(error){showScanResult(f,{status:'rejected',title:'Not clocked',detail:error.message});return;}
@@ -125,6 +128,12 @@ export async function render(view,identity,setPageCleanup) {
   if(pending.has(uid))return;pending.add(uid);nfcSay(`Sending tag ${formatNfcUid(uid)}…`);
   try{
    const {data,error}=await supabase.rpc('submit_member_nfc_clock',{p_tag:uid,p_race_id:nfcRace.value?Number(nfcRace.value):null});
+   if(isOffline(error)){
+    keepScan({kind:'nfc',value:uid,raceId:nfcRace.value?Number(nfcRace.value):null,user:identity.profile.id});
+    const text='No signal: the scan time is kept and it is sent by itself when you are online.';
+    nfcSay(`Tag ${formatNfcUid(uid)} saved on this device. ${text}`,'info');if(sheet.open)sheetShow('done',{title:'Saved offline',text,detail:`Tag ${formatNfcUid(uid)}`});
+    logNfc(`${formatNfcUid(uid)} · Saved offline, waiting to send`,'info');radar.report({kind:'info',ring:formatNfcUid(uid),detail:'Saved offline, waiting to send'});navigator.vibrate?.(120);return;
+   }
    // Refused: an error from an older database, or { status: 'rejected', message } (nfc-log.sql).
    const refused=error?(error.code==='PGRST202'?'NFC clocking is not set up yet. Ask your club to run nfc-tags.sql.':error.message):data?.status==='accepted'||data?.status==='duplicate'?'':(data?.message||'This tag could not be clocked.');
    if(refused){const text=refused;nfcSay(text,'error');if(sheet.open)sheetShow('error',{title:'Not clocked',text,detail:`Tag ${formatNfcUid(uid)}`});logNfc(`${formatNfcUid(uid)} · ${text}`,'error');if(radar.isOpen())radar.report({kind:'error',ring:formatNfcUid(uid),detail:text});else navigator.vibrate?.([80,60,80]);return;}
@@ -168,5 +177,18 @@ export async function render(view,identity,setPageCleanup) {
   view.querySelector('.nfc-clock-panel')?.scrollIntoView({block:'start'});
   if(linkUid)clockTag(linkUid);else nfcSay('This tag link is not valid. Ask your club to rewrite the tag.','error');
  }
- setPageCleanup(()=>{radar.destroy();document.removeEventListener('visibilitychange',onNfcHidden);stopReaderKeys();stopScanBox();endNfc('');setPageCleanup(()=>{});});
+ // Scans kept with no signal: waiting to send (Send now), and the ones sent lately.
+ const queueBox=document.createElement('section');queueBox.className='card offline-queue';queueBox.dataset.offlineQueue='';queueBox.hidden=true;
+ view.querySelector('[data-clock-tabs]')?.after(queueBox);
+ const showQueue=()=>{
+  const me=identity.profile.id,waiting=pendingScans(me),sent=sentScans(me).slice(0,5);
+  queueBox.hidden=!waiting.length&&!sent.length;if(queueBox.hidden)return;
+  const cls=x=>x.status==='accepted'?'is-ok':x.status==='duplicate'?'is-info':'is-bad';
+  queueBox.innerHTML=`<h3>${waiting.length?`Waiting to send (${waiting.length})`:'Sent from this device'}</h3>
+   ${waiting.length?`<p class="muted">Scanned with no signal. The scan time is kept and each one is sent by itself as soon as you are online. Stay signed in.</p><ul class="offline-queue-list">${waiting.map(x=>`<li>${escapeHTML(x.kind==='nfc'?`Tag ${formatNfcUid(x.value)}`:`Sticker ${x.value}`)} · scanned ${escapeHTML(formatDateSeconds(x.scanned_at))}</li>`).join('')}</ul><button class="button secondary" type="button" data-offline-send>Send now</button>`:''}
+   ${sent.length?`<h4>Sent lately</h4><ul class="offline-queue-list">${sent.map(x=>`<li class="${cls(x)}">${escapeHTML(describeScan(x))}</li>`).join('')}</ul>`:''}`;
+  queueBox.querySelector('[data-offline-send]')?.addEventListener('click',async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='Sending…';await sendKeptScans(identity.profile.id);if(!pendingScans(identity.profile.id).length)message('Every saved scan was sent.','success');else message('Still no signal. They are sent by themselves when you are online.','error');showQueue();});
+ };
+ const onQueue=()=>showQueue();window.addEventListener('avilonx:offline-queue',onQueue);showQueue();
+ setPageCleanup(()=>{window.removeEventListener('avilonx:offline-queue',onQueue);radar.destroy();document.removeEventListener('visibilitychange',onNfcHidden);stopReaderKeys();stopScanBox();endNfc('');setPageCleanup(()=>{});});
 }

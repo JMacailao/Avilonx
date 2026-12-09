@@ -185,6 +185,7 @@ td[data-label*="m/min"] strong,td[data-label*="Speed"] strong,td[data-label*="Ve
 .scan-result.is-ok{background:#B9F5CF!important;color:var(--neo-ink)!important}
 .scan-result.is-bad{background:#FFC2CB!important;color:var(--neo-ink)!important}
 .scan-result.is-info{background:var(--neo-sky)!important;color:var(--neo-ink)!important}
+.scan-result.is-saved{background:#FFE3A8!important;color:var(--neo-ink)!important}
 
 /* ---- Member home ---------------------------------------------------------------------------- */
 .member-reminders li.is-showup{background:#FFE08A!important}
@@ -562,6 +563,7 @@ html body .cbx-search input{flex:1;min-width:0;width:auto;min-height:38px!import
 
 /* ---- Check sticker (api/lib/check_sticker.php): a wrong code saved for a bird ---- */
 .check-sticker-tag{display:inline-block;margin-left:6px;padding:1px 7px;border:1.5px solid #f0a54a;border-radius:999px;background:#fff4e5;color:#9a4b00;font-size:11px;font-weight:800;white-space:nowrap;vertical-align:middle}
+.offline-tag{display:inline-block;margin-left:6px;padding:1px 7px;border:1.5px solid #7aa7e8;border-radius:999px;background:#eaf3ff;color:#0a4aa8;font-size:11px;font-weight:800;white-space:nowrap;vertical-align:middle}
 .result-card-tag.is-warn{color:#9a4b00;background:#fff4e5;border-color:#f0a54a}
 .pc-pill.is-check{background:#fff4e5;color:#9a4b00}
 .public-card.is-check{border-left:4px solid #f0a54a}

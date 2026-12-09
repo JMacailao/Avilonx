@@ -1,5 +1,6 @@
 /* Only the public offline notice is cached. Clocking and account requests always
-   go to the server; no offline queue or cached receipt can imply acceptance. */
+   go to the server; a scan kept with no signal (offline-queue.js) is shown as
+   waiting to send, never as clocked, until the server accepts it. */
 const ROOT = new URL('./', self.location.href);
 const CACHE_PREFIX = `avilonx-offline:${ROOT.pathname}:`;
 const CACHE_NAME = `${CACHE_PREFIX}v1`;

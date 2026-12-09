@@ -1,5 +1,5 @@
 // Club → Club settings (club administrator): sticker rule for RFID entries,
-// one device per account, clocking by chat.
+// one device per account, clocking by chat, clocking with no signal.
 import 'package:material_ui/material_ui.dart';
 
 import '../../api.dart';
@@ -84,6 +84,21 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
                 ),
               ]),
             ),
+            if (c.containsKey('allow_offline_clock')) ...[
+              const SizedBox(height: 12),
+              SectionCard(
+                title: 'Clocking with no signal',
+                icon: Icons.cloud_off_outlined,
+                child: SwitchListTile(
+                  key: const Key('offline-clock'),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Use the scan time'),
+                  subtitle: const Text('With no signal, the app or website keeps the scan and sends it when online. On: the scan time is the arrival (up to 24 hours later, never before the release; shown with an Offline tag). Off: the time AvilonX receives it.'),
+                  value: c['allow_offline_clock'] != false && c['allow_offline_clock'] != 0,
+                  onChanged: (v) => _run(() => Api.setOfflineClock(v), v ? 'The scan time is used for scans sent later.' : 'The time received is used for scans sent later.'),
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             const Note('Club logo and loading form boxes are on the website (Club settings).'),
           ],

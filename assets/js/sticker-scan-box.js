@@ -145,11 +145,12 @@ export function showScanResult(root, { status, title, detail = '', receipt = nul
   const box = root.querySelector('[data-scan-result]');
   if (!box) return;
   if (!status) { box.hidden = true; box.innerHTML = ''; return; }
-  const kind = status === 'accepted' ? 'is-ok' : status === 'duplicate' ? 'is-info' : 'is-bad';
-  const icon = status === 'accepted' ? '✓' : status === 'duplicate' ? 'ℹ' : '✕';
+  // saved: kept on this device with no signal (offline-queue.js), not clocked yet.
+  const kind = status === 'accepted' ? 'is-ok' : status === 'duplicate' ? 'is-info' : status === 'saved' ? 'is-saved' : 'is-bad';
+  const icon = status === 'accepted' ? '✓' : status === 'duplicate' ? 'ℹ' : status === 'saved' ? '↑' : '✕';
   box.className = `scan-result ${kind}`;
   box.innerHTML = `<span class="scan-result-icon" aria-hidden="true">${icon}</span><div><strong>${escapeHTML(title)}</strong>${detail ? `<p>${escapeHTML(detail)}</p>` : ''}${more.length ? `<ul class="scan-more" data-scan-more>${more.map(line => `<li>${escapeHTML(line)}</li>`).join('')}</ul>` : ''}${receipt ? '<button type="button" class="text-button" data-scan-receipt>See receipt</button>' : ''}</div>`;
-  box.setAttribute('role', status === 'accepted' || status === 'duplicate' ? 'status' : 'alert');
+  box.setAttribute('role', status === 'accepted' || status === 'duplicate' || status === 'saved' ? 'status' : 'alert');
   box.hidden = false;
   if (receipt) box.querySelector('[data-scan-receipt]').onclick = receipt;
 }
