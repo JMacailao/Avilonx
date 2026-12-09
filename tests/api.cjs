@@ -344,6 +344,34 @@ function client() {
   const inDerby3 = await scanIn('904904', derby3);
   check(inDerby3?.status === 'accepted' && inDerby3.race === 'Lipa Derby 3' && !inDerby3.also_clocked?.length, `chosen race: clocked there (${JSON.stringify(inDerby3)})`);
 
+  // Offline clocking: a scan kept on the phone with no signal is sent later with its scan time.
+  for (const [code, num] of [['931931', '00000931'], ['932932', '00000932'], ['933933', '00000933'], ['934934', '00000934'], ['935935', '00000935'], ['936936', '00000936']]) await sup.rpc('superadmin_register_sticker', { p_barcode_number: num, p_scratch_code: code });
+  const offRace = await raceAt(admin, 'Offline Race');
+  for (const n of [1, 2, 3, 4, 5, 6]) await enter(admin, offRace, 1, `PH-OFF-${n}`, `0000093${n}`);
+  await openRace(admin, offRace, new Date(Date.now() - 30 * 60e3).toISOString());
+  const ago = m => new Date(Date.now() - m * 60e3).toISOString();
+  const phoneScan = (code, scanned, synced) => member.rpc('submit_member_sticker_clock', { p_code: code, p_race_id: offRace?.id, p_scanned_at: scanned, p_synced_at: synced }).then(r => r.data || r.error);
+  const secs = t => Math.round(Date.parse(t) / 1000);
+  const kept = await phoneScan('931931', ago(10), ago(15));
+  check(kept?.status === 'accepted' && Math.abs(secs(kept.received_at_utc) - secs(ago(10))) <= 2 && kept.time_source === 'phone' && /Scan time from the phone/.test(kept.message) && /no signal/.test(kept.message),
+    `offline scan: the scan time is used (${JSON.stringify(kept)})`);
+  const early2 = await phoneScan('932932', ago(40), ago(45));
+  check(early2?.status === 'rejected' && /release/i.test(early2.message || ''), `offline scan before the release: refused (${JSON.stringify(early2)})`);
+  const ahead = await phoneScan('933933', new Date(Date.now() + 10 * 60e3).toISOString(), ago(1));
+  check(ahead?.status === 'accepted' && ahead.time_source === 'server' && Math.abs(secs(ahead.received_at_utc) - Date.now() / 1000) <= 5, `phone clock ahead: server time (${JSON.stringify(ahead)})`);
+  const changed = await phoneScan('934934', ago(10), ago(2));
+  check(changed?.status === 'accepted' && changed.time_source === 'server' && /changed/.test(changed.message), `phone clock changed after the last contact: server time (${JSON.stringify(changed)})`);
+  check((await member.rpc('admin_set_offline_clock', { p_on: false })).error?.code === '42501', 'offline clock setting: club administrator only');
+  check((await admin.rpc('admin_set_offline_clock', { p_on: false })).data, 'club switches the scan time off');
+  const offClub = await phoneScan('935935', ago(5), ago(8));
+  check(offClub?.status === 'accepted' && offClub.time_source === 'server', `scan time off: the time received is used (${JSON.stringify(offClub)})`);
+  await admin.rpc('admin_set_offline_clock', { p_on: true });
+  const stale = await phoneScan('936936', ago(26 * 60), ago(27 * 60));
+  check(stale?.status === 'rejected' && /24 hours/.test(stale.message || ''), `offline scan older than 24 hours: refused (${JSON.stringify(stale)})`);
+  const offDay = new Date(Date.now() - 30 * 60e3 + 8 * 3600e3).toISOString().slice(0, 10);
+  const offPub = ((await visitor.rpc('public_race_results', { p_club_id: 1, p_race_date: offDay })).data || []).filter(r => r.race_name === 'Offline Race');
+  check(offPub.find(r => r.pigeon_ring === 'PH-OFF-1')?.offline === true && offPub.find(r => r.pigeon_ring === 'PH-OFF-3')?.offline === false, `results: the Offline tag (${JSON.stringify(offPub.map(r => [r.pigeon_ring, r.offline]))})`);
+
   // Check sticker: a code that matched nothing is saved for one bird, at the time it was sent;
   // tagged in the results until the club accepts it (a normal clocking) or rejects it (gone, done).
   for (const [code, num] of [['918918', '00000918'], ['919919', '00000919']]) await sup.rpc('superadmin_register_sticker', { p_barcode_number: num, p_scratch_code: code });

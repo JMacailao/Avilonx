@@ -57,4 +57,5 @@ export function entryExtras(r) {
 }
 
 // The tag next to a ring in results tables: saved with Check sticker, waiting for the club.
+export const OFFLINE_TAG = '<span class="offline-tag" title="Scanned in the AvilonX app with no signal and sent later: the scan time is the arrival time">Offline</span>';
 export const CHECK_STICKER_TAG = '<span class="check-sticker-tag" title="Saved with Check sticker: the club has not checked the sticker yet">Check sticker</span>';

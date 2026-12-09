@@ -45,6 +45,10 @@ export async function render(view,identity){
       <label><input type="radio" name="chat_clocking" value="on"><span><strong>Allowed</strong>Members can clock by sending the sticker's scratch code to the AvilonX Telegram bot. Same rules as the website; each code is in the clock log as Telegram.</span></label>
       <label><input type="radio" name="chat_clocking" value="off"><span><strong>Not allowed</strong>Members clock only in the AvilonX app or on the website.</span></label>
     </fieldset>`:''}
+    ${club&&'allow_offline_clock' in club?`<fieldset class="settings-choice" data-offline-clock><legend>Clocking with no signal (AvilonX app)</legend>
+      <label><input type="radio" name="allow_offline_clock" value="on"><span><strong>Use the scan time</strong>With no signal at the loft, the app keeps the scan and sends it when the phone is online again. The time it was scanned is the arrival time (up to 24 hours later, never before the release; a phone clock that is ahead or was changed is not trusted). These clockings show an <b>Offline</b> tag.</span></label>
+      <label><input type="radio" name="allow_offline_clock" value="off"><span><strong>Use the time received</strong>Saved scans are still sent, but the arrival time is when AvilonX receives them.</span></label>
+    </fieldset>`:''}
     <div class="form-actions"><button class="button primary" type="button" data-save-settings ${missing?'disabled':''}>Save settings</button></div>
   </section>`;
   // Club logo: upload (shrunk to 256 px) or remove; the top bar follows at once.
@@ -58,6 +62,7 @@ export async function render(view,identity){
   const current=club?.rfid_entry_sticker||'required',devices=club?.single_device?'on':'off';
   const deviceRadio=view.querySelector(`[name=single_device][value="${devices}"]`);if(deviceRadio)deviceRadio.checked=true;
   const chatRadio=view.querySelector(`[name=chat_clocking][value="${club?.chat_clocking===false?'off':'on'}"]`);if(chatRadio)chatRadio.checked=true;
+  const offlineRadio=view.querySelector(`[name=allow_offline_clock][value="${club?.allow_offline_clock===false?'off':'on'}"]`);if(offlineRadio)offlineRadio.checked=true;
   const radio=view.querySelector(`[name=rfid_entry_sticker][value="${current}"]`);if(radio)radio.checked=true;
   view.querySelector('[data-save-settings]').onclick=async event=>{
     const button=event.currentTarget,value=view.querySelector('[name=rfid_entry_sticker]:checked')?.value;if(!value)return;
@@ -73,6 +78,8 @@ export async function render(view,identity){
     if(!saveError&&single&&'single_device' in (club||{})&&(single==='on')!==Boolean(club.single_device)){({error:saveError}=await supabase.rpc('admin_set_single_device',{p_on:single==='on'}));if(!saveError)club.single_device=single==='on';}
     const chat=view.querySelector('[name=chat_clocking]:checked')?.value;
     if(!saveError&&chat&&'chat_clocking' in (club||{})&&(chat==='on')!==(club.chat_clocking!==false)){({error:saveError}=await supabase.rpc('admin_set_chat_clocking',{p_on:chat==='on'}));if(!saveError)club.chat_clocking=chat==='on';}
+    const offline=view.querySelector('[name=allow_offline_clock]:checked')?.value;
+    if(!saveError&&offline&&'allow_offline_clock' in (club||{})&&(offline==='on')!==(club.allow_offline_clock!==false)){({error:saveError}=await supabase.rpc('admin_set_offline_clock',{p_on:offline==='on'}));if(!saveError)club.allow_offline_clock=offline==='on';}
     button.disabled=false;
     if(saveError){message(/admin_update_club_settings|function/i.test(saveError.message||'')?'Club settings are not set up yet. Run avilonx-update.sql in the Supabase SQL Editor.':saveError.message,'error');return;}
     message(`Settings saved: sticker ${value==='optional'?'optional (with a warning)':'required'} for RFID entries; ${single==='on'?'one device per account':'any number of devices per account'}.`,'success');

@@ -21,3 +21,4 @@ require __DIR__ . '/lib/ops.php';
 require __DIR__ . '/lib/overall.php';
 require __DIR__ . '/lib/handwriting.php';
 require __DIR__ . '/lib/check_sticker.php';
+require __DIR__ . '/lib/offline_clock.php';

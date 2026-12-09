@@ -7,6 +7,7 @@ import 'package:nfc_manager/nfc_manager_android.dart';
 import '../api.dart';
 import '../club_logic.dart';
 import '../format.dart';
+import '../offline_queue.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/sticker_scan_box.dart';
@@ -37,6 +38,38 @@ class _ClockScreenState extends State<ClockScreen> {
   /// The last sticker sent: the server's answer, shown under SEND.
   Map<String, dynamic>? _last;
   late Future<List<Map<String, dynamic>>> _races = _loadRaces();
+  /// Offline clocking: scans kept on this phone, and the last ones sent.
+  List<Map<String, dynamic>> _waiting = const [], _sentLately = const [];
+  bool _flushing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _sendWaiting();
+  }
+
+  Future<void> _loadQueue() async {
+    final waiting = await OfflineQueue.pending(), sent = await OfflineQueue.sent();
+    if (mounted) {
+      setState(() {
+        _waiting = waiting.where((x) => x['user'] == widget.profile.id).toList();
+        _sentLately = sent.where((x) => x['user'] == widget.profile.id).take(5).toList();
+      });
+    }
+  }
+
+  /// Send the kept scans now (also done by itself every 30 seconds).
+  Future<void> _sendWaiting() async {
+    await _loadQueue();
+    if (_waiting.isEmpty || _flushing) return;
+    setState(() => _flushing = true);
+    try {
+      await OfflineQueue.flush();
+    } finally {
+      if (mounted) setState(() => _flushing = false);
+      await _loadQueue();
+    }
+  }
 
   Future<List<Map<String, dynamic>>> _loadRaces() async {
     final List<Map<String, dynamic>> races;
@@ -76,7 +109,15 @@ class _ClockScreenState extends State<ClockScreen> {
       if (!mounted) return;
       setState(() => _last = data);
     } catch (error) {
-      if (mounted) setState(() => _last = {'status': 'rejected', 'message': errorText(error)});
+      if (error is ApiException && error.isOffline) {
+        // No signal: kept with the scan time, sent by itself when the server answers.
+        await OfflineQueue.add(kind: 'sticker', value: code, raceId: _raceId, user: widget.profile.id);
+        _code.clear();
+        if (mounted) setState(() => _last = {'status': 'saved', 'code': code});
+        await _loadQueue();
+      } else if (mounted) {
+        setState(() => _last = {'status': 'rejected', 'message': errorText(error)});
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -142,6 +183,7 @@ class _ClockScreenState extends State<ClockScreen> {
             _tabs(),
             const SizedBox(height: 14),
             _eclock ? _eclockCard() : _stickerCard(),
+            if (_waiting.isNotEmpty || _sentLately.isNotEmpty) ...[const SizedBox(height: 14), _queueCard()],
           ]),
         ),
       ]),
@@ -227,6 +269,7 @@ class _ClockScreenState extends State<ClockScreen> {
   /// Under SEND: clocked (green), already clocked (blue) or not clocked (red).
   Widget _stickerResult(Map<String, dynamic> d) {
     final status = '${d['status']}';
+    if (status == 'saved') return savedOfflineCard(const Key('sticker-result'), 'Sticker ${d['code']}');
     final ok = status == 'accepted', again = status == 'duplicate';
     if (ok && d['check_sticker'] == true) {
       return ScanResultCard(
@@ -322,6 +365,42 @@ class _ClockScreenState extends State<ClockScreen> {
     ];
   }
 
+  /// Offline clocking: what waits on this phone, and what was sent from it lately.
+  Widget _queueCard() => SectionCard(
+        key: const Key('offline-queue'),
+        title: _waiting.isEmpty ? 'Sent from this phone' : 'Waiting to send (${_waiting.length})',
+        icon: _waiting.isEmpty ? Icons.cloud_done_outlined : Icons.cloud_upload_outlined,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (_waiting.isNotEmpty) ...[
+            const Note('Scanned with no signal. The scan time is kept and each one is sent by itself as soon as the phone is online. Keep the app signed in.'),
+            const SizedBox(height: 8),
+            for (final x in _waiting)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Text('${x['kind'] == 'nfc' ? 'Tag ${formatNfcUid('${x['value']}')}' : 'Sticker ${x['value']}'} · scanned ${phDateTime(x['scanned_at'])}',
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+              ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const Key('offline-send'),
+              onPressed: _flushing ? null : _sendWaiting,
+              icon: const Icon(Icons.send),
+              label: Text(_flushing ? 'Sending…' : 'Send now'),
+            ),
+          ],
+          if (_sentLately.isNotEmpty) ...[
+            if (_waiting.isNotEmpty) const SizedBox(height: 12),
+            const Text('Sent lately', style: TextStyle(fontWeight: FontWeight.w800)),
+            for (final x in _sentLately)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Text(OfflineQueue.describe(x),
+                    style: TextStyle(color: x['status'] == 'accepted' ? AvColors.ok : x['status'] == 'duplicate' ? AvColors.blueDeep : AvColors.bad)),
+              ),
+          ],
+        ]),
+      );
+
   Widget _eclockCard() => SectionCard(
         title: 'Clock with NFC tag',
         subtitle: "Use your phone's NFC to scan the pigeon's tag and record its arrival.",
@@ -331,7 +410,7 @@ class _ClockScreenState extends State<ClockScreen> {
           const SizedBox(height: 14),
           _raceDropdown(const Key('nfc-race')),
           const SizedBox(height: 16),
-          MainButton(label: 'Start scanning', icon: Icons.contactless, onPressed: () => showScanSheet(context, raceId: _raceId)),
+          MainButton(label: 'Start scanning', icon: Icons.contactless, onPressed: () => showScanSheet(context, raceId: _raceId, offlineUser: widget.profile.id).then((_) => _loadQueue())),
         ]),
       );
 }
@@ -372,17 +451,40 @@ Future<void> showReceipt(BuildContext context, Map<String, dynamic> d) => showDi
     );
 
 /// "Ready to Scan": the phone's NFC reads each tag and clocks the bird.
-Future<void> showScanSheet(BuildContext context, {int? raceId, Future<Map<String, dynamic>> Function(String uid, int? raceId)? clock, bool showUp = false}) => showModalBottomSheet(
+Future<void> showScanSheet(BuildContext context,
+        {int? raceId, Future<Map<String, dynamic>> Function(String uid, int? raceId)? clock, bool showUp = false, String? offlineUser}) =>
+    showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => ScanSheet(raceId: raceId, clock: clock, showUp: showUp),
+      builder: (_) => ScanSheet(raceId: raceId, clock: clock, showUp: showUp, offlineUser: offlineUser),
+    );
+
+/// A scan kept on the phone with no signal (sent by itself later).
+Widget savedOfflineCard(Key key, String what) => Container(
+      key: key,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(color: AvColors.warnBg, borderRadius: BorderRadius.circular(14)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Icon(Icons.cloud_off, color: AvColors.ink),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Saved on this phone – no signal', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AvColors.ink)),
+            const SizedBox(height: 2),
+            Text('$what: the scan time is kept. It is sent by itself as soon as the phone is online, and marked Offline in the results.',
+                style: const TextStyle(color: AvColors.ink)),
+          ]),
+        ),
+      ]),
     );
 
 enum ScanState { ready, done, error }
 
 class ScanSheet extends StatefulWidget {
-  const ScanSheet({super.key, this.raceId, this.clock, this.useNfc = true, this.showUp = false});
+  const ScanSheet({super.key, this.raceId, this.clock, this.useNfc = true, this.showUp = false, this.offlineUser});
+  /// The member's account: a tag read with no signal is kept on the phone for it.
+  final String? offlineUser;
   /// Show up at the club: "Verified" instead of "Clocked".
   final bool showUp;
   final int? raceId;
@@ -454,6 +556,11 @@ class ScanSheetState extends State<ScanSheet> {
         _show(ScanState.error, 'Not clocked', (d['message'] ?? 'This tag could not be clocked.').toString(), 'Tag ${formatNfcUid(uid)}');
       }
     } catch (error) {
+      if (error is ApiException && error.isOffline && widget.offlineUser != null) {
+        await OfflineQueue.add(kind: 'nfc', value: uid, raceId: widget.raceId, user: widget.offlineUser!);
+        _show(ScanState.done, 'Saved offline', 'No signal: the scan time is kept and it is sent by itself when the phone is online.', 'Tag ${formatNfcUid(uid)}');
+        return;
+      }
       _show(ScanState.error, 'Not clocked', errorText(error), 'Tag ${formatNfcUid(uid)}');
     } finally {
       _busy = false;

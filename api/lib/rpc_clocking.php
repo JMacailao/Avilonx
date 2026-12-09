@@ -142,9 +142,10 @@ function clocking_functions(): array
             $raw = (string)($a['p_tag'] ?? '');
             try { $uid = normalize_nfc_uid($raw); } catch (Throwable $e) { $uid = null; }
             $raceId = isset($a['p_race_id']) && $a['p_race_id'] !== null ? (int)$a['p_race_id'] : null;
+            $offline = offline_clock_input($a);   // tapped with no signal, sent later by the app
             // Every tap is written to the clock log (credits.php), clocked or not.
             $result = $uid === null ? ['status' => 'rejected', 'message' => 'That is not a valid NFC tag ID. Tap the tag again.']
-                : transaction(function () use ($member, $uid, $raceId) {
+                : transaction(function () use ($member, $uid, $raceId, $offline) {
                 $match = member_ids_sql('e.member_id') . " AND e.nfc_tag = ? AND ((? IS NULL AND r.status = 'open') OR e.race_id = ?)";
                 $params = [$uid, $raceId, $raceId];
                 $n = (int)val("SELECT COUNT(*) FROM race_entries e JOIN races r ON r.id = e.race_id WHERE $match", $params);
@@ -156,7 +157,9 @@ function clocking_functions(): array
                 if ($race['status'] !== 'open') return ['status' => 'rejected'] + $found + ['message' => "{$race['name']} is not open for clocking."];
                 $now = now_utc();
                 if ($race['release_at_utc'] === null || $now <= $race['release_at_utc']) return ['status' => 'rejected'] + $found + ['message' => "{$race['name']} has not been released yet."];
-                if ($entry['nfc_expires_at'] !== null && $now > $entry['nfc_expires_at']) {
+                [$at, $timeSource, $note, $refused] = offline_arrival($offline, $race, $now);
+                if ($refused !== null) return ['status' => 'rejected'] + $found + ['message' => $refused];
+                if ($entry['nfc_expires_at'] !== null && $at > $entry['nfc_expires_at']) {
                     return ['status' => 'rejected'] + $found + ['message' => "The RFID tag on ring {$entry['pigeon_ring']} expired on " . ph_time($entry['nfc_expires_at'], 'M d, Y h:i A') . '. Clock this pigeon with its sticker.'];
                 }
                 $clock = row('SELECT * FROM clock_events WHERE race_entry_id = ?', [$entry['id']]);
@@ -165,8 +168,8 @@ function clocking_functions(): array
                         'received_at_utc' => format_value($clock['received_at_utc'], 'timestamp')] + $found
                         + clock_receipt_details($entry, $clock);
                 }
-                $clock = new_clock($entry, $now, 'nfc');
-                return ['status' => 'accepted', 'message' => "Ring {$entry['pigeon_ring']} clocked for {$race['name']}. Marked provisional.", 'receipt_id' => (int)$clock['id'],
+                $clock = new_clock($entry, $at, 'nfc', $timeSource);
+                return ['status' => 'accepted', 'message' => "Ring {$entry['pigeon_ring']} clocked for {$race['name']}. Marked provisional.$note", 'receipt_id' => (int)$clock['id'],
                     'received_at_utc' => format_value($clock['received_at_utc'], 'timestamp')] + $found
                     + clock_receipt_details($entry, $clock);
             });
@@ -244,7 +247,7 @@ function clock_receipt_details(array $entry, array $clock): array
         'race' => $race['name'], 'release_location' => $race['release_location'],
         'release_at_utc' => format_value($race['release_at_utc'], 'timestamp'), 'distance_m' => (float)$entry['distance_m'],
         'pigeon_ring' => $entry['pigeon_ring'] ?? $clock['pigeon_ring'], 'received_at_utc' => format_value($clock['received_at_utc'], 'timestamp'),
-        'flight_seconds' => $flight, 'speed_m_per_min' => $speed,
+        'flight_seconds' => $flight, 'speed_m_per_min' => $speed, 'time_source' => $clock['time_source'] ?? 'server',
     ];
 }
 function ph_time(string $utc, string $format): string

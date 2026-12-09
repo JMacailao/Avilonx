@@ -258,7 +258,7 @@ function rpc_functions(): array
                 'telegram', 'race-point-recalc', 'clock-videos', 'club-logo', 'race-day', 'realtime', 'race-auto-close', 'member-clubs', 'billing'];
             return array_fill_keys($parts, true);
         },
-    ] + password_reset_functions() + clocking_functions() + reader_functions() + push_functions() + extra_functions() + billing_functions() + member_club_functions() + credit_functions() + ops_functions() + overall_functions() + handwriting_functions() + check_sticker_functions();
+    ] + password_reset_functions() + clocking_functions() + reader_functions() + push_functions() + extra_functions() + billing_functions() + member_club_functions() + credit_functions() + ops_functions() + overall_functions() + handwriting_functions() + check_sticker_functions() + offline_clock_functions();
 }
 
 function single_device_applies(): bool
@@ -306,7 +306,7 @@ function race_result_rows(int $club, string $date, array $filters = []): array
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) fail('Choose a race date.');
     $list = rows("SELECT e.id AS entry_id, r.id AS race_id, r.name AS race_name, m.loft_name, e.distance_m, COALESCE(e.pigeon_ring, c.pigeon_ring) AS ring, e.remarks, e.category, e.race_type, e.pooling,
                          COALESCE(e.barcode, '') AS barcode, c.received_at_utc, r.release_at_utc, r.status, c.verification, r.requires_show_up,
-                         EXISTS (SELECT 1 FROM sticker_checks sc WHERE sc.race_entry_id = e.id AND sc.status = 'waiting') AS check_sticker
+                         EXISTS (SELECT 1 FROM sticker_checks sc WHERE sc.race_entry_id = e.id AND sc.status = 'waiting') AS check_sticker, c.time_source
                     FROM races r
                     JOIN race_entries e ON e.race_id = r.id
                     JOIN members m ON m.id = e.member_id AND m.club_id = r.club_id
@@ -334,6 +334,7 @@ function race_result_rows(int $club, string $date, array $filters = []): array
             'arrival_at_utc' => format_value($x['received_at_utc'], 'timestamp'), 'flight_seconds' => $flight, 'speed_m_per_min' => $speed,
             'rank' => null, 'race_status' => $x['status'], 'verification' => $x['verification'], 'disqualified' => $dq, 'show_up_required' => (bool)$x['requires_show_up'],
             'check_sticker' => (bool)(int)$x['check_sticker'],   // saved with Check sticker, waiting for the club
+            'offline' => $x['time_source'] === 'phone',          // scanned on the app with no signal, sent later (offline_clock.php)
         ];
     }
     // Rank by speed within each race (ties share a rank), disqualified birds unranked.

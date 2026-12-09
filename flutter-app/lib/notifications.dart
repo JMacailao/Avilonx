@@ -11,6 +11,7 @@ import 'package:workmanager/workmanager.dart';
 
 import 'api.dart';
 import 'config.dart';
+import 'offline_queue.dart';
 
 const _lastKey = 'avilonx.lastNotification';
 final _plugin = FlutterLocalNotificationsPlugin();
@@ -28,6 +29,7 @@ Future<void> _init() async {
 
 /// New notifications from the server, shown on the phone. Safe to call often.
 Future<void> checkNotifications() async {
+  await sendOfflineScans();
   try {
     await _init();
     final prefs = await SharedPreferences.getInstance();
@@ -53,6 +55,25 @@ Future<void> checkNotifications() async {
     }
     await prefs.setInt(_lastKey, after!);
   } catch (_) {/* offline or signed out: try again later */}
+}
+
+/// Scans kept with no signal: sent now if the server answers, each answer shown.
+Future<void> sendOfflineScans() async {
+  try {
+    final answers = await OfflineQueue.flush();
+    if (answers.isEmpty) return;
+    await _init();
+    for (final x in answers) {
+      await _plugin.show(
+        id: 90000 + int.parse('${x['id']}'.substring('${x['id']}'.length - 4)),
+        title: x['status'] == 'accepted' ? 'Offline scan sent' : 'Offline scan not clocked',
+        body: OfflineQueue.describe(x),
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails('avilonx', 'AvilonX', channelDescription: 'Races, clockings and credits', importance: Importance.high, priority: Priority.high),
+        ),
+      );
+    }
+  } catch (_) {/* try again later */}
 }
 
 /// Signed in: ask for permission once, check now, every 30 seconds, and in the background.
