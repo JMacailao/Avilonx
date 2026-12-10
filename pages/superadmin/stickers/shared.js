@@ -74,14 +74,16 @@ const MIN_BARCODE_HEIGHT_MM=1.5;
 // Space above and below the content, inside the box line: Auto (null: none, the barcode
 // fills the height) or 0 to 5 mm. The barcode gets shorter to make room.
 export const STICKER_PAD_RANGE_MM=[0,5];
-const numberPartWidth=pt=>r2(Math.max(9,8*.556*pt*.3528+1.5));
+// The logo and number part of the clocking label; a chosen space between barcode and border
+// is also kept between the border and this part (its left side).
+const numberPartWidth=(pt,quietMm=null)=>r2(Math.max(9,8*.556*pt*.3528+1.5)+(quietMm??0));
 // The widest barcode that fits the space while keeping its quiet zone.
 const barcodeWidthFor=(spaceMm,units,quietMm=null)=>r2(quietMm==null?Math.min(spaceMm-2*BARCODE_QUIET_MM,spaceMm/(1+12/units)):spaceMm-2*quietMm);
 // Smallest widths that still give barcodes with readable bars.
 export function stickerMinimumWidths(heightMm=DEFAULT_STICKER_SIZE.heightMm,quietMm=null,fontPt=null){
   const quiet=quietMm==null?Math.max(BARCODE_QUIET_MM,6*MIN_BAR_MM):quietMm;
   return {refWidthMm:r2(REF_BAR_UNITS*MIN_BAR_MM+2*quiet+PIECE_FRAME_MM),
-    labelWidthMm:r2(numberPartWidth(fontPt??textPtFor(heightMm))+CLOCK_BAR_UNITS*MIN_BAR_MM+2*quiet+PIECE_FRAME_MM)};
+    labelWidthMm:r2(numberPartWidth(fontPt??textPtFor(heightMm),quietMm)+CLOCK_BAR_UNITS*MIN_BAR_MM+2*quiet+PIECE_FRAME_MM)};
 }
 // Returns the full layout, or {errors:[...]} when the size cannot print readable stickers.
 // unit: 'cm' or 'mm', for the sizes in the error messages.
@@ -122,13 +124,13 @@ export function stickerLayout({heightMm=DEFAULT_STICKER_SIZE.heightMm,refWidthMm
   const textPt=fontPt??textPtFor(heightMm),textMm=textPt*.3528,brandPt=r2(Math.max(3,textPt*.67)),logoMm=r2(brandPt*.32);
   const cellHeight=r2(heightMm-ROW_ALLOWANCE_MM),boxHeight=r2(cellHeight-2*BOX_INSET_MM);
   const barcodeHeight=r2(Math.min(15,boxHeight-padMm-textMm-.45));
-  const numberWidth=numberPartWidth(textPt);
+  const numberWidth=numberPartWidth(textPt,quietMm);
   const refBarcodeWidth=barcodeWidthFor(refWidthMm-PIECE_FRAME_MM,REF_BAR_UNITS,quietMm);
   const clockBarcodeWidth=barcodeWidthFor(labelWidthMm-PIECE_FRAME_MM-numberWidth,CLOCK_BAR_UNITS,quietMm);
   const cellWidth=mm=>r2(mm-CUT_LINE_ALLOWANCE_MM),boxWidth=mm=>r2(cellWidth(mm)-2*BOX_INSET_MM);
   const sheetWidth=r2(perRow*setWidthMm+(perRow-1)*COLUMN_GAP_MM);
   const pageMargin=`${r2((PAGE_HEIGHT_MM-rows*heightMm)/2)}mm ${r2((PAGE_WIDTH_MM-sheetWidth)/2)}mm`;
-  const css=`.sticker-sheet{width:${sheetWidth}mm;table-layout:fixed;border-collapse:collapse;background:#fff}.sticker-sheet>tbody>tr>td{height:${cellHeight}mm;max-height:${cellHeight}mm;padding:0;border:.5pt solid #e1e6e2;overflow:hidden;vertical-align:middle;text-align:center}.sticker-sheet>tbody>tr>td.sticker-gap{width:${cellWidth(COLUMN_GAP_MM)}mm;border:none;background:#fff}.sticker-sheet>tbody>tr>td.sticker-ref-part{width:${cellWidth(refWidthMm)}mm}.sticker-sheet>tbody>tr>td.sticker-label-part{width:${cellWidth(labelWidthMm)}mm}.sticker-box{table-layout:fixed;border-collapse:separate;border-spacing:0;border:${borderMm>0?`${r2(borderMm/.3528)}pt solid #888`:'none'};height:${boxHeight}mm;margin:0 auto}.sticker-ref-part .sticker-box{width:${boxWidth(refWidthMm)}mm}.sticker-label-part .sticker-box{width:${boxWidth(labelWidthMm)}mm}.sticker-box td{padding:${r2(padTopMm??0)}mm 0 ${r2(padBottomMm??0)}mm;vertical-align:middle;text-align:center;overflow:hidden}.sticker-box td.sticker-number-part{width:${r2(numberWidth-BOX_INSET_MM)}mm}.sticker-ref-part .sticker-brand-line{display:none}.sticker-ref-part img.sticker-ref-code,.sticker-ref-part svg{display:block;width:${refBarcodeWidth}mm;height:${barcodeHeight}mm;margin:0 auto .05mm}.sticker-brand-line{display:block;height:${r2(logoMm+.05)}mm;line-height:${r2(logoMm+.05)}mm;margin-bottom:.15mm;white-space:nowrap;text-align:center}.sticker-logo{display:inline;height:${logoMm}mm;width:auto;vertical-align:middle;margin-right:.4mm}.sticker-brand-text{display:inline;vertical-align:middle;font-family:Arial,Helvetica,sans-serif;font-size:${brandPt}pt;font-weight:700;color:#555}.sticker-number,.sticker-code-line{display:block;font-family:Arial,Helvetica,sans-serif;font-size:${textPt}pt;font-weight:700;line-height:1;color:#111;white-space:nowrap;text-align:center}.sticker-code-part img,.sticker-code-part svg{display:block;width:${clockBarcodeWidth}mm;height:${barcodeHeight}mm;margin:0 auto .05mm}`;
+  const css=`.sticker-sheet{width:${sheetWidth}mm;table-layout:fixed;border-collapse:collapse;background:#fff}.sticker-sheet>tbody>tr>td{height:${cellHeight}mm;max-height:${cellHeight}mm;padding:0;border:.5pt solid #e1e6e2;overflow:hidden;vertical-align:middle;text-align:center}.sticker-sheet>tbody>tr>td.sticker-gap{width:${cellWidth(COLUMN_GAP_MM)}mm;border:none;background:#fff}.sticker-sheet>tbody>tr>td.sticker-ref-part{width:${cellWidth(refWidthMm)}mm}.sticker-sheet>tbody>tr>td.sticker-label-part{width:${cellWidth(labelWidthMm)}mm}.sticker-box{table-layout:fixed;border-collapse:separate;border-spacing:0;border:${borderMm>0?`${r2(borderMm/.3528)}pt solid #888`:'none'};height:${boxHeight}mm;margin:0 auto}.sticker-ref-part .sticker-box{width:${boxWidth(refWidthMm)}mm}.sticker-label-part .sticker-box{width:${boxWidth(labelWidthMm)}mm}.sticker-box td{padding:${r2(padTopMm??0)}mm 0 ${r2(padBottomMm??0)}mm;vertical-align:middle;text-align:center;overflow:hidden}.sticker-box td.sticker-number-part{width:${r2(numberWidth-BOX_INSET_MM)}mm${quietMm!=null?`;padding-left:${r2(quietMm)}mm`:''}}.sticker-ref-part .sticker-brand-line{display:none}.sticker-ref-part img.sticker-ref-code,.sticker-ref-part svg{display:block;width:${refBarcodeWidth}mm;height:${barcodeHeight}mm;margin:0 auto .05mm}.sticker-brand-line{display:block;height:${r2(logoMm+.05)}mm;line-height:${r2(logoMm+.05)}mm;margin-bottom:.15mm;white-space:nowrap;text-align:center}.sticker-logo{display:inline;height:${logoMm}mm;width:auto;vertical-align:middle;margin-right:.4mm}.sticker-brand-text{display:inline;vertical-align:middle;font-family:Arial,Helvetica,sans-serif;font-size:${brandPt}pt;font-weight:700;color:#555}.sticker-number,.sticker-code-line{display:block;font-family:Arial,Helvetica,sans-serif;font-size:${textPt}pt;font-weight:700;line-height:1;color:#111;white-space:nowrap;text-align:center}.sticker-code-part img,.sticker-code-part svg{display:block;width:${clockBarcodeWidth}mm;height:${barcodeHeight}mm;margin:0 auto .05mm}`;
   // The white space each side of each barcode, as printed.
   const gapMm=r2(Math.min((refWidthMm-PIECE_FRAME_MM-refBarcodeWidth)/2,(labelWidthMm-PIECE_FRAME_MM-numberWidth-clockBarcodeWidth)/2));
   return {heightMm,refWidthMm,labelWidthMm,setWidthMm,orientation,borderMm,quietMm,gapMm,padTopMm,padBottomMm,pageSize:`${PAGE_WIDTH_MM}mm ${PAGE_HEIGHT_MM}mm`,perRow,rows,perPage:perRow*rows,css,pageMargin,textPt,
