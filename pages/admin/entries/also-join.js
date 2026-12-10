@@ -84,7 +84,7 @@ export async function openAlsoJoin(entry, member, list, done) {
   const locked = new Set(list.filter(s => s.status === 'accepted').map(s => s.race_id));
   const dialog = document.createElement('dialog'); dialog.className = 'entry-edit-dialog'; dialog.setAttribute('aria-labelledby', 'also-join-title');
   dialog.innerHTML = `<form method="dialog" class="form-grid"><h3 id="also-join-title">Also join · ${escapeHTML(entry.pigeon_ring || '')}</h3>
-    <p class="small">Sticker ${escapeHTML(entry.barcode || '')}. The club of each race ticked gets this entry to accept: no second encoding there, and one scan clocks the bird in every race. Untick a waiting one to take it back.</p>
+    <p class="small">Sticker ${escapeHTML(entry.barcode || '')}</p>
     ${checkboxes(targets, ticked, locked)}
     <div class="form-actions"><button class="button secondary" type="button" data-cancel>Cancel</button><button class="button primary" type="submit">Send</button></div></form>`;
   document.body.append(dialog);

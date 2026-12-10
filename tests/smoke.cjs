@@ -569,7 +569,7 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         await phone.close();
         // The category's birds: the remark linked on Entry remarks (SS), shown read-only here.
         const remarkBox = await page.locator('[data-ov-remark]').innerText({ timeout: 5000 }).catch(() => '');
-        if (!/SS/.test(remarkBox) || !/Entry remarks/.test(remarkBox) || await page.locator('[data-ov-form] [name=code]').count()) failures.push(`${name}: linked remark shown (${remarkBox})`);
+        if (!/SS/.test(remarkBox) || await page.locator('[data-ov-form] [name=code]').count()) failures.push(`${name}: linked remark shown (${remarkBox})`);
         // Minimum speed for all laps fills every lap; one lap changed by hand clears it.
         const cutoffs = () => page.locator('[data-ov-form] [data-lap-cutoff]').evaluateAll(xs => xs.map(x => x.value).join(' '));
         const min0 = await page.locator('[data-ov-form] [name=pmin]').inputValue();

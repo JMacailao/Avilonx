@@ -18,14 +18,14 @@ export async function render(view) {
   <div data-billing-pane="clubs" role="tabpanel">
     <div class="billing-stats"><article class="billing-stat"><span>Credits bought</span><strong data-stat-bought>—</strong><small>This month</small></article><article class="billing-stat"><span>Credits used</span><strong data-stat-used>—</strong><small>This month</small></article><article class="billing-stat"><span>Credits left</span><strong data-stat-left>—</strong><small>All clubs now</small></article></div>
     <section class="panel"><div class="panel-heading"><h3>Club accounts</h3><button class="text-button billing-export" type="button" data-bill-export><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Export Excel</button></div>
-    <form class="billing-inline price-all" data-price-all><label class="field"><span>Price per bird, all clubs (₱)</span><input type="number" name="price" min="0" max="10000" step="0.01" required placeholder="e.g. 5"></label><button class="button secondary" type="submit">Apply to all clubs</button><small class="small">New entries in every club use this price. You can still change one club's price by opening it.</small></form>
+    <form class="billing-inline price-all" data-price-all><label class="field"><span>Price per bird, all clubs (₱)</span><input type="number" name="price" min="0" max="10000" step="0.01" required placeholder="e.g. 5"></label><button class="button secondary" type="submit">Apply to all clubs</button></form>
     <div data-bill-table></div></section>
   </div>
   <div data-billing-pane="requests" role="tabpanel" hidden>
   <section class="panel" data-requests-panel><div class="panel-heading"><h3>Credit requests</h3><span class="count-pill" data-requests-count></span></div><div data-requests></div></section>
   </div>
   <div data-billing-pane="payment" role="tabpanel" hidden>
-  <section class="panel" data-pay-panel><div class="panel-heading"><div><h3>Payment details for clubs</h3><p class="small">Clubs see these on Billing → Buy credits: scan the QR or send to the number.</p></div><button class="button secondary" type="button" data-pay-add>＋ Add payment details</button></div>
+  <section class="panel" data-pay-panel><div class="panel-heading"><div><h3>Payment details for clubs</h3></div><button class="button secondary" type="button" data-pay-add>＋ Add payment details</button></div>
     <form class="form-grid pay-form" data-pay-form hidden>
       <label class="field"><span>Name</span><input name="label" maxlength="60" required list="pay-labels" placeholder="e.g. GCash, Maya, BDO"><datalist id="pay-labels"><option>GCash</option><option>Maya</option><option>BDO</option><option>BPI</option><option>Metrobank</option><option>Landbank</option><option>Security Bank</option><option>UnionBank</option></datalist></label>
       <label class="field"><span>Account name</span><input name="account_name" maxlength="120" placeholder="e.g. Juan Dela Cruz"></label>

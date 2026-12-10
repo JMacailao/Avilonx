@@ -16,9 +16,9 @@ function codeDiff(sent, real) {
 }
 
 export async function render(view) {
-  view.innerHTML = `<div class="split-heading"><div><h2>Check sticker</h2><p class="small">Birds a member saved with a sticker code that did not match. They show in the results with a <b>Check sticker</b> tag. Check the code against the bird's sticker, then accept it (a normal clocking) or reject it (the bird leaves the results).</p></div></div>
+  view.innerHTML = `<div class="split-heading"><div><h2>Check sticker</h2></div></div>
     <section class="panel check-sticker">
-      <label class="check-sticker-allow"><input type="checkbox" data-cs-allow> <span><b>Allow Check sticker clocking</b><small>Members can save a code that did not match for one of their birds.</small></span></label>
+      <label class="check-sticker-allow"><input type="checkbox" data-cs-allow> <span><b>Allow Check sticker clocking</b></span></label>
       <div class="cs-bar">
         <div class="cs-tabs" role="tablist" aria-label="Show">${TABS.map(([k, l]) => `<button type="button" role="tab" class="cs-tab" data-cs-tab="${k}" aria-selected="${k === 'waiting'}">${l} <span class="count-pill" data-cs-count="${k}">0</span></button>`).join('')}</div>
         <label class="field cs-date"><span>Race date</span><input type="date" data-cs-date></label>

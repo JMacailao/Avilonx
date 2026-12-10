@@ -17,7 +17,7 @@ export async function mountSeason(container, { memberId = null } = {}) {
       ${data.lofts.length ? `<div class="table-scroll scroll-x"><table class="season-table"><thead><tr><th>#</th><th>Loft</th><th>Points</th><th>Wins</th><th>Races</th><th>Birds clocked</th><th>Best m/min</th></tr></thead><tbody>
         ${data.lofts.map((l, i) => `<tr${mine(l)}><td>${i + 1}</td><td><strong>${escapeHTML(l.loft_name || '—')}</strong><br><span class="small">${escapeHTML(l.full_name)} · ${escapeHTML(l.member_no || '')}</span></td><td><strong>${l.points}</strong></td><td>${l.wins}</td><td>${l.races}</td><td>${l.birds_clocked}</td><td>${speed(l.best_speed)}</td></tr>`).join('')}
       </tbody></table></div>` : '<p class="empty-cell">No closed races this season yet.</p>'}
-      <h3 class="season-sub">Ace pigeons</h3><p class="small">Birds clocked in 2 or more races, by average speed.</p>
+      <h3 class="season-sub">Ace pigeons</h3>
       ${data.aces.length ? `<div class="table-scroll scroll-x"><table class="season-table"><thead><tr><th>#</th><th>Ring</th><th>Loft</th><th>Races</th><th>Average m/min</th><th>Best m/min</th><th>Best place</th></tr></thead><tbody>
         ${data.aces.map((a, i) => `<tr${mine(a)}><td>${i + 1}</td><td><strong>${escapeHTML(a.ring || '—')}</strong></td><td>${escapeHTML(a.loft_name || '—')}<br><span class="small">${escapeHTML(a.full_name)}</span></td><td>${a.races}</td><td><strong>${speed(a.average_speed)}</strong></td><td>${speed(a.best_speed)}</td><td>${a.best_place}</td></tr>`).join('')}
       </tbody></table></div>` : '<p class="empty-cell">No bird has 2 counted races yet.</p>'}`;

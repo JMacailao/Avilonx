@@ -41,7 +41,7 @@ export function resultFiltersHtml(choices, current = {}) {
   const on = FIELDS.filter(([name]) => current[name] != null && current[name] !== '').length + (ticked.size ? 1 : 0);
   return `<section class="entries-card entries-options result-filters-card${collapsed ? ' is-collapsed' : ''}" data-result-filters><div class="entries-card-head"><span class="entries-card-icon" aria-hidden="true">${TAG_ICON}${FUNNEL_ICON}</span><div><h3>Filter results</h3><p data-result-filters-note>${filtersNote(on)}</p></div><button type="button" class="button secondary result-filters-clear" data-result-clear${on ? '' : ' hidden'}>Clear</button><button type="button" class="result-filters-toggle" data-result-filters-toggle aria-expanded="${!collapsed}" aria-label="Show or hide the filters">${CHEVRON}</button></div><div class="entries-options-row">${selects}${remarkBox}</div></section>`;
 }
-const filtersNote = on => on ? `${on} filter${on === 1 ? '' : 's'} on · places counted again within them` : isPhone() ? 'Refine by category, race type, pooling, and more.' : 'Select the category and race type';
+const filtersNote = on => on ? `${on} filter${on === 1 ? '' : 's'} on · places counted again within them` : '';
 // Turning the phone or resizing past the phone width: the words follow.
 phoneQuery?.addEventListener?.('change', () => document.querySelectorAll('[data-result-filters]').forEach(card => {
   card.querySelectorAll('option[data-all]').forEach(o => { o.textContent = isPhone() ? 'All' : o.dataset.all; });

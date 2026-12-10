@@ -9,9 +9,9 @@ const TABS = [['pending', 'Waiting'], ['accepted', 'Accepted'], ['declined', 'De
 const PILL = { pending: ['is-check', 'Waiting'], accepted: ['is-ok', '✓ Accepted'], declined: ['is-dq', '✗ Declined'], expired: ['', 'Lapsed'] };
 
 export async function render(view) {
-  view.innerHTML = `<div class="split-heading"><div><h2>Shared entries</h2><p class="small">Birds another club entered and sent here with <b>Also join</b>, for a member who is also in your club. Accept to enter the bird in your race with the same ring and sticker (no second encoding; your price per bird applies). One scan of the sticker then clocks it in both races.</p></div></div>
+  view.innerHTML = `<div class="split-heading"><div><h2>Shared entries</h2></div></div>
     <section class="panel check-sticker shared-entries">
-      <label class="check-sticker-allow"><input type="checkbox" data-se-allow> <span><b>Take entries from other clubs</b><small>Other clubs can send their entries of your members to your races.</small></span></label>
+      <label class="check-sticker-allow"><input type="checkbox" data-se-allow> <span><b>Take entries from other clubs</b></span></label>
       <div class="cs-bar">
         <div class="cs-tabs" role="tablist" aria-label="Show">${TABS.map(([k, l]) => `<button type="button" role="tab" class="cs-tab" data-se-tab="${k}" aria-selected="${k === 'pending'}">${l} <span class="count-pill" data-se-count="${k}">0</span></button>`).join('')}</div>
         <button class="button primary" type="button" data-se-accept-all hidden>Accept all</button>

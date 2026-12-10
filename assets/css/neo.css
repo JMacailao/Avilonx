@@ -640,3 +640,29 @@ html body .cbx-search input{flex:1;min-width:0;width:auto;min-height:38px!import
 .entry-remark-overall{color:#9a4b00;font-weight:700}
 .overall-auto-race{display:block;margin-top:3px;font-size:12px;color:var(--muted)}
 .entry-overall-lap.is-full{border-color:#f3c98f}
+
+/* ---- Form controls: one size everywhere ----
+   Every text box and dropdown (combo box) has the same height, font and corners,
+   and every field label the same size and weight, whatever page or card it is on.
+   Left alone on purpose: the toolbar searches, the searchable-dropdown search, the
+   big scan box, the USB reader line and the small "Sort" link on results. */
+:root{--ctl-h:46px;--ctl-fs:14px;--ctl-fw:600;--ctl-r:var(--neo-r-sm);--lbl-fs:13px;--lbl-fw:800}
+html body :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[type=submit],[type=button],[type=image],[type=reset],[type=hidden]),select):not(.tb-search *,.cbx-search *,.scan-send-field *,.usb-input *,.public-results-sort *){box-sizing:border-box;height:var(--ctl-h)!important;min-height:var(--ctl-h)!important;font-family:var(--font)!important;font-size:var(--ctl-fs)!important;font-weight:var(--ctl-fw)!important;line-height:1.2!important;border-radius:var(--ctl-r)!important}
+html body select:not(.tb-search *,.cbx-search *,.public-results-sort *){min-width:0;text-align:left!important;text-align-last:left!important;text-overflow:ellipsis}
+html body textarea{font-family:var(--font)!important;font-size:var(--ctl-fs)!important;font-weight:var(--ctl-fw)!important;line-height:1.45!important;border-radius:var(--ctl-r)!important;min-height:calc(var(--ctl-h) * 2)}
+/* A text box joined to a button (Read tag, Scan) keeps the button the same height. */
+html body .input-with-button>button{height:var(--ctl-h);min-height:var(--ctl-h)}
+/* Field labels */
+html body :is(.field>span:first-child,.field>.field-label,.field>legend){font-family:var(--font)!important;font-size:var(--lbl-fs)!important;font-weight:var(--lbl-fw)!important;line-height:1.3!important;color:var(--neo-ink)}
+/* Labels above their boxes, so a row of fields lines up and a dropdown is never squeezed
+   beside its label (Filter results: Category, Race type, Pooling). */
+html body .entries-options-row>.field:not(.entry-remarks),html body .entries-member .entries-row>.field{grid-template-columns:minmax(0,1fr)!important;align-items:start!important;gap:6px!important}
+html body .form-grid,html body .entries-options-row,html body .overall-fields{align-items:start}
+/* Touch screens: 16px so iPhone does not zoom into the box. */
+@media (pointer:coarse){html body{--ctl-fs:16px}}
+/* The toolbar searches are a box already: no second border inside them. */
+html body .tb-search input{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+/* Boxes that kept room on the left for an icon this theme does not draw (its white
+   background replaces the icon): the text starts at the normal place. The icons are
+   beside the labels instead (Filter results). */
+html body :is(.result-filters-card .entries-options-row select,.entries-ic-person select,.entries-ic-ring input,.entries-ic-trophy select,.entries-ic-flag select,.entries-ic-layers select,.entries-reader input[name=barcode],.entries-head select){padding-left:12px!important}

@@ -177,7 +177,7 @@ function drawClockHistory(box,rows,refused=[]) {
  const acceptedItem=(r,n)=>`<li class="${r.disqualified?'is-dq':''}"><span class="ch-n">${n}</span><span class="ch-time"><strong>${escapeHTML(time(r.arrival_at_utc))}</strong><small>${escapeHTML(day(r.arrival_at_utc))}</small></span><span class="ch-who"><strong>${escapeHTML(String(r.loft_name||'—').toUpperCase())}</strong><small>${escapeHTML(r.pigeon_ring||'—')}</small></span>${pill(r)}</li>`;
  const races=[...new Set([...rows.map(r=>r.race_name||''),...refused.filter(r=>r.race_name).map(r=>r.race_name)])].sort((a,b)=>a.localeCompare(b));
  const loose=refused.filter(r=>!r.race_name||!races.includes(r.race_name));
- box.innerHTML=`<div class="clock-history-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><div><h3>Clock history</h3><p>Who clocked in, in the order they came in, and the codes not accepted</p></div></div>${races.map(name=>{
+ box.innerHTML=`<div class="clock-history-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><div><h3>Clock history</h3></div></div>${races.map(name=>{
   // Accepted clock-ins (numbered) and refused ones, in time order.
   const items=[...rows.filter(r=>(r.race_name||'')===name&&r.arrival_at_utc).map(r=>({t:at(r.arrival_at_utc).getTime(),ok:r})),...refused.filter(r=>r.race_name===name).map(r=>({t:at(r.attempt_at).getTime(),no:r}))].sort((a,b)=>a.t-b.t);
   const accepted=items.filter(i=>i.ok).length,notAccepted=items.length-accepted;let n=0;

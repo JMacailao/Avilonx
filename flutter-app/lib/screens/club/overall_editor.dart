@@ -186,14 +186,6 @@ class _OverallCategoryScreenState extends State<OverallCategoryScreen> {
                   : 'Linked after saving.',
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
-        Text(
-          label != null
-              ? 'Change it on Entry remarks.'
-              : _cat != null
-                  ? 'Link one on Entry remarks (for example SS → ${_cat['name']}).'
-                  : 'Save the category, then link its remark on Entry remarks.',
-          style: const TextStyle(fontSize: 12.5, color: AvColors.muted),
-        ),
       ]),
     );
   }
@@ -272,10 +264,6 @@ class _OverallCategoryScreenState extends State<OverallCategoryScreen> {
                       ),
                     ),
                   ]),
-                  const Padding(
-                    padding: EdgeInsets.only(top: 4),
-                    child: Text('Laps on Auto take the races where birds are entered with the remark, in date order.', style: TextStyle(fontSize: 12.5, color: AvColors.muted)),
-                  ),
                   const SizedBox(height: 14),
                   SectionCard(
                     title: 'Points per lap',

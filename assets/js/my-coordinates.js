@@ -33,7 +33,7 @@ export const quality = m => m <= 5 ? ['Excellent', 'ok'] : m <= 10 ? ['Good', 'o
 export const LISTEN_MS = 45000, TARGET_M = 5;
 
 export function render(view) {
-  view.innerHTML = `<div class="split-heading"><div><h2>My coordinates</h2><p>Stand where you want the location (for example at your loft), then press the button. Your phone's GPS is used.</p></div></div>
+  view.innerHTML = `<div class="split-heading"><div><h2>My coordinates</h2></div></div>
   <section class="panel my-coords">
     <button class="button primary my-coords-get" type="button" data-get-coords>Get my coordinates</button>
     <div class="my-coords-live" data-coords-live hidden>

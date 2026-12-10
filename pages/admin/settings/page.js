@@ -13,7 +13,6 @@ export async function render(view,identity){
   ${missing?'<div class="notice error">Club settings are not set up yet. Run <strong>avilonx-update.sql</strong> in the Supabase SQL Editor, then reload this page.</div>':''}
   <section class="panel settings-panel club-logo-panel"><h3>Club logo</h3>
     <div class="club-logo-row"><span class="club-logo-preview" data-logo-preview></span><div class="club-logo-actions"><input type="file" accept="image/png,image/jpeg,image/webp" data-logo-file hidden><button class="button secondary" type="button" data-logo-pick>Upload logo</button><button class="text-button danger-text" type="button" data-logo-remove hidden>Remove</button></div></div>
-    <p class="small">PNG, JPG or WebP. Shown next to the club name.</p>
   </section>
   <section class="panel settings-panel" data-app-download-panel></section>
   <section class="panel settings-panel" data-push-panel hidden></section>
@@ -23,17 +22,14 @@ export async function render(view,identity){
       <label><input type="radio" name="rfid_entry_sticker" value="required"><span><strong>Required</strong>Every RFID entry also needs the pigeon's sticker. The entry cannot be saved without it.</span></label>
       <label><input type="radio" name="rfid_entry_sticker" value="optional"><span><strong>Optional</strong>An RFID entry can be saved without a sticker. A warning pops up first, because without a sticker the pigeon can only be clocked by its RFID tag (loft reader or phone).</span></label>
     </fieldset>
-    <p class="small">Sticker entries and ring-number-only birds always need their sticker.</p>
   </section>
   <section class="panel settings-panel"><h3>Loading form</h3>
-    <p class="small">Race entries → Scan race sheet → <strong>Print loading form</strong> prints the club's loading form with these boxes, one character per box. All the club's remarks (Entry remarks) are printed as tick boxes.</p>
     ${club&&!('form_member_boxes' in club)?'<div class="notice error">Loading form settings are not set up yet. Run <strong>avilonx-update.sql</strong> in the Supabase SQL Editor.</div>':''}
     <div class="settings-boxes" ${club&&'form_member_boxes' in club?'':'hidden'}>
       <label class="field"><span>Member ID boxes</span><input type="number" min="1" max="8" step="1" inputmode="numeric" name="form_member_boxes" value="${club?.form_member_boxes??5}"></label>
-      <label class="field"><span>Pigeon I.D: letter boxes</span><input type="number" min="0" max="8" step="1" inputmode="numeric" name="form_prefix_boxes" value="${club?.form_prefix_boxes??6}"><small class="small">0 = no letters line</small></label>
+      <label class="field"><span>Pigeon I.D: letter boxes</span><input type="number" min="0" max="8" step="1" inputmode="numeric" name="form_prefix_boxes" value="${club?.form_prefix_boxes??6}"></label>
       <label class="field"><span>Pigeon I.D: number boxes</span><input type="number" min="1" max="10" step="1" inputmode="numeric" name="form_number_boxes" value="${club?.form_number_boxes??8}"></label>
     </div>
-    <p class="small">Changed these? Print the forms again.</p>
   </section>
   <section class="panel settings-panel"><h3>Accounts</h3>
     ${club&&!('single_device' in club)?'<div class="notice error">One device per account is not set up yet. Run <strong>avilonx-update.sql</strong> in the Supabase SQL Editor.</div>':''}

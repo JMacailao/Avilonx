@@ -40,11 +40,11 @@ export async function mountJoinRequests(panel, { onApproved = () => {}, onCount 
   const list = error ? [] : (data?.requests || []);
   onCount(list.length);
   if (!list.length) {
-    panel.innerHTML = `<div class="panel-heading"><div class="join-head"><h3>Member requests</h3><p class="small">Members of other clubs who want to race with your club appear here.</p></div></div><p class="join-empty">${error ? 'Member requests are not set up yet. Run avilonx-update.sql.' : 'No requests right now.'}</p>`;
+    panel.innerHTML = `<div class="panel-heading"><div class="join-head"><h3>Member requests</h3></div></div><p class="join-empty">${error ? 'Member requests are not set up yet. Run avilonx-update.sql.' : 'No requests right now.'}</p>`;
     return;
   }
   let next = Number(data.next_member_no) || 1;
-  panel.innerHTML = `<div class="panel-heading"><div class="join-head"><h3>Member requests</h3><p class="small">Members of other clubs who want to race with your club.</p></div><span class="count-pill">${list.length} waiting</span></div>
+  panel.innerHTML = `<div class="panel-heading"><div class="join-head"><h3>Member requests</h3></div><span class="count-pill">${list.length} waiting</span></div>
     <div class="join-bar"><label class="join-all"><input type="checkbox" data-join-all> Select all</label>
       <button class="button primary" type="button" data-join-approve disabled>Approve selected</button>
       <button class="button secondary" type="button" data-join-decline disabled>Decline selected</button></div>

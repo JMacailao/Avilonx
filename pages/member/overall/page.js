@@ -12,7 +12,7 @@ const NOTES = { 'not raced yet': 'Not raced yet', 'not entered': 'Not entered', 
 const KEY = 'avilonx.memberOverall';
 
 export async function render(view) {
-  view.innerHTML = `<div class="split-heading"><div><h2>Overall results</h2><p class="small">Your birds' rank in your clubs' overall categories (SUPERSET, knockouts and others), counted over several races.</p></div></div>
+  view.innerHTML = `<div class="split-heading"><div><h2>Overall results</h2></div></div>
     <section class="panel my-overall">
       <div class="my-overall-bar">
         <label class="field"><span>Category</span><select data-mo-pick><option value="">Loading…</option></select></label>

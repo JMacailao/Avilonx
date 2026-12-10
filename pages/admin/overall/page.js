@@ -28,7 +28,7 @@ function pointsModeOf(laps) {
 }
 
 export async function render(view) {
-  view.innerHTML = `<div class="split-heading"><div><h2>Overall results</h2><p class="small">Combine laps into one standing: each bird (loft name + ring) earns the lap's points and speed when it clocks at or above the lap's minimum speed. Make the category here, then link its remark on <a href="${REMARKS_PAGE}">Entry remarks</a> (for example SS → SUPERSET).</p></div>
+  view.innerHTML = `<div class="split-heading"><div><h2>Overall results</h2></div>
     <div class="results-actions"><label class="field"><span>Category</span><select data-ov-pick></select></label><button class="button secondary" type="button" data-ov-new>New category</button></div></div>
     <section class="panel overall-editor" data-ov-editor hidden></section>
     <section class="panel" data-ov-results><p class="small">Loading…</p></section>`;
@@ -47,7 +47,7 @@ export async function render(view) {
     current = categories.find(c => c.id === selectId) || categories[0] || null;
     if (current) pick.value = String(current.id);
     if (current) { showEditor(current); await compute(); }
-    else { showEditor(null); out.innerHTML = `<p class="small">No categories yet. Create one, for example <strong>SUPERSET</strong> with 5 laps and a minimum speed of 700 m/min, then link the remark <strong>SS</strong> to it on <a href="${REMARKS_PAGE}">Entry remarks</a>. Leave the races on Auto: the races where you tick SS on Race entries become Lap 1, Lap 2… in date order.</p>`; }
+    else { showEditor(null); out.innerHTML = `<p class="small">No categories yet.</p>`; }
   };
 
   const raceOptions = selected => `<option value="" ${selected ? '' : 'selected'}>Auto (from Race entries)</option>${races.map(r => `<option value="${r.id}" ${String(r.id) === String(selected) ? 'selected' : ''}>${escapeHTML(r.name)}${r.lap ? ` · lap ${r.lap}` : ''}${r.is_practice ? ' (practice)' : ''}</option>`).join('')}`;
@@ -71,11 +71,11 @@ export async function render(view) {
         <div class="overall-fields">
           <label class="field"><span>Category name</span><input name="name" required maxlength="80" placeholder="SUPERSET" value="${escapeHTML(fields.name)}"></label>
           <div class="field overall-remark" data-ov-remark><span>Entry remark</span>${cat?.remark_label
-            ? `<p><strong class="overall-remark-code">${escapeHTML(cat.remark_label)}</strong> 🏆 birds entered with ${escapeHTML(cat.remark_label)} count.${cat.remark_hidden ? ' <span class="tag closed">Hidden on Race entries</span>' : ''}</p><small>Change it on <a href="${REMARKS_PAGE}">Entry remarks</a>.</small>`
-            : `<p class="overall-remark-none">${cat ? 'Not linked yet: no bird counts.' : 'Linked after saving.'}</p><small>${cat ? `Link one on <a href="${REMARKS_PAGE}">Entry remarks</a> (for example SS → ${escapeHTML(cat.name)}).` : 'Save the category, then link its remark on Entry remarks.'}</small>`}</div>
+            ? `<p><strong class="overall-remark-code">${escapeHTML(cat.remark_label)}</strong> 🏆 birds entered with ${escapeHTML(cat.remark_label)} count.${cat.remark_hidden ? ' <span class="tag closed">Hidden on Race entries</span>' : ''}</p>`
+            : `<p class="overall-remark-none">${cat ? 'Not linked yet: no bird counts.' : 'Linked after saving.'}</p>`}</div>
           <label class="field"><span>Type</span><select name="kind"><option value="standard" ${fields.kind !== 'knockout' ? 'selected' : ''}>Standard (points)</option><option value="knockout" ${fields.kind === 'knockout' ? 'selected' : ''}>Knockout (below the minimum = K.O.)</option></select></label>
-          <label class="field"><span>Number of laps</span><input name="nlaps" type="number" min="1" max="20" step="1" value="${laps.length}"><small>Laps on Auto take the races where birds are entered with the remark, in date order.</small></label>
-          <label class="field"><span>Minimum speed (all laps) · m/min</span><input name="pmin" type="number" min="0" max="5000" step="any" placeholder="different per lap" value="${escapeHTML(fields.min)}"><small>Fills every lap; change one lap below if needed.</small></label>
+          <label class="field"><span>Number of laps</span><input name="nlaps" type="number" min="1" max="20" step="1" value="${laps.length}"></label>
+          <label class="field"><span>Minimum speed (all laps) · m/min</span><input name="pmin" type="number" min="0" max="5000" step="any" placeholder="different per lap" value="${escapeHTML(fields.min)}"></label>
         </div>
         <fieldset class="overall-points" data-points-mode>
           <legend>Points per lap</legend>
@@ -87,7 +87,7 @@ export async function render(view) {
           <label class="field" data-pstep ${fields.mode === 'increase' ? '' : 'hidden'}><span>Add each lap</span><input name="pstep" type="number" min="0" max="10" step="any" value="${escapeHTML(String(fields.step))}"></label>
         </fieldset>
         <div class="table-scroll"><table class="overall-laps"><thead><tr><th>Lap</th><th>Race</th><th>Minimum speed · m/min</th><th>Points</th><th></th></tr></thead><tbody>
-          ${laps.map((l, i) => `<tr data-lap="${i}"><td>${i + 1}</td><td><select data-lap-race>${raceOptions(l.race_id)}</select>${!l.race_id ? `<small class="overall-auto-race" data-lap-auto>${autoRace(i) ? `→ ${escapeHTML(autoRace(i).race_name)} (from Race entries)` : `The ${i ? 'next' : 'first'} race where you tick ${escapeHTML(cat?.remark_label || 'the remark')} on Race entries`}</small>` : ''}</td><td><input data-lap-cutoff type="number" min="0" step="any" value="${escapeHTML(String(l.cutoff))}"></td><td><input data-lap-points type="number" min="0" step="any" value="${escapeHTML(String(l.points))}"></td><td><button class="button secondary small" type="button" data-lap-remove ${laps.length < 2 ? 'disabled' : ''}>Remove</button></td></tr>`).join('')}
+          ${laps.map((l, i) => `<tr data-lap="${i}"><td>${i + 1}</td><td><select data-lap-race>${raceOptions(l.race_id)}</select>${!l.race_id && autoRace(i) ? `<small class="overall-auto-race" data-lap-auto>→ ${escapeHTML(autoRace(i).race_name)}</small>` : ''}</td><td><input data-lap-cutoff type="number" min="0" step="any" value="${escapeHTML(String(l.cutoff))}"></td><td><input data-lap-points type="number" min="0" step="any" value="${escapeHTML(String(l.points))}"></td><td><button class="button secondary small" type="button" data-lap-remove ${laps.length < 2 ? 'disabled' : ''}>Remove</button></td></tr>`).join('')}
         </tbody></table></div>
         <div class="overall-buttons"><button class="button secondary" type="button" data-lap-add>Add lap</button><span class="spacer"></span>
           ${cat ? '<button class="button secondary danger-text" type="button" data-ov-delete>Delete category</button>' : ''}
@@ -180,15 +180,14 @@ export async function render(view) {
 
   // Why no bird is listed: no entries yet, or the entries carry other codes.
   function emptyHint(r) {
-    if (!r.entry_code) return `<div class="notice" role="status" data-ov-empty><p><strong>No entry remark is linked to ${escapeHTML(r.category.name)} yet.</strong></p><p class="small">On <a href="${REMARKS_PAGE}">Entry remarks</a>, choose ${escapeHTML(r.category.name)} next to the remark that marks its birds (for example SS). Birds entered with it then count here.</p></div>`;
+    if (!r.entry_code) return `<div class="notice" role="status" data-ov-empty><p><strong>No entry remark is linked to ${escapeHTML(r.category.name)} yet.</strong></p></div>`;
     const code = escapeHTML(r.category.remark_label || r.entry_code);
     const entries = r.laps.reduce((n, l) => n + (l.entries || 0), 0);
     if (!entries) return `<p class="small">No entries in these laps yet.</p>`;
     const codes = {};
     r.laps.forEach(l => Object.entries(l.codes || {}).forEach(([c, n]) => { codes[c] = (codes[c] || 0) + n; }));
     const list = Object.entries(codes).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([c, n]) => `<strong>${escapeHTML(c)}</strong> (${n})`).join(', ');
-    return `<div class="notice" role="status" data-ov-empty><p><strong>No entry has the code ${code}.</strong> These laps have ${entries} ${entries === 1 ? 'entry' : 'entries'}${list ? `, with the codes ${list}` : ', and none has an entry code'}.</p>
-      <p class="small">A bird counts when its entry remarks include ${code} (for example ${code} or CR/${code}). Tick ${code} on Race entries before the race is released, or link one of the remarks listed above to this category on <a href="${REMARKS_PAGE}">Entry remarks</a>.</p></div>`;
+    return `<div class="notice" role="status" data-ov-empty><p><strong>No entry has the code ${code}.</strong> These laps have ${entries} ${entries === 1 ? 'entry' : 'entries'}${list ? `, with the codes ${list}` : ', and none has an entry code'}.</p></div>`;
   }
 
   async function exportExcel() {
