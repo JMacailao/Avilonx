@@ -32,29 +32,28 @@ export async function render(view) {
     draw();
   }
 
-  function card(r) {
+  function row(r) {
     const [cls, text] = PILL[r.status] || ['', r.status];
     const member = [r.member_no, r.member_name].filter(Boolean).join(' · ');
     const birdNote = r.needs_bird && r.status === 'pending'
-      ? `<p class="small ${r.bird_found ? '' : 'error-text'}">${r.bird_found ? 'Bonded birds only: the member\'s bird with this ring is used.' : `Bonded birds only: bond ${escapeHTML(r.pigeon_ring || 'this bird')} to this member on Band Assignments first, then accept.`}</p>` : '';
-    return `<article class="cs-card is-${escapeHTML(r.status)}" data-se-row="${r.id}">
-      <div class="cs-top"><div><b>${escapeHTML(r.pigeon_ring || '—')}</b><span>${escapeHTML(member || '—')}${r.loft_name ? ` · ${escapeHTML(r.loft_name)}` : ''}</span></div><span class="pc-pill ${cls}">${escapeHTML(text)}</span></div>
-      <p class="cs-race">For <b>${escapeHTML(r.race_name)}</b>${r.release_location ? ` · ${escapeHTML(r.release_location)}` : ''}${r.release_at_utc ? ` · release ${escapeHTML(formatDate(r.release_at_utc))}` : ''}</p>
-      <dl class="cs-compare">
-        <div><dt>Sent by</dt><dd>${escapeHTML(r.from_club)}<small>${escapeHTML(r.from_race || '')}${r.sent_by ? ` · ${escapeHTML(r.sent_by)}` : ''}</small></dd></div>
-        <div><dt>Sticker</dt><dd><code class="cs-code">${escapeHTML(r.barcode || '—')}</code></dd></div>
-        <div><dt>Sent</dt><dd>${escapeHTML(formatDateSeconds(r.created_at))}</dd></div>
-      </dl>${birdNote}
-      ${r.status === 'pending' ? `<div class="cs-actions"><button class="button primary" type="button" data-se-accept="${r.id}">Accept</button><button class="button secondary cs-danger" type="button" data-se-decline="${r.id}">Decline</button></div>
-        <div class="cs-reject" data-se-decline-box="${r.id}" hidden><label class="field"><span>Reason (the sending club sees it)</span><input type="text" maxlength="300" data-se-reason placeholder="For example: not a member here this season"></label>
-        <div class="cs-actions"><button class="button secondary cs-danger" type="button" data-se-decline-confirm="${r.id}">Decline</button><button class="button" type="button" data-se-decline-cancel="${r.id}">Cancel</button></div></div>`
-      : `<p class="small cs-decided">${escapeHTML(text.replace(/^[✓✗] /, ''))}${r.decided_by ? ` by ${escapeHTML(r.decided_by)}` : ''}${r.decided_at ? ` · ${escapeHTML(formatDateSeconds(r.decided_at))}` : ''}${r.reason ? ` · ${escapeHTML(r.reason)}` : ''}${r.status === 'expired' ? ' · the race was released or closed before it was accepted' : ''}</p>`}
-    </article>`;
+      ? `<small class="${r.bird_found ? '' : 'error-text'}">${r.bird_found ? 'Bonded: the member\'s bird with this ring is used.' : `Bond ${escapeHTML(r.pigeon_ring || 'this bird')} to this member on Band Assignments first.`}</small>` : '';
+    const decided = `${r.decided_by ? `by ${escapeHTML(r.decided_by)}` : ''}${r.decided_at ? `${r.decided_by ? ' · ' : ''}${escapeHTML(formatDateSeconds(r.decided_at))}` : ''}${r.reason ? `<small>${escapeHTML(r.reason)}</small>` : ''}${r.status === 'expired' ? '<small>Race released or closed first</small>' : ''}`;
+    const actions = r.status === 'pending'
+      ? `<span class="se-act" data-se-acts="${r.id}"><button class="text-button" type="button" data-se-accept="${r.id}">Accept</button><button class="text-button danger-text" type="button" data-se-decline="${r.id}">Decline</button></span>
+        <span class="se-decline" data-se-decline-box="${r.id}" hidden><input type="text" maxlength="300" data-se-reason aria-label="Reason (the sending club sees it)" placeholder="Reason (the sending club sees it)"><button class="text-button danger-text" type="button" data-se-decline-confirm="${r.id}">Decline</button><button class="text-button" type="button" data-se-decline-cancel="${r.id}">Cancel</button></span>`
+      : decided || '—';
+    return `<tr class="se-row is-${escapeHTML(r.status)}" data-se-row="${r.id}">
+      <td class="se-bird"><b>${escapeHTML(r.pigeon_ring || '—')}</b> <code class="cs-code">${escapeHTML(r.barcode || '—')}</code><small>${escapeHTML(member || '—')}${r.loft_name ? ` · ${escapeHTML(r.loft_name)}` : ''}</small>${birdNote}</td>
+      <td class="se-race">${escapeHTML(r.race_name)}<small>${r.release_at_utc ? `release ${escapeHTML(formatDate(r.release_at_utc))}` : escapeHTML(r.release_location || '')}</small></td>
+      <td class="se-from">${escapeHTML(r.from_club)}<small>${escapeHTML(r.from_race || '')}${r.sent_by ? ` · ${escapeHTML(r.sent_by)}` : ''} · ${escapeHTML(formatDateSeconds(r.created_at))}</small></td>
+      <td class="se-status"><span class="pc-pill ${cls}">${escapeHTML(text)}</span></td>
+      <td class="${r.status === 'pending' ? 'se-actions' : 'se-decided'}">${actions}</td>
+    </tr>`;
   }
 
   function draw() {
     acceptAll.hidden = !(status === 'pending' && rows.length > 1);
-    out.innerHTML = rows.length ? `<div class="cs-list">${rows.map(card).join('')}</div>`
+    out.innerHTML = rows.length ? `<div class="se-list"><table class="se-table"><thead><tr><th>Bird and member</th><th>For race</th><th>Sent by</th><th>Status</th><th>${status === 'pending' ? 'Actions' : 'Decided'}</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>`
       : `<div class="result-cards-empty" data-se-empty><p><strong>${status === 'pending' ? 'Nothing waiting.' : `No ${TABS.find(t => t[0] === status)[1].toLowerCase()} entries.`}</strong></p>${status === 'pending' ? '<p class="small">When another club sends an entry of one of your members with Also join, it shows here.</p>' : ''}</div>`;
   }
 
@@ -69,10 +68,10 @@ export async function render(view) {
   out.addEventListener('click', event => {
     const t = event.target.closest('button');
     if (!t) return;
-    const box = id => out.querySelector(`[data-se-decline-box="${id}"]`);
+    const box = id => out.querySelector(`[data-se-decline-box="${id}"]`), acts = id => out.querySelector(`[data-se-acts="${id}"]`);
     if (t.dataset.seAccept) decide([Number(t.dataset.seAccept)], true);
-    else if (t.dataset.seDecline) { const b = box(t.dataset.seDecline); b.hidden = false; t.closest('.cs-actions').hidden = true; b.querySelector('[data-se-reason]').focus(); }
-    else if (t.dataset.seDeclineCancel) { const b = box(t.dataset.seDeclineCancel); b.hidden = true; b.previousElementSibling.hidden = false; }
+    else if (t.dataset.seDecline) { const b = box(t.dataset.seDecline); b.hidden = false; acts(t.dataset.seDecline).hidden = true; b.querySelector('[data-se-reason]').focus(); }
+    else if (t.dataset.seDeclineCancel) { const b = box(t.dataset.seDeclineCancel); b.hidden = true; acts(t.dataset.seDeclineCancel).hidden = false; }
     else if (t.dataset.seDeclineConfirm) {
       const input = box(t.dataset.seDeclineConfirm).querySelector('[data-se-reason]');
       if (!input.value.trim()) { input.focus(); input.setAttribute('aria-invalid', 'true'); return; }
