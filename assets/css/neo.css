@@ -666,3 +666,33 @@ html body .tb-search input{border:0!important;border-radius:0!important;backgrou
    background replaces the icon): the text starts at the normal place. The icons are
    beside the labels instead (Filter results). */
 html body :is(.result-filters-card .entries-options-row select,.entries-ic-person select,.entries-ic-ring input,.entries-ic-trophy select,.entries-ic-flag select,.entries-ic-layers select,.entries-reader input[name=barcode],.entries-head select){padding-left:12px!important}
+
+/* ---- Form controls: the look ----
+   Fields belong to the same family as the buttons: a 2px ink outline, and the field
+   being typed in gets the buttons' solid offset shadow, in blue, with its label.
+   Dashed outline = cannot be changed here. Red outline = needs fixing. */
+html body{--ctl-line:var(--neo-ink);--ctl-active:var(--neo-blue);--ctl-fixed-bg:#F1F3F7;--ctl-fixed-ink:#5B6478;--ctl-bad:var(--neo-bad,#EF233C)}
+html body :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[type=submit],[type=button],[type=image],[type=reset],[type=hidden]),select,textarea):not(.tb-search *,.cbx-search *,.scan-send-field *,.usb-input *,.public-results-sort *,.input-unit *){border:2px solid var(--ctl-line)!important;background-color:#fff!important;color:var(--neo-ink);font-variant-numeric:tabular-nums;transition:box-shadow .12s ease-out,border-color .12s ease-out}
+/* The field in use */
+html body :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[type=submit],[type=button],[type=image],[type=reset],[type=hidden]),select,textarea):not(.tb-search *,.cbx-search *,.scan-send-field *,.usb-input *,.public-results-sort *,.input-unit *):focus{border-color:var(--ctl-active)!important;box-shadow:3px 3px 0 var(--ctl-active)!important;outline:none}
+html body :is(.field,label):focus-within>:is(span:first-child,.field-label){color:var(--ctl-active)!important}
+html body :is(.field,label):focus-within>:is(span:first-child,.field-label) svg{color:var(--ctl-active)}
+/* Needs fixing */
+html body :is(input,select,textarea):is(:user-invalid,[aria-invalid="true"]):not(.tb-search *,.cbx-search *){border-color:var(--ctl-bad)!important}
+html body :is(input,select,textarea):is(:user-invalid,[aria-invalid="true"]):focus{box-shadow:3px 3px 0 var(--ctl-bad)!important}
+/* Cannot be changed here */
+html body :is(input:is(:disabled,[readonly]):not([type=checkbox],[type=radio],[type=file],[type=hidden]),select:disabled,textarea:is(:disabled,[readonly])):not(.tb-search *,.cbx-search *,.scan-send-field *){border-style:dashed!important;border-color:#9AA3B5!important;background-color:var(--ctl-fixed-bg)!important;color:var(--ctl-fixed-ink)!important;box-shadow:none!important;opacity:1}
+html body :is(input,select,textarea):disabled{cursor:not-allowed}
+html body .entries-expiry{min-height:var(--ctl-h);border:2px dashed #9AA3B5;border-radius:var(--ctl-r);background:var(--ctl-fixed-bg);color:var(--ctl-fixed-ink);font-size:var(--ctl-fs);font-weight:var(--ctl-fw)}
+/* One chevron for every dropdown, the same on every browser and phone */
+html body select:not([multiple],[size]):not(.tb-search *,.cbx-search *,.public-results-sort *){-webkit-appearance:none;appearance:none;padding-right:40px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111111' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 13px center!important;background-size:16px 16px!important}
+html body select:not([multiple],[size]):focus{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230045FF' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")!important}
+html body select:disabled{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239AA3B5' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")!important}
+html body select::-ms-expand{display:none}
+/* Number boxes: no tiny spinner arrows (the keyboard arrows still work) */
+html body input[type=number]{-moz-appearance:textfield;appearance:textfield}
+html body input[type=number]::-webkit-inner-spin-button,html body input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+html body :is(input,textarea)::placeholder{color:#6B7385!important;font-weight:500;opacity:1}
+@media (prefers-reduced-motion:reduce){html body :is(input,select,textarea){transition:none!important}}
+/* Text boxes and dropdowns show focus with their blue outline and shadow (above), not the orange ring. */
+html body :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[type=submit],[type=button],[type=image],[type=reset],[type=hidden]),select,textarea):not(.tb-search *,.cbx-search *,.scan-send-field *,.usb-input *,.public-results-sort *,.input-unit *):focus-visible{outline:none!important}
