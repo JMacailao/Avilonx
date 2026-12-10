@@ -5,7 +5,7 @@
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://127.0.0.1:8090';
 const PAGES = {
-  admin: ['admin/dashboard', 'admin/raceday', 'admin/members', 'admin/birds', 'admin/race-points', 'admin/coordinates', 'admin/races', 'admin/entries', 'admin/remarks', 'admin/clocking', 'admin/check-sticker', 'admin/showup', 'admin/readers', 'admin/results', 'admin/overall', 'admin/history', 'admin/users', 'admin/settings', 'admin/billing'],
+  admin: ['admin/dashboard', 'admin/raceday', 'admin/members', 'admin/birds', 'admin/race-points', 'admin/coordinates', 'admin/races', 'admin/entries', 'admin/shared-entries', 'admin/remarks', 'admin/clocking', 'admin/check-sticker', 'admin/showup', 'admin/readers', 'admin/results', 'admin/overall', 'admin/history', 'admin/users', 'admin/settings', 'admin/billing'],
   member: ['member/dashboard', 'member/history', 'member/clocking', 'member/pigeons', 'member/coordinates', 'member/results', 'member/overall', 'member/settings'],
   superadmin: ['superadmin/clubs', 'superadmin/stickers/register', 'superadmin/nfc', 'superadmin/readers', 'superadmin/stickers/generate', 'superadmin/billing', 'superadmin/setup'],
 };
@@ -312,6 +312,27 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         // The public results: one club at a time, chosen in a club list.
         if (!(await page.locator('[data-member-public-results] select').count())) failures.push(`${name}: public results have no club list`);
         if (count !== 2 || !/Mayma Club/i.test(first) || !/2 of 2/.test(first) || /Lipa Derby/.test(first) || /Fast/.test(first)) failures.push(`${name}: my results per club (${count} sections; ${first})`);
+      }
+      // Shared entries (tests/api.cjs: club 1 sent Ana's birds to club 2; nothing sent to club 1).
+      if (name === 'admin/shared-entries') {
+        const empty = await page.locator('[data-se-empty]').innerText({ timeout: 5000 }).catch(() => '');
+        if (!/Nothing waiting/.test(empty)) failures.push(`${name}: Waiting should be empty (${empty})`);
+        if (!(await page.locator('[data-se-allow]').isChecked())) failures.push(`${name}: Take entries from other clubs should be On`);
+        if (!(await page.locator('a.nav-link[href*="shared-entries"]').count())) failures.push(`${name}: not in the menu`);
+      }
+      if (name === 'admin/entries') {
+        // The sends of Share Race A, in the Also join column; the Also join box for Ana.
+        const shareRace = await page.$eval('#entry-race', sel => [...sel.options].find(o => /Share Race A/.test(o.textContent))?.value).catch(() => null);
+        if (shareRace) {
+          await page.selectOption('#entry-race', shareRace);
+          await page.waitForFunction(() => /Joined: Other Club/.test(document.querySelector('[data-registered-entries]')?.textContent || ''), null, { timeout: 8000 }).catch(() => {});
+          const cells = await page.locator('[data-registered-entries]').innerText().catch(() => '');
+          if (!/Joined: Other Club · Share Race B/.test(cells) || !/Declined: Other Club/.test(cells) || !/Not a member here this season/.test(cells)) failures.push(`${name}: Also join column (${cells.replace(/\s+/g, ' ').slice(0, 400)})`);
+        } else failures.push(`${name}: Share Race A not in the race list`);
+        await page.selectOption('#entry-form [name=member_id]', '1');
+        await page.waitForSelector('[data-also-join]:not([hidden])', { timeout: 8000 }).catch(() => {});
+        const box = await page.locator('[data-also-join]').innerText().catch(() => '');
+        if (!/Also join/.test(box) || !/Other Club/.test(box) || !/Share Race B2/.test(box)) failures.push(`${name}: Also join box for Ana (${box.replace(/\s+/g, ' ')})`);
       }
       // Check sticker (left by tests/api.cjs: one accepted, one rejected, none waiting).
       if (name === 'admin/check-sticker') {

@@ -2512,3 +2512,6 @@ details.race-summary>summary::after{position:absolute;right:0;top:2px;margin:0}
 .overall-points [hidden]{display:none!important}
 @media (max-width:720px){.overall-points{grid-template-columns:minmax(0,1fr)}}
 .sticker-pad-same{grid-column:1/-1;display:flex;gap:8px;align-items:center;font-size:13px;font-weight:600}
+/* Shared entries: "Also join" on Race entries (pages/admin/entries/also-join.js). */
+.also-join{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.also-join-head{margin:0 0 6px}.also-join-head .small{display:block}
+.also-join-club{border:1px solid #cfe0f7;border-radius:12px;padding:.4rem .8rem .7rem;margin:.5rem 0;min-width:0}.also-join-club legend{font-weight:700;padding:0 .3rem}.also-join-cell .tag{display:inline-block;margin:.1rem 0;white-space:normal}

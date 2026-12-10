@@ -70,7 +70,7 @@ function adminNav(active,canManageAccounts) {
   return navGroups([
     ['',[['overview','Overview','pages/admin/dashboard/index.html','home']]],
     ['Club directory',[['members','Members','pages/admin/members/index.html','user'],['birds','Band Assignments','pages/admin/birds/index.html','bird']]],
-    ['Race setup',[['race-points','Race points','pages/admin/race-points/index.html','target'],['coordinates','My coordinates','pages/admin/coordinates/index.html','pin'],['races','Races','pages/admin/races/index.html','clock'],['entries','Race entries','pages/admin/entries/index.html','list'],['remarks','Entry remarks','pages/admin/remarks/index.html','check']]],
+    ['Race setup',[['race-points','Race points','pages/admin/race-points/index.html','target'],['coordinates','My coordinates','pages/admin/coordinates/index.html','pin'],['races','Races','pages/admin/races/index.html','clock'],['entries','Race entries','pages/admin/entries/index.html','list'],['shared-entries','Shared entries','pages/admin/shared-entries/index.html','users'],['remarks','Entry remarks','pages/admin/remarks/index.html','check']]],
     ['Race day operations',[['raceday','Race day','pages/admin/raceday/index.html','raceday'],['clocking','Clocking','pages/admin/clocking/index.html','clocking'],['check-sticker','Check sticker','pages/admin/check-sticker/index.html','sticker'],['showup','Show up','pages/admin/showup/index.html','tick'],['readers','RFID readers','pages/admin/readers/index.html','wifi'],['results','Results','pages/admin/results/index.html','trend'],['overall','Overall results','pages/admin/overall/index.html','trend']]],
     ['Administration',[['history','Change history','pages/admin/history/index.html','history'],...(canManageAccounts?[['users','Team accounts','pages/admin/users/index.html','users'],['settings','Club settings','pages/admin/settings/index.html','settings'],['billing','Billing','pages/admin/billing/index.html','bill']]:[])]]
   ],active);
@@ -106,7 +106,7 @@ async function guard(role,active) {
     document.querySelector('#menu-toggle').onclick=()=>setMenu(!body.classList.contains('nav-open'));document.querySelector('#nav-backdrop').onclick=()=>setMenu(false);document.querySelector('[data-open-menu]')?.addEventListener('click',()=>setMenu(!body.classList.contains('nav-open')));document.querySelector('#sign-out').addEventListener('click',async(event)=>{const button=event.currentTarget;if(button.disabled)return;forgetRoute();button.disabled=true;button.setAttribute('aria-busy','true');button.querySelector('.nav-icon').textContent='…';try{await Promise.race([releaseDevice().then(signOutUser),new Promise(resolve=>setTimeout(resolve,1800))]);}catch(error){console.warn('Supabase local sign-out failed; redirecting to sign-in:',error);}finally{location.replace(url('pages/login/index.html'));}});
     // Scans kept with no signal (Clocking): sent from any page once the server answers.
     if(role==='member'){window.addEventListener('avilonx:offline-queue',e=>{const sent=e.detail?.answers;if(sent?.length&&body.dataset.view!=='member-clocking')message(`Sent from this device: ${sent.map(describeScan).join(' · ')}`,sent.every(x=>x.status==='accepted'||x.status==='duplicate')?'success':'error');});startOfflineSender(identity.profile.id);}
-    if(role==='admin'){mountToolbar(identity);showCheckStickerBadge();}bindLanguageSwitch(document.querySelector('#app-shell'));bindAppUpdateButton(document.querySelector('#app-shell'));showClubLogo(identity.club?.logo_path);startTranslation();
+    if(role==='admin'){mountToolbar(identity);showCheckStickerBadge();showSharedEntriesBadge();}bindLanguageSwitch(document.querySelector('#app-shell'));bindAppUpdateButton(document.querySelector('#app-shell'));showClubLogo(identity.club?.logo_path);startTranslation();
     return identity;
   } catch(error){fail(error);return null;}
 }
@@ -114,6 +114,16 @@ async function guard(role,active) {
 // The number of birds saved with Check sticker that the club has not checked yet, next
 // to Check sticker in the menu (refreshed by the page after Accept / Reject).
 window.addEventListener('avilonx:check-sticker-changed',()=>showCheckStickerBadge());
+// Entries other clubs sent here (Shared entries) that are waiting for this club.
+window.addEventListener('avilonx:shared-entries-changed',()=>showSharedEntriesBadge());
+async function showSharedEntriesBadge(){
+  try{
+    const {data,error}=await supabase.rpc('admin_entry_shares_waiting');if(error)return;
+    document.querySelectorAll('a.nav-link[href*="shared-entries"]').forEach(a=>{let b=a.querySelector('[data-share-badge]');
+      if(!data){b?.remove();return;}if(!b){b=document.createElement('span');b.className='nav-badge';b.dataset.shareBadge='';a.append(b);}
+      b.textContent=String(data);b.title=`${data} waiting`;});
+  }catch{/* shared entries not set up */}
+}
 async function showCheckStickerBadge(){
   try{
     const {data,error}=await supabase.rpc('admin_check_sticker_waiting');if(error)return;
@@ -145,6 +155,7 @@ async function renderPage(view,role,identity,page=body.dataset.view,setCleanup=f
   else if(page==='bird-bonding'&&role==='admin'){const pageModule=await import('../../pages/admin/birds/page.js');await pageModule.render(view,identity,setCleanup);}
   else if(page==='entry-remarks'&&role==='admin'){const pageModule=await import('../../pages/admin/remarks/page.js');await pageModule.render(view,identity);}
   else if(page==='rfid-readers'&&role==='admin'){const pageModule=await import('../../pages/admin/readers/page.js');await pageModule.render(view,identity,setCleanup);}
+  else if(page==='shared-entries'&&role==='admin'){const pageModule=await import('../../pages/admin/shared-entries/page.js');await pageModule.render(view);}
   else if(page==='check-sticker'&&role==='admin'){const pageModule=await import('../../pages/admin/check-sticker/page.js');await pageModule.render(view);}
   else if(page==='overall-results'&&role==='admin'){const pageModule=await import('../../pages/admin/overall/page.js');await pageModule.render(view);}
   else if(page==='results'&&role==='admin'){const pageModule=await import('../../pages/admin/results/page.js');await pageModule.render(view);}
@@ -280,6 +291,14 @@ const routes=[
     "view": "races",
     "role": "admin",
     "active": "races"
+  },
+  {
+    "path": "pages/admin/shared-entries/index.html",
+    "documentTitle": "Shared entries \u00b7 AvilonX Clocking",
+    "title": "Shared entries",
+    "view": "shared-entries",
+    "role": "admin",
+    "active": "shared-entries"
   },
   {
     "path": "pages/admin/check-sticker/index.html",

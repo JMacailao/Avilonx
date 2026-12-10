@@ -515,6 +515,24 @@ class Api {
   static Future<void> setCheckSticker(bool on) => Backend.rpc('admin_set_check_sticker', {'p_on': on});
   static Future<int> checkStickerWaiting() async => ((await Backend.rpc('admin_check_sticker_waiting')) as num?)?.toInt() ?? 0;
 
+  // ---- Shared entries ("Also join", api/lib/entry_shares.php) ----
+  /// The other clubs of this member that take shared entries, with their races open for entries.
+  static Future<List<Map<String, dynamic>>> shareTargets(int memberId) async =>
+      [for (final t in (await Backend.rpc('admin_entry_share_targets', {'p_member_id': memberId}) as List? ?? const [])) Map<String, dynamic>.from(t as Map)];
+  /// Send an entry to these races (the whole list: a waiting send left out is taken back).
+  static Future<Map<String, dynamic>> shareSend(int entryId, List<int> raceIds) async =>
+      Map<String, dynamic>.from(await Backend.rpc('admin_entry_share_send', {'p_entry_id': entryId, 'p_race_ids': raceIds}) as Map);
+  /// The sends of a race's entries (the sending club).
+  static Future<List<Map<String, dynamic>>> sharesOfRace(int raceId) async =>
+      [for (final s in (await Backend.rpc('admin_entry_shares_sent', {'p_race_id': raceId}) as List? ?? const [])) Map<String, dynamic>.from(s as Map)];
+  /// Entries other clubs sent here (the receiving club).
+  static Future<Map<String, dynamic>> sharesList(String status) async =>
+      Map<String, dynamic>.from(await Backend.rpc('admin_entry_shares_list', {'p_status': status}) as Map);
+  static Future<Map<String, dynamic>> sharesDecide(List<int> ids, bool accept, String reason) async =>
+      Map<String, dynamic>.from(await Backend.rpc('admin_entry_shares_decide', {'p_ids': ids, 'p_accept': accept, 'p_reason': reason}) as Map);
+  static Future<int> sharesWaiting() async => ((await Backend.rpc('admin_entry_shares_waiting')) as num?)?.toInt() ?? 0;
+  static Future<void> setSharedEntries(bool on) => Backend.rpc('admin_set_shared_entries', {'p_on': on});
+
   // ---- Member: Telegram clocking, loft readers ----
   static Future<Map<String, dynamic>> telegramStatus() async => Map<String, dynamic>.from(await Backend.rpc('member_telegram_status') as Map);
   static Future<String> telegramLink() async => '${((await Backend.rpc('member_telegram_link')) as Map)['url']}';

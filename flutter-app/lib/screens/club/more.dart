@@ -25,6 +25,7 @@ import 'points.dart';
 import 'readers.dart';
 import 'remarks.dart';
 import 'results_admin.dart';
+import 'shared_entries.dart';
 import 'showup.dart';
 import 'team.dart';
 
@@ -39,7 +40,7 @@ class ClubMoreScreen extends StatefulWidget {
 }
 
 class _ClubMoreScreenState extends State<ClubMoreScreen> {
-  int _waiting = 0, _checks = 0;
+  int _waiting = 0, _checks = 0, _shares = 0;
 
   @override
   void initState() {
@@ -53,6 +54,10 @@ class _ClubMoreScreenState extends State<ClubMoreScreen> {
       final n = await Api.checkStickerWaiting();
       if (mounted) setState(() => _checks = n);
     } catch (_) {/* older server: no Check sticker */}
+    try {
+      final n = await Api.sharesWaiting();
+      if (mounted) setState(() => _shares = n);
+    } catch (_) {/* older server: no shared entries */}
     if (!widget.profile.isAdmin) return;
     try {
       final n = ((await Api.joinRequests())['requests'] as List? ?? const []).length;
@@ -76,6 +81,7 @@ class _ClubMoreScreenState extends State<ClubMoreScreen> {
       'club-entries' => EntriesScreen(club: club),
       'club-showup' => Scaffold(body: ShowUpScreen(club: club)),
       'club-check-sticker' => CheckStickerScreen(club: club, admin: p.isAdmin),
+      'club-shared-entries' => SharedEntriesScreen(club: club, admin: p.isAdmin),
       'club-race-results' => Scaffold(body: ClubResultsScreen(club: club)),
       'club-join-requests' => JoinRequestsScreen(club: club),
       'club-birds' => BirdsScreen(club: club, clubId: p.clubId),
@@ -91,7 +97,7 @@ class _ClubMoreScreenState extends State<ClubMoreScreen> {
       _ => Scaffold(body: ResultsScreen(club: club, clubId: p.clubId)), // club-results
     };
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
-    if (key == 'club-join-requests' || key == 'club-check-sticker') _countRequests();
+    if (key == 'club-join-requests' || key == 'club-check-sticker' || key == 'club-shared-entries') _countRequests();
   }
 
   @override
@@ -118,7 +124,7 @@ class _ClubMoreScreenState extends State<ClubMoreScreen> {
                 ),
               ),
             ],
-            MenuGrid(groups: menuFor(clubMenu, admin: p.isAdmin), badges: {'club-join-requests': _waiting, 'club-check-sticker': _checks}, onOpen: _open),
+            MenuGrid(groups: menuFor(clubMenu, admin: p.isAdmin), badges: {'club-join-requests': _waiting, 'club-check-sticker': _checks, 'club-shared-entries': _shares}, onOpen: _open),
             const SizedBox(height: 18),
             SectionCard(
               title: 'Signed in as ${p.username}',

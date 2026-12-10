@@ -27,6 +27,7 @@ const clubMenu = [
     MenuTile('club-entries', Icons.playlist_add_check, 'Race entries', 'Enter birds, remove entries'),
     MenuTile('club-scan-sheet', Icons.document_scanner_outlined, 'Scan race sheet', 'Photo of the loading form'),
     MenuTile('club-showup', Icons.verified_outlined, 'Show up', 'Verify clocked birds'),
+    MenuTile('club-shared-entries', Icons.call_split, 'Shared entries', 'Entries other clubs sent here'),
     MenuTile('club-check-sticker', Icons.rule, 'Check sticker', 'Codes that did not match'),
     MenuTile('club-race-results', Icons.leaderboard_outlined, 'Results', 'Ranking of each race'),
     MenuTile('club-overall', Icons.emoji_events_outlined, 'Overall results', 'Points over several laps'),

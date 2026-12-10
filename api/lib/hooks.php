@@ -274,6 +274,8 @@ function after_write(string $table, string $op, ?array $new, ?array $old, array 
         && (int)val('SELECT is_practice FROM races WHERE id = ?', [$old['race_id']]) === 1) {
         credits_charge_entry($new);
     }
+    // Shared entries ("Also join"): pending sends follow the entry they were sent from.
+    if ($table === 'race_entries' && ($op === 'update' || $op === 'delete')) entry_shares_after_entry_write($op, $new, $old);
     // Entered in a club's race: the member races there, so that club switches On.
     if ($table === 'race_entries' && ($op === 'insert' || ($op === 'update'
         && ((string)$new['race_id'] !== (string)$old['race_id'] || (string)$new['member_id'] !== (string)$old['member_id'])))) {

@@ -344,6 +344,65 @@ function client() {
   const inDerby3 = await scanIn('904904', derby3);
   check(inDerby3?.status === 'accepted' && inDerby3.race === 'Lipa Derby 3' && !inDerby3.also_clocked?.length, `chosen race: clocked there (${JSON.stringify(inDerby3)})`);
 
+  // Shared entries ("Also join"): club 1 enters Ana's bird once and sends it to her record in club 2.
+  for (const [code, num] of [['941941', '00000941'], ['942942', '00000942'], ['943943', '00000943']]) await sup.rpc('superadmin_register_sticker', { p_barcode_number: num, p_scratch_code: code });
+  const shareA = await raceAt(admin, 'Share Race A'), shareB = await raceAt(other, 'Share Race B'), shareB2 = await raceAt(other, 'Share Race B2');
+  const shareBonded = (await other.q('races', 'insert', { values: { name: 'Share Bonded', release_location: 'Lipa', release_latitude: 13.9, release_longitude: 121.1, status: 'draft', requires_bonding: true }, returning: 'id', single: 'single' })).data;
+  const sh1 = (await enter(admin, shareA, 1, 'PH-SH-1', '00000941')).data, sh2 = (await enter(admin, shareA, 1, 'PH-SH-2', '00000942')).data, sh3 = (await enter(admin, shareA, 1, 'PH-SH-3', '00000943')).data;
+  const targets = (await admin.rpc('admin_entry_share_targets', { p_member_id: 1 })).data || [];
+  const t2 = targets.find(t => t.club_name === 'Other Club');
+  check(t2 && t2.member_id === anaInClub2?.id && [shareB, shareB2, shareBonded].every(r => t2.races.some(x => x.id === r?.id)) && !targets.some(t => t.club_id === 1),
+    `Also join: the clubs and races of the same person (${JSON.stringify(targets)})`);
+  check(((await admin.rpc('admin_entry_share_targets', { p_member_id: stranger?.id })).error?.message || '').includes('member of this club'), 'Also join: only members of this club');
+  check((await member.rpc('admin_entry_share_send', { p_entry_id: sh1?.id, p_race_ids: [shareB?.id] })).error?.code === '42501', 'Also join: club accounts only');
+  check(/not in your club/.test((await other.rpc('admin_entry_share_send', { p_entry_id: sh1?.id, p_race_ids: [shareB?.id] })).error?.message || ''), "Also join: another club's entry cannot be sent");
+  check(/cannot be joined/.test((await admin.rpc('admin_entry_share_send', { p_entry_id: sh1?.id, p_race_ids: [shareA?.id] })).error?.message || ''), 'Also join: only the other clubs\' races');
+  const [o0share] = [await lastOf(other)];
+  const sent1 = (await admin.rpc('admin_entry_share_send', { p_entry_id: sh1?.id, p_race_ids: [shareB?.id, shareB2?.id] })).data;
+  check(sent1?.sent === 2 && sent1.shares.every(x => x.status === 'pending'), `Also join: sent to two races (${JSON.stringify(sent1)})`);
+  check((await newOf(other, o0share)).some(n => /Shared entry: PH-SH-1/.test(n.title)), 'Also join: the other club is notified');
+  check((await other.rpc('admin_entry_shares_waiting')).data === 2, 'Also join: two waiting in the other club');
+  // Leaving a race out of the list cancels that send; the same list twice sends nothing new.
+  const sent1b = (await admin.rpc('admin_entry_share_send', { p_entry_id: sh1?.id, p_race_ids: [shareB?.id] })).data;
+  check(sent1b?.sent === 0 && sent1b.kept === 1 && sent1b.cancelled === 1, `Also join: a race left out is cancelled (${JSON.stringify(sent1b)})`);
+  await admin.rpc('admin_entry_share_send', { p_entry_id: sh2?.id, p_race_ids: [shareB?.id] });
+  await admin.rpc('admin_entry_share_send', { p_entry_id: sh3?.id, p_race_ids: [shareBonded?.id] });
+  // A changed ring follows a pending send; a deleted entry cancels it.
+  await admin.q('race_entries', 'update', { values: { pigeon_ring: 'PH-SH-2X' }, filters: [['id', 'eq', sh2?.id]] });
+  const shInbox = (await other.rpc('admin_entry_shares_list', { p_status: 'pending' })).data;
+  const row1 = shInbox?.rows.find(r => r.pigeon_ring === 'PH-SH-1'), row2 = shInbox?.rows.find(r => r.pigeon_ring === 'PH-SH-2X'), row3 = shInbox?.rows.find(r => r.pigeon_ring === 'PH-SH-3');
+  check(shInbox?.accept === true && shInbox.counts.pending === 3 && row1?.from_club === 'Mayma Club' && row1.barcode === '00000941' && row1.member_id === anaInClub2?.id && row3?.needs_bird === true && row3.bird_found === false,
+    `Shared entries: the other club's list (${JSON.stringify(shInbox)})`);
+  check((await admin.rpc('admin_entry_shares_decide', { p_ids: [row1?.id], p_accept: true })).error, 'Shared entries: only the receiving club decides');
+  const creditB0 = (await other.rpc('club_credit_status')).data?.balance;
+  const acc = await other.rpc('admin_entry_shares_decide', { p_ids: [row1?.id], p_accept: true });
+  check(acc.data?.changed === 1, `Shared entries: accepted (${JSON.stringify(acc)})`);
+  const madeB = (await other.q('race_entries', 'select', { filters: [['race_id', 'eq', shareB?.id], ['barcode', 'eq', '00000941']] })).data?.[0];
+  check(madeB && madeB.member_id === anaInClub2?.id && madeB.pigeon_ring === 'PH-SH-1', `Shared entries: the entry is made in the other club (${JSON.stringify(madeB)})`);
+  check((await other.rpc('club_credit_status')).data?.balance === creditB0 - 5, 'Shared entries: the receiving club pays for the bird');
+  check(/bonded birds only/.test((await other.rpc('admin_entry_shares_decide', { p_ids: [row3?.id], p_accept: true })).error?.message || ''), 'Shared entries: a bonded race needs the bird bonded first');
+  check(/reason/.test((await other.rpc('admin_entry_shares_decide', { p_ids: [row2?.id], p_accept: false, p_reason: '' })).error?.message || ''), 'Shared entries: a decline needs a reason');
+  check((await other.rpc('admin_entry_shares_decide', { p_ids: [row2?.id], p_accept: false, p_reason: 'Not a member here this season' })).data?.changed === 1, 'Shared entries: declined');
+  const fromSide = (await admin.rpc('admin_entry_shares_sent', { p_race_id: shareA?.id })).data || [];
+  check(fromSide.find(x => x.entry_id === sh1?.id)?.status === 'accepted' && fromSide.find(x => x.entry_id === sh2?.id)?.reason === 'Not a member here this season'
+    && fromSide.find(x => x.entry_id === sh3?.id)?.status === 'pending', `Shared entries: the sending club sees each status (${JSON.stringify(fromSide)})`);
+  await admin.q('race_entries', 'delete', { filters: [['id', 'eq', sh3?.id]] });
+  check((await other.rpc('admin_entry_shares_waiting')).data === 0, 'Shared entries: a deleted entry cancels its send');
+  // A released race: the pending send lapses.
+  const shareLate = await raceAt(other, 'Share Late');
+  await admin.rpc('admin_entry_share_send', { p_entry_id: sh2?.id, p_race_ids: [shareLate?.id] });
+  await other.q('races', 'update', { values: { status: 'open', release_at_utc: pastAt }, filters: [['id', 'eq', shareLate?.id]] });
+  check((await other.rpc('admin_entry_shares_list', { p_status: 'expired' })).data?.rows?.some(r => r.race_name === 'Share Late'), 'Shared entries: lapsed when the race is released');
+  // One scan clocks the shared bird in both clubs.
+  await openRace(admin, shareA, pastAt); await openRace(other, shareB, pastAt);
+  const shScan = await scan('941941');
+  const shRaces = [shScan?.race, ...(shScan?.also_clocked || []).map(c => c.race)].sort();
+  check(shScan?.status === 'accepted' && JSON.stringify(shRaces) === JSON.stringify(['Share Race A', 'Share Race B']), `Shared entries: one scan clocks both races (${JSON.stringify(shScan)})`);
+  check((await member.rpc('admin_set_shared_entries', { p_on: false })).error?.code === '42501', 'Shared entries setting: club administrator only');
+  await other.rpc('admin_set_shared_entries', { p_on: false });
+  check(!((await admin.rpc('admin_entry_share_targets', { p_member_id: 1 })).data || []).some(t => t.club_name === 'Other Club'), 'Shared entries: a club that takes none is not offered');
+  await other.rpc('admin_set_shared_entries', { p_on: true });
+
   // Offline clocking: a scan kept on the phone with no signal is sent later with its scan time.
   for (const [code, num] of [['931931', '00000931'], ['932932', '00000932'], ['933933', '00000933'], ['934934', '00000934'], ['935935', '00000935'], ['936936', '00000936']]) await sup.rpc('superadmin_register_sticker', { p_barcode_number: num, p_scratch_code: code });
   const offRace = await raceAt(admin, 'Offline Race');

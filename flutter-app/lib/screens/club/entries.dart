@@ -23,6 +23,8 @@ class EntriesScreen extends StatefulWidget {
 
 class _EntriesScreenState extends State<EntriesScreen> {
   List<Map<String, dynamic>> _races = [], _entries = [], _members = [], _birds = [], _clocks = [], _laps = [];
+  /// Shared entries: this race's sends to other clubs, by entry id.
+  Map<int, List<Map<String, dynamic>>> _shares = {};
   List<String> _remarks = [];
   /// Remark (upper case) → the overall categories it is linked to.
   Map<String, String> _overallByRemark = {};
@@ -53,6 +55,7 @@ class _EntriesScreenState extends State<EntriesScreen> {
         Api.remarks().catchError((_) => <Map<String, dynamic>>[]),
         Api.overallCategories().catchError((_) => <Map<String, dynamic>>[]),
         _raceId == null ? Future.value(<Map<String, dynamic>>[]) : Api.raceOverallLaps(_raceId!).catchError((_) => <Map<String, dynamic>>[]),
+        _raceId == null ? Future.value(<Map<String, dynamic>>[]) : Api.sharesOfRace(_raceId!).catchError((_) => <Map<String, dynamic>>[]),
       ]);
       final remarkRows = extra[0] as List<Map<String, dynamic>>, cats = extra[1] as List<Map<String, dynamic>>;
       if (!mounted) return;
@@ -61,6 +64,10 @@ class _EntriesScreenState extends State<EntriesScreen> {
         _members = r[1];
         _birds = r[2];
         _entries = entries;
+        _shares = {};
+        for (final s in extra[3] as List<Map<String, dynamic>>) {
+          _shares.putIfAbsent((s['entry_id'] as num).toInt(), () => []).add(s);
+        }
         _clocks = clocks;
         _credit = credit;
         _remarks = [for (final o in remarkRows) if (o['is_active'] != false && o['is_active'] != 0) '${o['label']}'];
@@ -98,6 +105,56 @@ class _EntriesScreenState extends State<EntriesScreen> {
     try {
       await Api.deleteEntry((e['id'] as num).toInt());
       if (mounted) showMessage(context, 'Entry removed.');
+      _load();
+    } catch (error) {
+      if (mounted) showMessage(context, errorText(error), error: true);
+    }
+  }
+
+  /// Also join: tick the member's other clubs' races this entry is sent to.
+  Future<void> _alsoJoin(Map<String, dynamic> e) async {
+    final id = (e['id'] as num).toInt();
+    final List<Map<String, dynamic>> targets;
+    try {
+      targets = await Api.shareTargets((e['member_id'] as num).toInt());
+    } catch (error) {
+      if (mounted) showMessage(context, errorText(error), error: true);
+      return;
+    }
+    if (!mounted) return;
+    if (targets.isEmpty) {
+      return showMessage(context, 'This member is not in another club that takes shared entries, or that club has no race open for entries.');
+    }
+    final list = _shares[id] ?? const <Map<String, dynamic>>[];
+    final joined = {for (final s in list) if (s['status'] == 'accepted') (s['race_id'] as num).toInt()};
+    final picked = {for (final s in list) if (s['status'] == 'pending' || s['status'] == 'accepted') (s['race_id'] as num).toInt()};
+    final send = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => Padding(
+          padding: const EdgeInsets.all(16),
+          child: SingleChildScrollView(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              Text('Also join · ${e['pigeon_ring']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Text('Sticker ${e['barcode']}. The club of each race ticked gets this entry to accept: no second encoding there, and one scan clocks the bird in every race. Untick a waiting one to take it back.',
+                  style: const TextStyle(color: AvColors.muted)),
+              const SizedBox(height: 10),
+              AlsoJoinPicker(targets: targets, picked: picked, locked: joined, onChanged: () => set(() {})),
+              const SizedBox(height: 12),
+              FilledButton(key: const Key('also-join-send'), onPressed: () => Navigator.pop(c, true), child: const Text('Send')),
+            ]),
+          ),
+        ),
+      ),
+    );
+    if (send != true) return;
+    try {
+      final r = await Api.shareSend(id, [...{...picked, ...joined}]);
+      if (!mounted) return;
+      final sent = (r['sent'] as num?)?.toInt() ?? 0, back = (r['cancelled'] as num?)?.toInt() ?? 0;
+      showMessage(context, sent == 0 && back == 0 ? 'Nothing changed.' : [if (sent > 0) 'Sent to $sent race${sent == 1 ? '' : 's'}: waiting for that club to accept.', if (back > 0) '$back taken back.'].join(' '));
       _load();
     } catch (error) {
       if (mounted) showMessage(context, errorText(error), error: true);
@@ -169,7 +226,10 @@ class _EntriesScreenState extends State<EntriesScreen> {
                 if (entryRemarks(e['remarks']).isNotEmpty) entryRemarks(e['remarks']).join(', '),
                 if (e['barcode'] != null) 'Sticker ${e['barcode']}',
                 if (e['nfc_tag'] != null) 'Tag ${formatNfcUid('${e['nfc_tag']}')}',
+                for (final s in _shares[(e['id'] as num).toInt()] ?? const <Map<String, dynamic>>[]) shareLine(s),
               ].join(' · ')),
+              // Also join: send this entry to the member's other clubs (sticker needed).
+              onTap: released || e['barcode'] == null ? null : () => _alsoJoin(e),
               trailing: _clocks.any((c) => c['race_entry_id'] == e['id'])
                   ? const Pill('Clocked', kind: NoteKind.ok)
                   : released
@@ -186,15 +246,17 @@ class _EntriesScreenState extends State<EntriesScreen> {
 /// Enter one bird: a bonded bird (its member, ring and tag come with it) plus
 /// its sticker, or (races without bonding) member, ring and sticker or tag.
 class AddEntrySheet extends StatefulWidget {
-  const AddEntrySheet({super.key, required this.race, required this.members, required this.birds, required this.entered, this.remarks = const [], this.overallByRemark = const {}, this.laps = const [], this.save});
+  const AddEntrySheet({super.key, required this.race, required this.members, required this.birds, required this.entered, this.remarks = const [], this.overallByRemark = const {}, this.laps = const [], this.save, this.targets, this.share});
   final Map<String, dynamic> race;
   final List<Map<String, dynamic>> members, birds, entered;
   /// The club's remarks (tick boxes), the overall categories each feeds, the race's overall laps.
   final List<String> remarks;
   final Map<String, String> overallByRemark;
   final List<Map<String, dynamic>> laps;
-  /// For tests (default: the server).
-  final Future<void> Function(Map<String, dynamic> values)? save;
+  /// For tests (default: the server): saving (the saved row), the member's other clubs, sending.
+  final Future<Object?> Function(Map<String, dynamic> values)? save;
+  final Future<List<Map<String, dynamic>>> Function(int memberId)? targets;
+  final Future<Map<String, dynamic>> Function(int entryId, List<int> raceIds)? share;
 
   @override
   State<AddEntrySheet> createState() => _AddEntrySheetState();
@@ -209,6 +271,21 @@ class _AddEntrySheetState extends State<AddEntrySheet> {
   final Set<String> _ticked = {};
   /// Remarks ticked by themselves (bird of an earlier lap) and those the user changed.
   final Set<String> _autoTicked = {}, _manual = {};
+  /// Also join: the member's other clubs and races, and the races ticked.
+  List<Map<String, dynamic>> _targets = const [];
+  int? _targetsOf;
+  final Set<int> _join = {};
+
+  void _loadTargets(int? member) {
+    if (member == _targetsOf) return;
+    _targetsOf = member;
+    _join.clear();
+    _targets = const [];
+    if (member == null) return;
+    (widget.targets ?? Api.shareTargets)(member).then((t) {
+      if (mounted && _targetsOf == member) setState(() => _targets = t);
+    }).catchError((_) {});
+  }
 
   bool get _bonding => widget.race['requires_bonding'] != false;
 
@@ -237,9 +314,20 @@ class _AddEntrySheetState extends State<AddEntrySheet> {
     if (_ticked.isNotEmpty) values['remarks'] = [for (final r in widget.remarks) if (_ticked.contains(r)) r];
     setState(() => _saving = true);
     try {
-      await (widget.save ?? Api.addEntry)(values);
+      final saved = await (widget.save ?? Api.addEntry)(values);
+      var note = '';
+      final id = saved is Map ? (saved['id'] as num?)?.toInt() : null;
+      if (_join.isNotEmpty && id != null) {
+        try {
+          final r = await (widget.share ?? Api.shareSend)(id, _join.toList());
+          final n = (r['sent'] as num?)?.toInt() ?? 0;
+          if (n > 0) note = ' Sent to $n other club race${n == 1 ? '' : 's'}: waiting for that club to accept.';
+        } catch (error) {
+          note = ' Not sent to the other club: ${errorText(error)}';
+        }
+      }
       if (!mounted) return;
-      showMessage(context, 'Bird entered.');
+      showMessage(context, 'Bird entered.$note');
       Navigator.pop(context, true);
     } catch (error) {
       if (mounted) showMessage(context, errorText(error), error: true);
@@ -284,6 +372,7 @@ class _AddEntrySheetState extends State<AddEntrySheet> {
   @override
   Widget build(BuildContext context) {
     _autoTick();
+    _loadTargets(_who.$1);
     final earlierLaps = _earlierLaps;
     final taken = widget.entered.map((e) => e['pigeon_id']).toSet();
     final q = _search.text.trim().toLowerCase();
@@ -386,6 +475,14 @@ class _AddEntrySheetState extends State<AddEntrySheet> {
                       key: Key('entry-auto-${l['category_id']}'), style: const TextStyle(fontSize: 12.5, color: AvColors.blue)),
                 ),
           ],
+          if (_targets.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Text('Also join', style: TextStyle(fontWeight: FontWeight.w700)),
+            const Text('This member is also in another club. Tick its races to send this entry there: that club accepts it, with no second encoding of the sticker.',
+                style: TextStyle(fontSize: 12.5, color: AvColors.muted)),
+            const SizedBox(height: 6),
+            AlsoJoinPicker(targets: _targets, picked: _join, onChanged: () => setState(() {})),
+          ],
           const SizedBox(height: 14),
           MainButton(label: 'Enter bird', icon: Icons.check, busy: _saving, onPressed: _save),
         ]),
@@ -456,4 +553,47 @@ class OverallLapBanner extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// One send of an entry to another club's race: "Joined: Club · Race".
+String shareLine(Map<String, dynamic> s) {
+  final what = switch (s['status']) {
+    'accepted' => 'Joined',
+    'declined' => 'Declined',
+    'expired' => 'Lapsed',
+    _ => 'Waiting',
+  };
+  final reason = '${s['reason'] ?? ''}'.trim();
+  return '$what: ${s['club_name']} · ${s['race_name']}${reason.isEmpty ? '' : ' ($reason)'}';
+}
+
+/// The member's other clubs and their races, as chips to tick (Also join).
+class AlsoJoinPicker extends StatelessWidget {
+  const AlsoJoinPicker({super.key, required this.targets, required this.picked, this.locked = const {}, required this.onChanged});
+  final List<Map<String, dynamic>> targets;
+  final Set<int> picked, locked;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final t in targets) ...[
+          Text('${t['club_name']} · member ${t['member_no'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w700, color: AvColors.blueDeep)),
+          Wrap(spacing: 6, runSpacing: 4, children: [
+            for (final r in (t['races'] as List? ?? const []).map((x) => Map<String, dynamic>.from(x as Map)))
+              FilterChip(
+                key: Key('also-join-${r['id']}'),
+                selected: picked.contains((r['id'] as num).toInt()) || locked.contains((r['id'] as num).toInt()),
+                label: Text('${r['name']}${r['release_location'] != null ? ' · ${r['release_location']}' : ''}${locked.contains((r['id'] as num).toInt()) ? ' (joined)' : ''}'),
+                onSelected: locked.contains((r['id'] as num).toInt())
+                    ? null
+                    : (on) {
+                        final id = (r['id'] as num).toInt();
+                        on ? picked.add(id) : picked.remove(id);
+                        onChanged();
+                      },
+              ),
+          ]),
+          const SizedBox(height: 6),
+        ],
+      ]);
 }
