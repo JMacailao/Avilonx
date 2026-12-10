@@ -108,7 +108,9 @@ class _SharedEntriesScreenState extends State<SharedEntriesScreen> {
     }
   }
 
-  Widget _card(Map<String, dynamic> r) {
+  // One row of the list: bird and sticker with the status at the right, then the
+  // member, the race, who sent it and the actions (same as the website's list).
+  Widget _row(Map<String, dynamic> r) {
     final id = (r['id'] as num).toInt();
     final status = '${r['status']}';
     final member = [r['member_no'], r['member_name']].where((x) => x != null && '$x'.isNotEmpty).join(' · ');
@@ -118,101 +120,88 @@ class _SharedEntriesScreenState extends State<SharedEntriesScreen> {
       'expired' => ('Lapsed', AvColors.muted),
       _ => ('Waiting', AvColors.warn),
     };
-    Widget cell(String label, String value, [String? small]) => Expanded(
+    const muted = TextStyle(fontSize: 12.5, color: AvColors.muted);
+    Widget line(String label, String value, String small) => Padding(
+          padding: const EdgeInsets.only(top: 4),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: const TextStyle(fontSize: 12, color: AvColors.muted, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 2),
-            Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
-            if (small != null && small.isNotEmpty) Text(small, style: const TextStyle(fontSize: 12, color: AvColors.muted)),
+            Row(children: [Text('$label ', style: const TextStyle(color: AvColors.muted, fontSize: 13.5)), Flexible(child: Text(value, style: const TextStyle(fontSize: 13.5)))]),
+            if (small.isNotEmpty) Text(small, style: muted),
           ]),
         );
     final needsBird = r['needs_bird'] == true && status == 'pending';
-    return Card(
+    return Padding(
       key: Key('se-row-$id'),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
+              Text('${r['pigeon_ring'] ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              Text('${r['barcode'] ?? '—'}', style: const TextStyle(fontFamily: 'monospace', fontSize: 13)),
+            ]),
+          ),
+          Text(pillText, style: TextStyle(color: pillColor, fontWeight: FontWeight.w800, fontSize: 13)),
+        ]),
+        Text('${member.isEmpty ? '—' : member}${r['loft_name'] != null ? ' · ${r['loft_name']}' : ''}', style: muted),
+        if (needsBird)
+          Text(
+            r['bird_found'] == true
+                ? "Bonded birds only: the member's bird with this ring is used."
+                : 'Bonded birds only: bond ${r['pigeon_ring'] ?? 'this bird'} to this member on Bird bonding first, then accept.',
+            key: Key('se-bird-$id'),
+            style: TextStyle(fontSize: 12.5, color: r['bird_found'] == true ? AvColors.muted : AvColors.bad),
+          ),
+        line('For', '${r['race_name']}', r['release_at_utc'] != null ? 'release ${phDateTime(r['release_at_utc'])}' : '${r['release_location'] ?? ''}'),
+        line('From', '${r['from_club'] ?? '—'}', [r['from_race'], r['sent_by'], phDateTime(r['created_at'])].where((x) => x != null && '$x'.isNotEmpty).join(' · ')),
+        if (status == 'pending' && _declining != id)
           Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${r['pigeon_ring'] ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                Text('${member.isEmpty ? '—' : member}${r['loft_name'] != null ? ' · ${r['loft_name']}' : ''}', style: const TextStyle(color: AvColors.muted)),
-              ]),
+            TextButton(key: Key('se-accept-$id'), onPressed: () => _decide([id], true), child: const Text('Accept')),
+            TextButton(
+              key: Key('se-decline-$id'),
+              style: TextButton.styleFrom(foregroundColor: AvColors.bad),
+              onPressed: () => setState(() {
+                _declining = id;
+                _reason.clear();
+              }),
+              child: const Text('Decline'),
             ),
-            Text(pillText, style: TextStyle(color: pillColor, fontWeight: FontWeight.w800)),
           ]),
+        if (status == 'pending' && _declining == id) ...[
           const SizedBox(height: 6),
-          Text('For ${r['race_name']}${r['release_location'] != null ? ' · ${r['release_location']}' : ''}${r['release_at_utc'] != null ? ' · release ${phDateTime(r['release_at_utc'])}' : ''}',
-              style: const TextStyle(fontSize: 13)),
-          const SizedBox(height: 10),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            cell('Sent by', '${r['from_club'] ?? '—'}', [r['from_race'], r['sent_by']].where((x) => x != null).join(' · ')),
-            cell('Sticker', '${r['barcode'] ?? '—'}'),
-            cell('Sent', phDateTime(r['created_at'])),
+          TextField(
+            key: const Key('se-reason'),
+            controller: _reason,
+            maxLength: 300,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'Reason (the sending club sees it)', hintText: 'For example: not a member here this season'),
+          ),
+          Row(children: [
+            TextButton(
+              key: Key('se-decline-confirm-$id'),
+              style: TextButton.styleFrom(foregroundColor: AvColors.bad),
+              onPressed: () {
+                if (_reason.text.trim().isEmpty) return showMessage(context, 'Write the reason (the sending club sees it).', error: true);
+                _decide([id], false, _reason.text.trim());
+              },
+              child: const Text('Decline'),
+            ),
+            TextButton(onPressed: () => setState(() => _declining = null), child: const Text('Cancel')),
           ]),
-          if (needsBird) ...[
-            const SizedBox(height: 8),
-            Text(
-              r['bird_found'] == true
-                  ? "Bonded birds only: the member's bird with this ring is used."
-                  : 'Bonded birds only: bond ${r['pigeon_ring'] ?? 'this bird'} to this member on Bird bonding first, then accept.',
-              key: Key('se-bird-$id'),
-              style: TextStyle(fontSize: 12.5, color: r['bird_found'] == true ? AvColors.muted : AvColors.bad),
-            ),
-          ],
-          const SizedBox(height: 10),
-          if (status == 'pending' && _declining != id)
-            Row(children: [
-              Expanded(child: FilledButton(key: Key('se-accept-$id'), onPressed: () => _decide([id], true), child: const Text('Accept'))),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton(
-                  key: Key('se-decline-$id'),
-                  style: OutlinedButton.styleFrom(foregroundColor: AvColors.bad),
-                  onPressed: () => setState(() {
-                    _declining = id;
-                    _reason.clear();
-                  }),
-                  child: const Text('Decline'),
-                ),
-              ),
-            ]),
-          if (status == 'pending' && _declining == id) ...[
-            TextField(
-              key: const Key('se-reason'),
-              controller: _reason,
-              maxLength: 300,
-              autofocus: true,
-              decoration: const InputDecoration(labelText: 'Reason (the sending club sees it)', hintText: 'For example: not a member here this season'),
-            ),
-            Row(children: [
-              Expanded(
-                child: FilledButton(
-                  key: Key('se-decline-confirm-$id'),
-                  style: FilledButton.styleFrom(backgroundColor: AvColors.bad),
-                  onPressed: () {
-                    if (_reason.text.trim().isEmpty) return showMessage(context, 'Write the reason (the sending club sees it).', error: true);
-                    _decide([id], false, _reason.text.trim());
-                  },
-                  child: const Text('Decline'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(child: OutlinedButton(onPressed: () => setState(() => _declining = null), child: const Text('Cancel'))),
-            ]),
-          ],
-          if (status != 'pending')
-            Text(
+        ],
+        if (status != 'pending')
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
               [
                 '${pillText.replaceFirst(RegExp(r'^[✓✗] '), '')}${r['decided_by'] != null ? ' by ${r['decided_by']}' : ''}',
                 if (r['decided_at'] != null) phDateTime(r['decided_at']),
                 if (r['reason'] != null && '${r['reason']}'.isNotEmpty) '${r['reason']}',
                 if (status == 'expired') 'the race was released or closed before it was accepted',
               ].join(' · '),
-              style: const TextStyle(fontSize: 12.5, color: AvColors.muted),
+              style: muted,
             ),
-        ]),
-      ),
+          ),
+      ]),
     );
   }
 
@@ -262,7 +251,14 @@ class _SharedEntriesScreenState extends State<SharedEntriesScreen> {
                 Note(_status == 'pending'
                     ? 'Nothing waiting. When another club sends an entry of one of your members with Also join, it shows here.'
                     : 'No ${_tabs.firstWhere((t) => t.$1 == _status).$2.toLowerCase()} entries.'),
-              if (!_loading) for (final r in _rows) _card(r),
+              if (!_loading && _rows.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(color: Colors.white, border: Border.all(color: AvColors.line), borderRadius: BorderRadius.circular(12)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    for (final (i, r) in _rows.indexed) ...[if (i > 0) const Divider(height: 1), _row(r)],
+                  ]),
+                ),
             ]),
           ),
         ]),
