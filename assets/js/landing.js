@@ -70,6 +70,17 @@ const TL = {
   'Excel and PDF': 'Excel at PDF', 'Export entries, race day and results in one click.': 'I-export ang entry, karera at resulta sa isang click.',
   'Members and team': 'Miyembro at team', 'Accounts for admins, staff and members, with change history.': 'Account para sa admin, staff at miyembro, may kasaysayan ng pagbabago.',
   'Many clubs': 'Maraming club', 'Each club has its own data, members and logo.': 'Bawat club ay may sariling datos, miyembro at logo.',
+  'Enter each pigeon with its RFID tag or race sticker. Only bonded birds can be entered, so every entry belongs to the right member. Joining another club\'s race too? Tick Also join and that club only has to accept it.':
+    'Ilagay ang bawat kalapati kasama ang RFID tag o sticker. Mga na-bond na ibon lang ang puwede, kaya tama ang may-ari ng bawat entry. Sasali rin sa karera ng ibang club? I-tick ang Also join at tatanggapin na lang ito ng club na iyon.',
+  "The loft RFID reader, an Android phone with NFC, or the sticker scratch code. Each clocking gets the server's time, not the phone's. No signal at the loft? The scan is saved and sent once the phone is back online.":
+    'RFID reader sa loft, Android phone na may NFC, o scratch code ng sticker. Oras ng server ang itinatala, hindi ng telepono. Walang signal sa loft? Nase-save ang scan at ipinapadala pagbalik ng internet.',
+  'No signal? The scan is saved and sent later': 'Walang signal? Nase-save ang scan at ipinapadala mamaya',
+  'Clock with no signal': 'Mag-clock kahit walang signal', 'Scans are saved on the phone and sent when it is back online.': 'Nase-save ang scan sa telepono at ipinapadala pagbalik ng internet.',
+  'Shared entries': 'Shared entries', "Enter a bird once and send it to the member's other clubs to accept.": 'Isang beses lang ilagay ang ibon at ipadala sa ibang club ng miyembro para tanggapin.',
+  'Check sticker': 'Check sticker', 'A sticker code that does not match is still saved; the club accepts or rejects it.': 'Nase-save pa rin ang sticker code na hindi tugma; ang club ang tatanggap o tatanggi.',
+  'Overall results': 'Overall na resulta', 'Points over several laps, such as Superset and Knockout, in one ranking.': 'Puntos sa ilang lap, gaya ng Superset at Knockout, sa iisang ranking.',
+  'Install AvilonX on Android to clock with NFC, even with no signal, see your history and check results. On other phones, open the site and add it to your home screen.':
+    'I-install ang AvilonX sa Android para mag-clock gamit ang NFC, kahit walang signal, makita ang kasaysayan at resulta. Sa ibang telepono, buksan ang site at idagdag sa home screen.',
   'Clock from the loft with your phone': 'Mag-clock mula sa loft gamit ang telepono',
   'Install AvilonX on Android to clock with NFC, see your history and check results. On other phones, open the site and add it to your home screen.': 'I-install ang AvilonX sa Android para mag-clock gamit ang NFC, makita ang kasaysayan at resulta. Sa ibang telepono, buksan ang site at idagdag sa home screen.',
   'Download for Android': 'I-download para sa Android',
