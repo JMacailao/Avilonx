@@ -114,7 +114,8 @@ class _ClubMoreScreenState extends State<ClubMoreScreen> {
               const SizedBox(height: 12),
               Material(
                 color: AvColors.warnBg,
-                borderRadius: BorderRadius.circular(16),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: neoBorder),
+                clipBehavior: Clip.antiAlias,
                 child: ListTile(
                   key: const Key('club-requests-banner'),
                   leading: const Icon(Icons.person_add_alt_1, color: AvColors.warn),

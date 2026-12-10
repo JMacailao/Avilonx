@@ -81,13 +81,13 @@ class MenuGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final columns = box.maxWidth >= 600 ? 3 : 2;
-        const gap = 10.0;
+        const gap = 12.0;
         final width = (box.maxWidth - gap * (columns - 1)) / columns;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (final g in groups) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
-              child: Text(g.title.toUpperCase(), style: const TextStyle(color: AvColors.muted, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1)),
+              child: Text(g.title.toUpperCase(), style: const TextStyle(color: AvColors.ink, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.1)),
             ),
             Wrap(spacing: gap, runSpacing: gap, children: [
               for (final t in g.tiles) SizedBox(width: width, child: _Tile(tile: t, badge: badges[t.key] ?? 0, onTap: () => onOpen(t.key))),
@@ -104,40 +104,74 @@ class _Tile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-        color: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: AvColors.line)),
-        child: InkWell(
-          key: Key(tile.key),
-          borderRadius: BorderRadius.circular(18),
-          onTap: onTap,
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: neoBox(radius: 16, shadow: 3),
+    child: Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        key: Key(tile.key),
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Semantics(
+          hint: tile.subtitle,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 112),
+            constraints: const BoxConstraints(minHeight: 100),
             child: Padding(
               padding: const EdgeInsets.all(14),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(color: AvColors.blueLight, borderRadius: BorderRadius.circular(12)),
-                    child: Icon(tile.icon, color: AvColors.blue),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: neoBox(
+                          color: AvColors.blueLight,
+                          radius: 12,
+                          shadow: 0,
+                        ),
+                        child: Icon(tile.icon, color: AvColors.blue),
+                      ),
+                      const Spacer(),
+                      if (badge > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AvColors.orange,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: AvColors.ink, width: 1.5),
+                          ),
+                          child: Text(
+                            '$badge',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                  const Spacer(),
-                  if (badge > 0)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(color: AvColors.orangeDeep, borderRadius: BorderRadius.circular(999)),
-                      child: Text('$badge', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 12),
+                  Text(
+                    tile.title,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      height: 1.2,
+                      fontWeight: FontWeight.w800,
+                      color: AvColors.ink,
                     ),
-                ]),
-                const SizedBox(height: 10),
-                Text(tile.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AvColors.ink)),
-                const SizedBox(height: 2),
-                Text(tile.subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: AvColors.muted)),
-              ]),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-      );
+      ),
+    ),
+  );
 }

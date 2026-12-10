@@ -4,6 +4,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../api.dart';
+import '../../widgets/common.dart';
 import 'clock.dart';
 import 'members.dart';
 import 'more.dart';
@@ -34,7 +35,7 @@ class _ClubShellState extends State<ClubShell> {
         RacesScreen(club: club),
         ClubMoreScreen(profile: widget.profile, club: club, onSignedOut: widget.onSignedOut),
       ]),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: AvNavBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [

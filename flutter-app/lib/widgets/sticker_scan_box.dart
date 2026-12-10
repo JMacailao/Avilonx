@@ -98,12 +98,15 @@ class StickerScanBoxState extends State<StickerScanBox> {
       label: hint,
       child: GestureDetector(
         onTap: scanning ? null : start,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(18),
+        // Navy with a black outline and a hard shadow, as on the website.
+        child: DecoratedBox(
+          decoration: neoBox(color: AvColors.navy, radius: 18, shadow: 4),
+          child: ClipRRect(
+          borderRadius: BorderRadius.circular(16),
           child: Container(
             key: const Key('scan-box'),
             height: widget.height,
-            decoration: const BoxDecoration(gradient: RadialGradient(colors: [Color(0xFF3A4552), Color(0xFF11161C)], radius: 1.1)),
+            color: AvColors.navy,
             child: Stack(fit: StackFit.expand, children: [
               if (scanning)
                 LayoutBuilder(
@@ -162,6 +165,7 @@ class StickerScanBoxState extends State<StickerScanBox> {
               ),
             ]),
           ),
+          ),
         ),
       ),
     );
@@ -218,15 +222,12 @@ class CodeSendRow extends StatelessWidget {
             textInputAction: TextInputAction.send,
             onSubmitted: (_) => onSend(),
             onChanged: onChanged,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: 2, color: AvColors.blueDeep),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: 4, color: AvColors.ink),
             decoration: InputDecoration(
               hintText: hint,
-              hintStyle: const TextStyle(fontSize: 16, letterSpacing: 0, fontWeight: FontWeight.w500),
-              filled: false,
-              border: const UnderlineInputBorder(borderSide: BorderSide(color: AvColors.blueDeep, width: 3)),
-              enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: AvColors.blueDeep, width: 3)),
-              focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: AvColors.orange, width: 3)),
-              contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
+              hintStyle: const TextStyle(fontSize: 15, letterSpacing: 0, fontWeight: FontWeight.w500),
+              contentPadding: const EdgeInsets.symmetric(vertical: 15, horizontal: 10),
             ),
           ),
         ),
@@ -235,11 +236,11 @@ class CodeSendRow extends StatelessWidget {
           key: sendKey,
           onPressed: busy ? null : onSend,
           style: FilledButton.styleFrom(
-            backgroundColor: AvColors.orangeDeep,
+            backgroundColor: AvColors.orange,
             foregroundColor: Colors.white,
-            minimumSize: const Size(96, 52),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            textStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, letterSpacing: .6),
+            minimumSize: const Size(96, 56),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: neoBorder),
+            textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, letterSpacing: .6),
           ),
           child: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)) : const Text('SEND'),
         ),

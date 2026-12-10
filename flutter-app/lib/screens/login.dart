@@ -99,7 +99,6 @@ class _LoginScreenState extends State<LoginScreen> {
           padding: const EdgeInsets.all(18),
           child: SectionCard(
             title: 'Sign in',
-            subtitle: 'Members, club administrators and staff: use your AvilonX username and password.',
             child: Form(
               key: _form,
               child: AutofillGroup(

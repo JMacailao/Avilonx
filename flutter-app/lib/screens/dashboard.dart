@@ -158,11 +158,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _count(String label, int value) => Expanded(
         child: Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE3ECF8))),
+          decoration: neoBox(radius: 14, shadow: 3),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: const TextStyle(color: AvColors.muted, fontSize: 12)),
-            const SizedBox(height: 4),
-            Text('$value', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AvColors.ink)),
+            Text(label, style: const TextStyle(color: AvColors.ink, fontSize: 12, fontWeight: FontWeight.w700, height: 1.25)),
+            const SizedBox(height: 6),
+            Text('$value', style: const TextStyle(fontSize: 30, height: 1, fontWeight: FontWeight.w800, fontStyle: FontStyle.italic, letterSpacing: -0.8, color: AvColors.ink)),
           ]),
         ),
       );

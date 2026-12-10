@@ -40,9 +40,10 @@ class _ReaderStatusCardState extends State<ReaderStatusCard> {
   Widget build(BuildContext context) {
     if (_readers.isEmpty) return const SizedBox.shrink();
     final many = _readers.length > 1;
-    return Card(
+    return Container(
       key: const Key('reader-status'),
       margin: const EdgeInsets.only(bottom: 12),
+      decoration: neoBox(),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

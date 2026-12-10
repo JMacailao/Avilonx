@@ -22,11 +22,12 @@ class ResultFilters extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => Wrap(spacing: 10, runSpacing: 10, children: [
+  // Two filters per row on a phone (each half the card), so none is cut short.
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) => Wrap(spacing: 10, runSpacing: 12, children: [
         for (final (name, label, all, key) in _fields)
           if ((choices[key] as List? ?? const []).isNotEmpty)
             SizedBox(
-              width: 170,
+              width: box.maxWidth.isFinite ? (box.maxWidth - 10) / 2 : 170,
               child: DropdownButtonFormField<String>(
                 key: Key('filter-$name'),
                 initialValue: value[name] ?? '',
@@ -43,5 +44,5 @@ class ResultFilters extends StatelessWidget {
                 onChanged: (v) => onChanged({...value, name: v ?? ''}..removeWhere((_, x) => x.isEmpty)),
               ),
             ),
-      ]);
+      ]));
 }

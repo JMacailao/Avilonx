@@ -107,7 +107,8 @@ void main() {
     await t.pumpWidget(MaterialApp(home: JoinRequestsScreen(load: () async => {'next_member_no': 51, 'requests': [req]}, decide: (ids, approve, nos, links) async => 1)));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('join-login-warn-5')), findsOneWidget);
-    await t.ensureVisible(find.byKey(const Key('join-approve-5')));
+    await t.drag(find.byType(ListView), const Offset(0, -300)); // to the end of the list: Approve fully on screen
+    await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('join-approve-5')));
     await t.pumpAndSettle();
     expect(find.textContaining('This makes a second member with the same name and loft as Ana Cruz (ID 1)'), findsOneWidget);

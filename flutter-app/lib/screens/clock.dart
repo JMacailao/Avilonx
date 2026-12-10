@@ -177,9 +177,6 @@ class _ClockScreenState extends State<ClockScreen> {
         Padding(
           padding: const EdgeInsets.all(18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Record your pigeon', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AvColors.ink)),
-            const Text('Choose a way to clock your pigeon in the current race.', style: TextStyle(color: AvColors.muted)),
-            const SizedBox(height: 14),
             _tabs(),
             const SizedBox(height: 14),
             _eclock ? _eclockCard() : _stickerCard(),
@@ -196,14 +193,11 @@ class _ClockScreenState extends State<ClockScreen> {
             selected: on,
             button: true,
             child: InkWell(
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: BorderRadius.circular(10),
               onTap: tap,
               child: Container(
-                height: 50,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(999),
-                  gradient: on ? const LinearGradient(colors: [AvColors.blueDeep, AvColors.blue]) : null,
-                ),
+                height: 48,
+                decoration: on ? neoBox(color: AvColors.blue, radius: 10, shadow: 2) : null,
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Icon(icon, color: on ? Colors.white : AvColors.ink, size: 22),
                   const SizedBox(width: 8),
@@ -214,8 +208,8 @@ class _ClockScreenState extends State<ClockScreen> {
           ),
         );
     return Container(
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(color: const Color(0xFFE6EEF9), borderRadius: BorderRadius.circular(999)),
+      padding: const EdgeInsets.fromLTRB(5, 5, 7, 7),
+      decoration: neoBox(radius: 14, shadow: 0),
       child: Row(children: [
         tab('Sticker', Icons.qr_code_2, !_eclock, () => setState(() => _eclock = false)),
         tab('Eclock', Icons.contactless_outlined, _eclock, () => setState(() => _eclock = true)),

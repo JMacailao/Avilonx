@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.9.1+31 # the APK takes its version from /android-app.json
+version: 1.10.0+32 # the APK takes its version from /android-app.json
 
 environment:
   sdk: ^3.14.0
@@ -74,6 +74,21 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
+  # Plus Jakarta Sans, the website's font (cut from assets/fonts on the website; OFL licence).
+  fonts:
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans-500.ttf
+          weight: 500
+        - asset: assets/fonts/PlusJakartaSans-600.ttf
+          weight: 600
+        - asset: assets/fonts/PlusJakartaSans-700.ttf
+          weight: 700
+        - asset: assets/fonts/PlusJakartaSans-800.ttf
+          weight: 800
+        - asset: assets/fonts/PlusJakartaSans-800-Italic.ttf
+          weight: 800
+          style: italic
 
   # To add assets to your application, add an assets section, like this:
   # assets:

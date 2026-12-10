@@ -3,6 +3,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import '../widgets/common.dart';
 import 'clock.dart';
 import 'dashboard.dart';
 import 'history.dart';
@@ -34,7 +35,7 @@ class _HomeShellState extends State<HomeShell> {
     ];
     return Scaffold(
       body: IndexedStack(index: _tab, children: screens),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: AvNavBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
