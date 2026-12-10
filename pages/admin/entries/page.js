@@ -5,6 +5,7 @@ import { birdPhotoUrls } from '../birds/photos.js';
 import { normalizeNfcUid, formatNfcUid, startPhoneNfc, NFC_HELP, readerHelperLink, listenForReaderKeys, listenForDeviceScans, usbReaderStatus } from '../../../assets/js/nfc.js';
 import { distanceMeters } from './entry-helpers.js';
 import { mountEntrySheetImport } from './sheet-import.js';
+import { mountAlsoJoinBox } from './also-join.js';
 
 // Race entries: the entry form (RFID entries and Sticker entries). The race
 // sheet scanner and Excel import live in sheet-import.js.
@@ -75,8 +76,11 @@ export async function entriesPage(view,setPageCleanup=()=>{}) {
     showCredits();    entries.unshift(savedEntry||{...entry,id:`new-${Date.now()}`});view.querySelector('#entry-race').dispatchEvent(new Event('change'));
     f.pigeon_ring.value='';f.nfc_tag.value='';f.barcode.value='';f.querySelectorAll('[name=remarks]').forEach(box=>{box.checked=false;});
     if(f.pigeon_id){tappedBirdId=null;view.querySelector('#entry-race').dispatchEvent(new Event('change'));}else f.pigeon_ring.focus();
-    message(`Pigeon ${ringLabel(entry.pigeon_ring,entry.remarks)} registered for ${r.name}.`,'success');};
+    const shared=await alsoJoin.afterSave(savedEntry?.id);if(shared)view.querySelector('#entry-race').dispatchEvent(new Event('change'));
+    message(`Pigeon ${ringLabel(entry.pigeon_ring,entry.remarks)} registered for ${r.name}.${shared}`,'success');};
   const entryForm=view.querySelector('#entry-form'),tapButton=view.querySelector('[data-tap-nfc]');
+  // Also join: other clubs of the same member (shared entries, also-join.js).
+  const alsoJoin=mountAlsoJoinBox(entryForm);
   // Show whether the chosen member has an RFID loft reader. The RFID tag is
   // recommended for them (reader and Android phone), and a sticker still works.
   const readerNote=view.querySelector('[data-member-reader]');
@@ -103,7 +107,7 @@ export async function entriesPage(view,setPageCleanup=()=>{}) {
     lastRaceBox.querySelectorAll('[data-last-bird]').forEach(button=>button.onclick=()=>{
       const bird=birdById.get(Number(button.dataset.lastBird));if(!bird)return;
       if(entryForm.dataset.mode!=='sticker')switchTab('sticker');
-      entryForm.elements.member_id.value=String(bird.member_id);
+      entryForm.elements.member_id.value=String(bird.member_id);alsoJoin.refresh();
       entryForm.elements.pigeon_ring.value=bird.ring_number;entryForm.elements.pigeon_ring.dispatchEvent(new Event('input'));
       entryForm.elements.barcode.focus();message(`${bird.ring_number} · ${bird.bird_name}: now scan or type its new sticker.`,'info');
     });

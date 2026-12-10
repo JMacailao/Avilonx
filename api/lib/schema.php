@@ -14,7 +14,7 @@ const HIDDEN_COLUMNS = ['barcode_stickers.scratch_code', 'pigeons.active_nfc_tag
 // The first request after an update (or on a new server) checks and upgrades the
 // database (missing tables, columns, indexes), notes every table's columns, and leaves
 // a marker in the storage folder. Later requests use those notes and run no checks.
-const SCHEMA_VERSION = '2026-12-09.1';
+const SCHEMA_VERSION = '2026-12-10.1';
 function schema_marker(): string
 {
     static $file;
@@ -47,7 +47,7 @@ function schema_upgrade(): void
     if (schema_ready()) return;
     $lock = (bool)val('SELECT GET_LOCK(?, 30)', ['avilonx.schema.' . config('db_name')]);
     try {
-        ensure_billing_schema(); ensure_credits_schema(); ensure_member_clubs_schema(); ensure_ops_schema(); ensure_overall_schema(); ensure_handwriting_schema(); ensure_check_sticker_schema(); ensure_offline_clock_schema();
+        ensure_billing_schema(); ensure_credits_schema(); ensure_member_clubs_schema(); ensure_ops_schema(); ensure_overall_schema(); ensure_handwriting_schema(); ensure_check_sticker_schema(); ensure_offline_clock_schema(); ensure_entry_shares_schema();
         ensure_indexes();
         table_columns('races');   // older databases: lap, end_time
         $cols = [];
