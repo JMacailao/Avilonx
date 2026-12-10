@@ -495,14 +495,17 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         await page.fill('[name=border_width]', '0.4').catch(() => {});
         const inMm = await read();
         const before = await page.locator('[data-size-summary]').innerText().catch(() => '');
-        await page.fill('[name=barcode_space]', '2.5').catch(() => {});
+        await page.fill('[name=barcode_space]', '1.5').catch(() => {});
         const wider = await page.locator('[data-size-summary]').innerText().catch(() => '');
+        // The space is kept on the logo side of the clocking label too, so it needs room there.
+        await page.fill('[name=barcode_space]', '2.5').catch(() => {});
+        const noRoom = await page.locator('[data-size-summary]').innerText().catch(() => '');
         await page.fill('[name=barcode_space]', '9').catch(() => {});
         const tooWide = await page.locator('[data-size-summary]').innerText().catch(() => '');
         await page.fill('[name=barcode_space]', '1').catch(() => {});
         const closer = await page.locator('[data-size-summary]').innerText().catch(() => '');
         await page.fill('[name=barcode_space]', '').catch(() => {});
-        if (!/Barcodes 23\.96/.test(before) || !/Barcodes 22\.6\b/.test(wider) || !/Barcodes 25\.6\b/.test(closer) || !/Space between barcode and border must be 0\.5 mm to 5 mm/.test(tooWide)) failures.push(`${name}: barcode space (${JSON.stringify([before, wider, closer, tooWide])})`);
+        if (!/Barcodes 23\.96/.test(before) || !/Barcodes 24\.6 and 20\.1\b/.test(wider) || !/whole stub must be at least/.test(noRoom) || !/Barcodes 25\.6\b/.test(closer) || !/Space between barcode and border must be 0\.5 mm to 5 mm/.test(tooWide)) failures.push(`${name}: barcode space (${JSON.stringify([before, wider, noRoom, closer, tooWide])})`);
         // Space top and bottom: the barcode gets shorter; too much is refused; Auto as before.
         await page.selectOption('[name=size_unit]', 'mm').catch(() => {});
         await page.fill('[name=pad_top]', '0.3').catch(() => {});
