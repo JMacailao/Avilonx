@@ -474,6 +474,19 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         if (look.cards !== 1 || look.table || look.standing !== '#3 of 3' || look.wide) failures.push(`${name}: on a phone, one card (${JSON.stringify(look)})`);
       }
       // Generate sticker: cm or mm, and the border line thickness.
+      if (name === 'superadmin/nfc') {
+        // A reader typing into the tag box: hex, a 125 kHz reader's 10-digit number or 10 hex
+        // characters (EM4100), and a 134.2 kHz reader's 15 digits (FDX-B).
+        const typed = [['04:A2:3B:1C:5D:80:11', '04:A2:3B:1C:5D:80:11'], ['0012345678', '00:BC:61:4E'], ['1A00BC6150', '00:BC:61:50'], ['999000123456789', '00:03:8C:95:D7:7D:3D:15']];
+        const seen = [];
+        for (const [text] of typed) {
+          await page.locator('[data-nfc-input]').fill(text);
+          await page.locator('[data-nfc-input]').press('Enter');
+          await page.waitForTimeout(900);
+          seen.push(await page.locator('[data-nfc-status]').innerText().catch(() => ''));
+        }
+        typed.forEach(([text, id], i) => { if (!seen[i].startsWith(`${id} registered`)) failures.push(`${name}: reader typed ${text}, expected ${id} registered (${seen[i]})`); });
+      }
       if (name === 'superadmin/stickers/generate') {
         // A sample sticker shows before generating, and follows the border as it is edited.
         const sampleBorder = async () => page.locator('.sticker-gallery-item.is-sample .sticker-box').first().evaluate(e => getComputedStyle(e).borderTopStyle).catch(() => 'none-found');

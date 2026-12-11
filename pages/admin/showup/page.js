@@ -1,5 +1,5 @@
 import { supabase, escapeHTML, formatDate, message, number, ringLabel, formatDateSeconds } from '../../../assets/js/shared.js';
-import { normalizeNfcUid, formatNfcUid, phoneNfcSupported, startPhoneNfc, NFC_HELP, listenForReaderKeys, listenForDeviceScans, usbReaderStatus } from '../../../assets/js/nfc.js';
+import { readerUid, formatNfcUid, phoneNfcSupported, startPhoneNfc, NFC_HELP, listenForReaderKeys, listenForDeviceScans, usbReaderStatus } from '../../../assets/js/nfc.js';
 import { birdPhotoUrls } from '../birds/photos.js';
 import { clockVideos, playClockVideo } from '../../../assets/js/clock-video.js';
 import { loadRaceData, olderRacesNote, bindOlderRaces } from '../../../assets/js/recent-races.js';
@@ -76,7 +76,7 @@ export async function render(view,identity,setPageCleanup=()=>{}) {
       resultBox.innerHTML=entry?`${photo?`<img src="${escapeHTML(photo)}" alt="Photo of ${escapeHTML(bird.bird_name)}">`:''}<div><strong>${escapeHTML(ringLabel(entry.pigeon_ring,entry.remarks))}${bird?` · ${escapeHTML(bird.bird_name)}`:''}</strong><span>${escapeHTML(member?.full_name||'')}${data.race?` · ${escapeHTML(data.race)}`:''} · NFC ${escapeHTML(formatNfcUid(uid))}</span><span class="showup-status is-${show.key}">${escapeHTML(show.label)}</span></div>`:`<div><strong>NFC ${escapeHTML(formatNfcUid(uid))}</strong><span>${escapeHTML(data.message)}</span></div>`;
     }
   };
-  input.addEventListener('keydown',event=>{if(event.key!=='Enter')return;event.preventDefault();const uid=normalizeNfcUid(input.value);input.value='';if(uid)tap(uid,'');else if(uid===null)message(NFC_HELP,'error');});
+  input.addEventListener('keydown',event=>{if(event.key!=='Enter')return;event.preventDefault();const uid=readerUid(input.value);input.value='';if(uid)tap(uid,'');else if(uid===null)message(NFC_HELP,'error');});
   const usbStatus=view.querySelector('[data-usb-status]');
   const stopKeys=listenForReaderKeys((uid,info)=>{if(readerChoice()!=='wired')return false;tap(uid,'the USB reader',info.candidates);},{takeFromTextFields:true,helper:()=>readerChoice()==='wired',onBurst:burst=>{if(readerChoice()==='wired'){usbStatus.hidden=false;usbReaderStatus(usbStatus)(burst);}}});
   const stopScans=listenForDeviceScans((uid,reader)=>{if(readerChoice()==='wireless')tap(uid,reader);});

@@ -1,6 +1,6 @@
 import { supabase, escapeHTML, formatDate, stateTag, tableRows, message, ringLabel, pageUrl as url, formatDateSeconds } from '../../../assets/js/shared.js';
 import { recentRaces, onlyIds } from '../../../assets/js/recent-races.js';
-import { normalizeNfcUid, formatNfcUid, phoneNfcSupported, startPhoneNfc, nfcSetupGuideHtml, listenForReaderKeys, NFC_HELP } from '../../../assets/js/nfc.js';
+import { readerUid, formatNfcUid, phoneNfcSupported, startPhoneNfc, nfcSetupGuideHtml, listenForReaderKeys, NFC_HELP } from '../../../assets/js/nfc.js';
 import { scanBoxHtml, bindScanBox, showScanResult } from '../../../assets/js/sticker-scan-box.js';
 import { createRadarScan } from '../../../assets/js/radar-scan.js';
 import { loadStickerLog, stickerLogHtml } from '../../../assets/js/sticker-log.js';
@@ -74,7 +74,7 @@ export async function render(view,identity,setPageCleanup=()=>{}) {
     addLog(result.text,result.ok&&!result.duplicate?'success':'error');say(result.text,kind);
     radar.report({kind,ring:ringLabel(entry.pigeon_ring,entry.remarks),name:memberName(entry),detail:kind==='error'?result.text:(result.message||''),time:result.time});
   };
-  nfcInput.addEventListener('keydown',event=>{if(event.key!=='Enter')return;event.preventDefault();const uid=normalizeNfcUid(nfcInput.value);nfcInput.value='';if(uid)clockTag(uid);else if(uid===null)message(NFC_HELP,'error');});
+  nfcInput.addEventListener('keydown',event=>{if(event.key!=='Enter')return;event.preventDefault();const uid=readerUid(nfcInput.value);nfcInput.value='';if(uid)clockTag(uid);else if(uid===null)message(NFC_HELP,'error');});
   // Start scanning: the full-screen radar shows each tag as it is clocked.
   const radar=createRadarScan({title:'Scanning',raceLabel:()=>nfcRace.selectedOptions[0]?.textContent||'',phoneButton:startButton});
   view.querySelector('[data-radar-open]').onclick=()=>radar.open();
