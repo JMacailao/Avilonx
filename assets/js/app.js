@@ -58,7 +58,34 @@ const ICON_PATHS={bill:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M
 const navIcon=name=>`<span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none">${ICON_PATHS[name]||ICON_PATHS.list}</svg></span>`;
 const navLinks=(links,active)=>links.map(([key,label,href,icon])=>`<a class="nav-link ${active===key?'active':''}" ${active===key?'aria-current="page"':''} href="${url(href)}">${navIcon(icon)}<span>${label}</span></a>`).join('');
 // Groups: [heading or '', links]
-const navGroups=(groups,active)=>groups.filter(([,links])=>links.length).map(([heading,links])=>`<div class="nav-group">${heading?`<div class="nav-group-title">${heading}</div>`:''}${navLinks(links,active)}</div>`).join('');
+// A group with a heading folds open and closed. The group of the page in use is open;
+// the others stay as the user last left them (remembered on this device).
+const NAV_OPEN_KEY='avilonx.navOpen';
+// Until the user folds or opens a group, the most used one starts open (On race day; Registration for the Super Admin).
+const NAV_OPEN_DEFAULT=['on-race-day','registration'];
+const navOpenSaved=()=>{try{const saved=localStorage.getItem(NAV_OPEN_KEY);return saved==null?NAV_OPEN_DEFAULT:JSON.parse(saved);}catch{return NAV_OPEN_DEFAULT;}};
+const navGroupKey=heading=>heading.toLowerCase().replace(/[^a-z]+/g,'-');
+const navGroups=(groups,active)=>groups.filter(([,links])=>links.length).map(([heading,links])=>{
+  if(!heading)return `<div class="nav-group">${navLinks(links,active)}</div>`;
+  const key=navGroupKey(heading),open=links.some(([k])=>k===active)||navOpenSaved().includes(key);
+  return `<div class="nav-group is-foldable${open?' is-open':''}" data-nav-group="${key}"><button type="button" class="nav-group-title nav-group-toggle" aria-expanded="${open}" aria-controls="nav-${key}"><span>${heading}</span><span class="nav-group-count">${links.length}</span><svg class="nav-group-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><div class="nav-group-links" id="nav-${key}"${open?'':' hidden'}>${navLinks(links,active)}</div></div>`;
+}).join('');
+function setNavGroup(group,open,{remember=true}={}){
+  group.classList.toggle('is-open',open);
+  group.querySelector('.nav-group-toggle').setAttribute('aria-expanded',String(open));
+  group.querySelector('.nav-group-links').hidden=!open;
+  if(!remember)return;
+  const saved=new Set(navOpenSaved());if(open)saved.add(group.dataset.navGroup);else saved.delete(group.dataset.navGroup);
+  try{localStorage.setItem(NAV_OPEN_KEY,JSON.stringify([...saved]));}catch{/* storage unavailable */}
+}
+function bindNavGroups(root){
+  root.querySelectorAll('.nav-group-toggle').forEach(button=>button.addEventListener('click',()=>{const group=button.closest('.nav-group');setNavGroup(group,!group.classList.contains('is-open'));}));
+}
+// The group holding the page in use is always open.
+function openActiveNavGroup(){
+  const group=document.querySelector('.sidebar nav a[aria-current="page"]')?.closest('.nav-group.is-foldable');
+  if(group&&!group.classList.contains('is-open'))setNavGroup(group,true,{remember:false});
+}
 function superadminNav(active) {
   return navGroups([
     ['',[['clubs','Club accounts','pages/superadmin/clubs/index.html','users']]],
@@ -67,16 +94,17 @@ function superadminNav(active) {
   ],active);
 }
 function adminNav(active,canManageAccounts) {
+  // Grouped by when they are used: race day first, then getting races ready, the club, and admin.
   return navGroups([
     ['',[['overview','Overview','pages/admin/dashboard/index.html','home']]],
-    ['Club directory',[['members','Members','pages/admin/members/index.html','user'],['birds','Band Assignments','pages/admin/birds/index.html','bird']]],
-    ['Race setup',[['race-points','Race points','pages/admin/race-points/index.html','target'],['coordinates','My coordinates','pages/admin/coordinates/index.html','pin'],['races','Races','pages/admin/races/index.html','clock'],['entries','Race entries','pages/admin/entries/index.html','list'],['shared-entries','Shared entries','pages/admin/shared-entries/index.html','users'],['remarks','Entry remarks','pages/admin/remarks/index.html','check']]],
-    ['Race day operations',[['raceday','Race day','pages/admin/raceday/index.html','raceday'],['clocking','Clocking','pages/admin/clocking/index.html','clocking'],['check-sticker','Check sticker','pages/admin/check-sticker/index.html','sticker'],['showup','Show up','pages/admin/showup/index.html','tick'],['readers','RFID readers','pages/admin/readers/index.html','wifi'],['results','Results','pages/admin/results/index.html','trend'],['overall','Overall results','pages/admin/overall/index.html','trend']]],
-    ['Administration',[['history','Change history','pages/admin/history/index.html','history'],...(canManageAccounts?[['users','Team accounts','pages/admin/users/index.html','users'],['settings','Club settings','pages/admin/settings/index.html','settings'],['billing','Billing','pages/admin/billing/index.html','bill']]:[])]]
+    ['On race day',[['raceday','Race day','pages/admin/raceday/index.html','raceday'],['clocking','Clocking','pages/admin/clocking/index.html','clocking'],['check-sticker','Check sticker','pages/admin/check-sticker/index.html','sticker'],['showup','Show up','pages/admin/showup/index.html','tick'],['results','Results','pages/admin/results/index.html','trend'],['overall','Overall results','pages/admin/overall/index.html','trend']]],
+    ['Before the race',[['races','Races','pages/admin/races/index.html','clock'],['entries','Race entries','pages/admin/entries/index.html','list'],['shared-entries','Shared entries','pages/admin/shared-entries/index.html','users'],['remarks','Entry remarks','pages/admin/remarks/index.html','check'],['race-points','Race points','pages/admin/race-points/index.html','target'],['coordinates','My coordinates','pages/admin/coordinates/index.html','pin']]],
+    ['Club',[['members','Members','pages/admin/members/index.html','user'],['birds','Band Assignments','pages/admin/birds/index.html','bird'],['readers','RFID readers','pages/admin/readers/index.html','wifi']]],
+    ['Administration',[...(canManageAccounts?[['settings','Club settings','pages/admin/settings/index.html','settings'],['users','Team accounts','pages/admin/users/index.html','users'],['billing','Billing','pages/admin/billing/index.html','bill']]:[]),['history','Change history','pages/admin/history/index.html','history']]]
   ],active);
 }
 function memberNav(active) {
-  return navGroups([['',[['dashboard','My races','pages/member/dashboard/index.html','home'],['history','My clocking history','pages/member/history/index.html','history'],['clocking','Clocking','pages/member/clocking/index.html','clocking'],['pigeons','My pigeons','pages/member/pigeons/index.html','bird'],['coordinates','My coordinates','pages/member/coordinates/index.html','pin'],['results','Results','pages/member/results/index.html','trend'],['overall','Overall results','pages/member/overall/index.html','trophy'],['settings','Settings','pages/member/settings/index.html','settings']]]],active);
+  return navGroups([['',[['dashboard','My races','pages/member/dashboard/index.html','home'],['clocking','Clocking','pages/member/clocking/index.html','clocking'],['history','My clocking history','pages/member/history/index.html','history'],['results','Results','pages/member/results/index.html','trend'],['overall','Overall results','pages/member/overall/index.html','trophy'],['pigeons','My pigeons','pages/member/pigeons/index.html','bird'],['coordinates','My coordinates','pages/member/coordinates/index.html','pin'],['settings','Settings','pages/member/settings/index.html','settings']]]],active);
 }
 // Phones: the four main pages of each role, plus More, which opens the full
 // menu (every page, language and sign out). Same links as the sidebar.
@@ -103,6 +131,7 @@ async function guard(role,active) {
     body.classList.toggle('admin-body',role==='admin');
     document.querySelector('#app-shell').innerHTML=`<aside class="sidebar" id="app-sidebar"><a class="brand" href="${homeFor(role)}"><span class="brand-bird"><img class="brand-logo" src="${url('assets/images/clocking-logo.png')}" alt="AvilonX pigeon clock logo" width="72" height="48"><img class="brand-wing" src="${url('assets/images/clocking-logo.png')}" alt="" aria-hidden="true"></span><span>Avilon<span class="brand-x">X</span><span class="brand-sub">RACE CLOCKING</span></span></a>${role==='superadmin'||identity.profile.role==='staff'?`<div class="nav-label">${role==='superadmin'?'SUPERADMIN':'STAFF'}</div>`:''}<nav>${role==='superadmin'?superadminNav(active):role==='admin'?adminNav(active,identity.profile.role==='admin'):memberNav(active)}</nav><div class="sidebar-bottom"><div class="signed-in"><span class="avatar">${escapeHTML((identity.profile.username||'M')[0].toUpperCase())}</span><span class="signed-email">${escapeHTML(identity.profile.username||'Account')}</span></div>${languageSwitchHtml()}<button class="nav-link app-check" type="button" data-app-check hidden>${navIcon('history')}<span>Check for updates <small class="app-version" data-app-version></small></span></button><button class="nav-link signout" id="sign-out">${navIcon('signout')}<span>Sign out</span></button></div></aside><main class="main"><div class="nav-backdrop" id="nav-backdrop"></div><div class="app-header"><header class="topbar"><div class="topbar-left"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open menu">☰</button><span class="club-logo" data-club-logo hidden></span><div><div class="eyebrow">${escapeHTML(role==='superadmin'?'SUPERADMIN':(identity.club?.name||'PIGEON RACING CLUB').toUpperCase())}</div><h1>${escapeHTML(document.body.dataset.title||'Race clocking')}</h1></div></div><div class="topbar-right"><span class="live-dot"></span><span>Online</span><span class="timezone">PH · UTC+8</span></div></header>${role==='admin'?toolbarHtml(identity):''}</div><div class="page-content"><div data-message class="notice" hidden></div><section class="page-view" data-view="${escapeHTML(body.dataset.view)}"></section></div></main>${bottomNav(active,role)}`;
     body.classList.add('has-bottom-nav');
+    bindNavGroups(document.querySelector('#app-sidebar'));
     document.querySelector('#menu-toggle').onclick=()=>setMenu(!body.classList.contains('nav-open'));document.querySelector('#nav-backdrop').onclick=()=>setMenu(false);document.querySelector('[data-open-menu]')?.addEventListener('click',()=>setMenu(!body.classList.contains('nav-open')));document.querySelector('#sign-out').addEventListener('click',async(event)=>{const button=event.currentTarget;if(button.disabled)return;forgetRoute();button.disabled=true;button.setAttribute('aria-busy','true');button.querySelector('.nav-icon').textContent='…';try{await Promise.race([releaseDevice().then(signOutUser),new Promise(resolve=>setTimeout(resolve,1800))]);}catch(error){console.warn('Supabase local sign-out failed; redirecting to sign-in:',error);}finally{location.replace(url('pages/login/index.html'));}});
     // Scans kept with no signal (Clocking): sent from any page once the server answers.
     if(role==='member'){window.addEventListener('avilonx:offline-queue',e=>{const sent=e.detail?.answers;if(sent?.length&&body.dataset.view!=='member-clocking')message(`Sent from this device: ${sent.map(describeScan).join(' · ')}`,sent.every(x=>x.status==='accepted'||x.status==='duplicate')?'success':'error');});startOfflineSender(identity.profile.id);}
@@ -514,6 +543,7 @@ async function navigateRoute(route,{push=true,identity=null}={}){
     link.classList.toggle('active',active);
     if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
   });
+  openActiveNavGroup();
   // More is highlighted when the page is not one of the bottom bar's own.
   document.querySelector('.member-bottom-nav [data-open-menu]')?.classList.toggle('is-active',!document.querySelector('.member-bottom-nav a[aria-current="page"]'));
   const notice=document.querySelector('[data-message]');if(notice){notice.hidden=true;notice.textContent='';}
