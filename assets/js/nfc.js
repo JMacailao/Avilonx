@@ -16,7 +16,7 @@ export const NFC_HELP='That is not a valid NFC tag ID. Tag IDs are hex, for exam
 export function normalizeNfcUid(value){
   const uid=String(value??'').replace(/[\s:-]/g,'').toUpperCase();
   if(!uid)return '';
-  return /^[0-9A-F]+$/.test(uid)&&[8,14,20].includes(uid.length)?uid:null;
+  return /^[0-9A-F]+$/.test(uid)&&[8,14,16,20].includes(uid.length)?uid:null;
 }
 export const formatNfcUid=uid=>String(uid||'').match(/.{1,2}/g)?.join(':')||'';
 
@@ -30,7 +30,7 @@ export async function startPhoneNfc(onTag,onError){
   let last='',lastAt=0;
   reader.onreading=event=>{
     const uid=normalizeNfcUid(event.serialNumber);
-    if(!uid){onError?.(new Error('This tag has no readable ID. Use a different NFC tag.'));return;}
+    if(!uid){onError?.(new Error(event.serialNumber?`This tag's ID ${event.serialNumber} is not a supported NFC tag ID (4, 7, 8 or 10 bytes). Use a different NFC tag.`:'This tag has no readable ID. Use a different NFC tag.'));return;}
     // A tag held against the phone can be reported more than once.
     const now=Date.now();if(uid===last&&now-lastAt<2500)return;last=uid;lastAt=now;
     onTag(uid);
@@ -220,6 +220,6 @@ export function usbReaderStatus(element){
     const end=ended==='Enter'?' + Enter':ended==='Tab'?' + Tab':'';
     element.className=`small usb-reader-status ${uid?'is-ok':'is-bad'}`;
     element.textContent=uid?`USB reader typed "${raw}"${end}: read as tag ${formatNfcUid(uid)}.`
-      :`USB reader typed "${raw}"${end}: that is not a tag ID (expected 8, 14 or 20 hex letters/numbers, or a 10-digit number). Set the reader to output the UID in hex.`;
+      :`USB reader typed "${raw}"${end}: that is not a tag ID (expected 8, 14, 16 or 20 hex letters/numbers, or a 10-digit number). Set the reader to output the UID in hex.`;
   };
 }

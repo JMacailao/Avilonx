@@ -9,8 +9,8 @@ function normalize_nfc_uid($value): ?string
 {
     $uid = strtoupper(preg_replace('/[\s:-]/', '', (string)($value ?? '')));
     if ($uid === '') return null;
-    if (!preg_match('/^[0-9A-F]+$/', $uid) || !in_array(strlen($uid), [8, 14, 20], true)) {
-        fail('NFC tag ID must be 4, 7 or 10 bytes of hex, for example 04:A2:3B:1C:5D:80:00.');
+    if (!preg_match('/^[0-9A-F]+$/', $uid) || !in_array(strlen($uid), [8, 14, 16, 20], true)) {
+        fail('NFC tag ID must be 4, 7, 8 or 10 bytes of hex, for example 04:A2:3B:1C:5D:80:00.');
     }
     return $uid;
 }
