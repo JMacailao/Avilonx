@@ -19,7 +19,7 @@ const HEADERS = {
 export function parseBirdRows(matrix, members, existingRings = new Set()) {
   const head = (matrix[0] || []).map(normalizeImportHeader);
   const col = Object.fromEntries(Object.entries(HEADERS).map(([key, names]) => [key, head.findIndex(h => names.includes(h))]));
-  const missing = ['member', 'ring', 'name', 'color'].filter(key => col[key] < 0);
+  const missing = ['member', 'ring', 'name', 'color', 'sex'].filter(key => col[key] < 0);
   if (missing.length) return { rows: [], issues: [{ rowNumber: 1, errors: [`Missing column${missing.length > 1 ? 's' : ''}: ${missing.map(k => TEMPLATE[0][['member', 'ring', 'name', 'color', 'sex', 'year', 'tag'].indexOf(k)]).join(', ')}`] }] };
   const byNo = new Map(members.map(m => [String(m.member_no).trim().toUpperCase(), m]));
   const seen = new Set(), seenTags = new Set(), rows = [], issues = [];
@@ -37,7 +37,8 @@ export function parseBirdRows(matrix, members, existingRings = new Set()) {
     else if (seen.has(ring)) errors.push(`ring ${ring} is listed twice`);
     if (!get('name')) errors.push('bird name is empty');
     if (!get('color')) errors.push('colour is empty');
-    if (sexText && !sex) errors.push(`sex "${get('sex')}" should be cock or hen`);
+    if (!sexText) errors.push('sex is required: cock or hen');
+    else if (!sex) errors.push(`sex "${get('sex')}" should be cock or hen`);
     if (year !== null && !(Number.isInteger(year) && year >= 1990 && year <= 2100)) errors.push(`hatch year "${get('year')}" is not a year`);
     if (tag && !/^([0-9A-F]{8}|[0-9A-F]{14}|[0-9A-F]{16}|[0-9A-F]{20})$/.test(tag)) errors.push(`RFID tag "${get('tag')}" should be 8, 14, 16 or 20 letters 0-9 / A-F`);
     else if (tag && seenTags.has(tag)) errors.push(`RFID tag ${tag} is listed twice`);

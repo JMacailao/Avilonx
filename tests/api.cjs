@@ -84,9 +84,12 @@ function client() {
   const file = await fetch(`${BASE}/api/index.php?r=storage/file&bucket=pigeon-photos&path=1/bird1.jpg&token=${signed.data?.[0]?.token}`);
   check(file.status === 200 && file.headers.get('content-type') === 'image/jpeg', 'signed photo link opens');
   check((await fetch(`${BASE}/api/index.php?r=storage/file&bucket=pigeon-photos&path=1/bird1.jpg`)).status === 404, 'photo without a signed link: not found');
-  const bird = await admin.q('pigeons', 'insert', { values: { member_id: 1, ring_number: ' ph-1 ', bird_name: 'Blue', color: 'Blue bar', loft_name: 'Sky Loft', nfc_tag: '04a23b1c', photo_path: '1/bird1.jpg' }, returning: 'id,ring_number,nfc_tag', single: 'single' });
+  const bird = await admin.q('pigeons', 'insert', { values: { member_id: 1, ring_number: ' ph-1 ', bird_name: 'Blue', color: 'Blue bar', loft_name: 'Sky Loft', sex: 'cock', nfc_tag: '04a23b1c', photo_path: '1/bird1.jpg' }, returning: 'id,ring_number,nfc_tag', single: 'single' });
   check(bird.data?.ring_number === 'PH-1' && bird.data.nfc_tag === '04A23B1C', 'bird bonded (ring upper case, tag normalized)');
-  check((await admin.q('pigeons', 'insert', { values: { member_id: 1, ring_number: 'PH-9', bird_name: 'X', color: 'X', loft_name: 'X', nfc_tag: 'DEADBEEF', photo_path: '1/x.jpg' } })).error?.message.includes('not registered'), 'unregistered tag refused');
+  check((await admin.q('pigeons', 'insert', { values: { member_id: 1, ring_number: 'PH-9', bird_name: 'X', color: 'X', loft_name: 'X', sex: 'hen', nfc_tag: 'DEADBEEF', photo_path: '1/x.jpg' } })).error?.message.includes('not registered'), 'unregistered tag refused');
+  // Band Assignments: the sex is mandatory on a new bird and cannot be cleared.
+  check(/sex: Cock or Hen/.test((await admin.q('pigeons', 'insert', { values: { member_id: 1, ring_number: 'PH-NOSEX', bird_name: 'X', color: 'X', loft_name: 'X', nfc_tag: '04a23b1c', photo_path: '1/x.jpg' } })).error?.message || ''), 'a bird needs its sex');
+  check(/sex: Cock or Hen/.test((await admin.q('pigeons', 'update', { values: { sex: null }, filters: [['id', 'eq', bird.data?.id]] })).error?.message || ''), "a bird's sex cannot be cleared");
   check((await admin.q('race_entries', 'insert', { values: { race_id: 1, pigeon_id: 1, distance_m: 1000 } })).error?.message.includes('requires the sticker'), 'club rule: sticker required');
   const entry = await admin.q('race_entries', 'insert', { values: { race_id: 1, pigeon_id: 1, barcode: '00000126', distance_m: 12345.678, remarks: ['P1'] }, returning: 'id,member_id,pigeon_ring,nfc_tag,loft_latitude,remarks', single: 'single' });
   check(entry.data?.pigeon_ring === 'PH-1' && entry.data.nfc_tag === '04A23B1C' && entry.data.loft_latitude === 14.1 && entry.data.remarks[0] === 'P1', 'entry filled from the bonded bird');

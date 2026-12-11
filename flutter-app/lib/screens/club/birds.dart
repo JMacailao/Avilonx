@@ -147,6 +147,7 @@ class _BirdFormPageState extends State<BirdFormPage> {
   Future<void> _save() async {
     if (_memberId == null) return showMessage(context, 'Choose the member.', error: true);
     if ([_ring, _name, _color, _loft].any((c) => c.text.trim().isEmpty)) return showMessage(context, 'Enter the ring number, name, colour and loft.', error: true);
+    if (_sex != 'cock' && _sex != 'hen') return showMessage(context, 'Choose the bird\'s sex: Cock or Hen.', error: true);
     String? tag;
     if (_bond == 'rfid') {
       tag = normalizeNfcUid(_tag.text);
@@ -166,7 +167,7 @@ class _BirdFormPageState extends State<BirdFormPage> {
         'bird_name': _name.text.trim(),
         'color': _color.text.trim(),
         'loft_name': _loft.text.trim(),
-        'sex': _sex.isEmpty ? null : _sex,
+        'sex': _sex,
         'hatch_year': int.tryParse(_year.text.trim()),
         'bond_type': _bond,
         'nfc_tag': tag,
@@ -228,9 +229,11 @@ class _BirdFormPageState extends State<BirdFormPage> {
               Row(children: [
                 Expanded(
                   child: DropdownButtonFormField<String>(
-                    initialValue: _sex,
-                    decoration: const InputDecoration(labelText: 'Sex'),
-                    items: const [DropdownMenuItem(value: '', child: Text('Not set')), DropdownMenuItem(value: 'cock', child: Text('Cock')), DropdownMenuItem(value: 'hen', child: Text('Hen'))],
+                    key: const Key('bird-sex'),
+                    initialValue: _sex.isEmpty ? null : _sex,
+                    decoration: const InputDecoration(labelText: 'Sex *'),
+                    hint: const Text('Choose'),
+                    items: const [DropdownMenuItem(value: 'cock', child: Text('Cock')), DropdownMenuItem(value: 'hen', child: Text('Hen'))],
                     onChanged: (v) => setState(() => _sex = v ?? ''),
                   ),
                 ),
