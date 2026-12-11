@@ -58,16 +58,14 @@ const ICON_PATHS={bill:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M
 const navIcon=name=>`<span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none">${ICON_PATHS[name]||ICON_PATHS.list}</svg></span>`;
 const navLinks=(links,active)=>links.map(([key,label,href,icon])=>`<a class="nav-link ${active===key?'active':''}" ${active===key?'aria-current="page"':''} href="${url(href)}">${navIcon(icon)}<span>${label}</span></a>`).join('');
 // Groups: [heading or '', links]
-// A group with a heading folds open and closed. The group of the page in use is open;
-// the others stay as the user last left them (remembered on this device).
-const NAV_OPEN_KEY='avilonx.navOpen';
-// Until the user folds or opens a group, the most used one starts open (On race day; Registration for the Super Admin).
-const NAV_OPEN_DEFAULT=['on-race-day','registration'];
-const navOpenSaved=()=>{try{const saved=localStorage.getItem(NAV_OPEN_KEY);return saved==null?NAV_OPEN_DEFAULT:JSON.parse(saved);}catch{return NAV_OPEN_DEFAULT;}};
+// A group with a heading folds open and closed. Every group starts open; a group the
+// user folds stays folded on this device, except the group of the page in use.
+const NAV_CLOSED_KEY='avilonx.navClosed';
+const navClosedSaved=()=>{try{return JSON.parse(localStorage.getItem(NAV_CLOSED_KEY)||'[]');}catch{return [];}};
 const navGroupKey=heading=>heading.toLowerCase().replace(/[^a-z]+/g,'-');
 const navGroups=(groups,active)=>groups.filter(([,links])=>links.length).map(([heading,links])=>{
   if(!heading)return `<div class="nav-group">${navLinks(links,active)}</div>`;
-  const key=navGroupKey(heading),open=links.some(([k])=>k===active)||navOpenSaved().includes(key);
+  const key=navGroupKey(heading),open=links.some(([k])=>k===active)||!navClosedSaved().includes(key);
   return `<div class="nav-group is-foldable${open?' is-open':''}" data-nav-group="${key}"><button type="button" class="nav-group-title nav-group-toggle" aria-expanded="${open}" aria-controls="nav-${key}"><span>${heading}</span><span class="nav-group-count">${links.length}</span><svg class="nav-group-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><div class="nav-group-links" id="nav-${key}"${open?'':' hidden'}>${navLinks(links,active)}</div></div>`;
 }).join('');
 function setNavGroup(group,open,{remember=true}={}){
@@ -75,8 +73,8 @@ function setNavGroup(group,open,{remember=true}={}){
   group.querySelector('.nav-group-toggle').setAttribute('aria-expanded',String(open));
   group.querySelector('.nav-group-links').hidden=!open;
   if(!remember)return;
-  const saved=new Set(navOpenSaved());if(open)saved.add(group.dataset.navGroup);else saved.delete(group.dataset.navGroup);
-  try{localStorage.setItem(NAV_OPEN_KEY,JSON.stringify([...saved]));}catch{/* storage unavailable */}
+  const closed=new Set(navClosedSaved());if(open)closed.delete(group.dataset.navGroup);else closed.add(group.dataset.navGroup);
+  try{localStorage.setItem(NAV_CLOSED_KEY,JSON.stringify([...closed]));}catch{/* storage unavailable */}
 }
 function bindNavGroups(root){
   root.querySelectorAll('.nav-group-toggle').forEach(button=>button.addEventListener('click',()=>{const group=button.closest('.nav-group');setNavGroup(group,!group.classList.contains('is-open'));}));
