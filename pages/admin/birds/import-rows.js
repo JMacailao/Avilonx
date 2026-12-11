@@ -39,7 +39,7 @@ export function parseBirdRows(matrix, members, existingRings = new Set()) {
     if (!get('color')) errors.push('colour is empty');
     if (sexText && !sex) errors.push(`sex "${get('sex')}" should be cock or hen`);
     if (year !== null && !(Number.isInteger(year) && year >= 1990 && year <= 2100)) errors.push(`hatch year "${get('year')}" is not a year`);
-    if (tag && !/^([0-9A-F]{8}|[0-9A-F]{14}|[0-9A-F]{20})$/.test(tag)) errors.push(`RFID tag "${get('tag')}" should be 8, 14 or 20 letters 0-9 / A-F`);
+    if (tag && !/^([0-9A-F]{8}|[0-9A-F]{14}|[0-9A-F]{16}|[0-9A-F]{20})$/.test(tag)) errors.push(`RFID tag "${get('tag')}" should be 8, 14, 16 or 20 letters 0-9 / A-F`);
     else if (tag && seenTags.has(tag)) errors.push(`RFID tag ${tag} is listed twice`);
     seen.add(ring); if (tag) seenTags.add(tag);
     if (errors.length) { issues.push({ rowNumber, errors }); return; }

@@ -110,7 +110,7 @@ export function mountEntrySheetImport(view,races,members,entries,readerByMember=
     form.onsubmit=async event=>{
       event.preventDefault();
       const nfcRaw=form.elements.nfc_tag.value.replace(/[\s:-]/g,'').toUpperCase();
-      if(nfcRaw&&!(/^[0-9A-F]+$/.test(nfcRaw)&&[8,14,20].includes(nfcRaw.length))){message('That NFC tag ID is not valid: 8, 14 or 20 letters and numbers (0-9, A-F).','error');form.elements.nfc_tag.focus();return;}
+      if(nfcRaw&&!(/^[0-9A-F]+$/.test(nfcRaw)&&[8,14,16,20].includes(nfcRaw.length))){message('That NFC tag ID is not valid: 8, 14, 16 or 20 letters and numbers (0-9, A-F).','error');form.elements.nfc_tag.focus();return;}
       const change={barcode:form.elements.barcode.value.trim()||null,category:form.elements.category.value,race_type:form.elements.race_type.value,pooling:Number(form.elements.pooling.value)};
       if(!bonded){change.pigeon_ring=form.elements.pigeon_ring.value.trim().toUpperCase();change.nfc_tag=nfcRaw||null;if(!change.pigeon_ring){message('Enter the ring number.','error');return;}if(!change.barcode&&!change.nfc_tag){message('The entry needs a sticker or an NFC tag.','error');return;}}
       if(remarkLabels.length)change.remarks=[...form.querySelectorAll('[name=remarks]:checked')].map(box=>box.value);

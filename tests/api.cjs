@@ -49,6 +49,8 @@ function client() {
   // Super Admin: a tag and stickers.
   check((await sup.rpc('superadmin_register_nfc_tag', { p_tag: '04:a2:3b:1c' })).data === '04A23B1C', 'tag registered (normalized)');
   check((await sup.rpc('superadmin_register_nfc_tag', { p_tag: '04A23B1C' })).error?.code === '23505', 'tag registered once');
+  check((await sup.rpc('superadmin_register_nfc_tag', { p_tag: 'e0:04:01:50:12:34:56:78' })).data === 'E004015012345678', '8-byte tag (ISO 15693 / NFC-V) registered');
+  check(/4, 7, 8 or 10 bytes/.test((await sup.rpc('superadmin_register_nfc_tag', { p_tag: '04A23B1C5D' })).error?.message || ''), 'a 5-byte ID is refused');
   check((await sup.rpc('superadmin_register_sticker', { p_barcode_number: '00000126', p_scratch_code: '482715' })).data === '00000126', 'sticker registered');
   const batch = await sup.rpc('superadmin_generate_sticker_batch', { p_quantity: 3, p_register: true });
   check(batch.data?.length === 3 && /^\d{8}$/.test(batch.data[0].barcode_number) && /^\d{6}$/.test(batch.data[0].scratch_code), 'sticker batch generated');

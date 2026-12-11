@@ -32,6 +32,7 @@ void main() {
     test('NFC tag IDs follow normalize_nfc_uid', () {
       expect(normalizeNfcUid('04:a2:b3:c4'), '04A2B3C4');
       expect(normalizeNfcUid('04A2B3C4D5E6F7'), '04A2B3C4D5E6F7');
+      expect(normalizeNfcUid('E0:04:01:50:12:34:56:78'), 'E004015012345678');
       expect(normalizeNfcUid('123'), isNull);
       expect(normalizeNfcUid(''), '');
       expect(uidFromBytes([4, 162, 179, 196]), '04A2B3C4');

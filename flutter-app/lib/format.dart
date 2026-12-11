@@ -53,11 +53,11 @@ String km(Object? metres) {
 }
 
 /// Same rules as public.normalize_nfc_uid(): uppercase hex with no separators,
-/// 8, 14 or 20 characters. '' when blank, null when it is not a tag ID.
+/// 8, 14, 16 or 20 characters (4, 7, 8 or 10 bytes; 8 bytes: ISO 15693 / NFC-V tags). '' when blank, null when it is not a tag ID.
 String? normalizeNfcUid(String? value) {
   final uid = (value ?? '').replaceAll(RegExp(r'[\s:-]'), '').toUpperCase();
   if (uid.isEmpty) return '';
-  return RegExp(r'^[0-9A-F]+$').hasMatch(uid) && const [8, 14, 20].contains(uid.length) ? uid : null;
+  return RegExp(r'^[0-9A-F]+$').hasMatch(uid) && const [8, 14, 16, 20].contains(uid.length) ? uid : null;
 }
 
 /// Tag bytes from the phone's NFC → "04A2B3C4".
