@@ -13,6 +13,7 @@ import '../../widgets/common.dart';
 typedef OverallRaces = Future<List<Map<String, dynamic>>> Function();
 typedef OverallSave = Future<Map<String, dynamic>> Function({int? id, required String name, required String kind, required List<Map<String, dynamic>> laps});
 typedef OverallDelete = Future<void> Function(int id);
+typedef OverallDuplicate = Future<Map<String, dynamic>> Function(int id);
 
 /// New categories start with this many laps (as on the website).
 const newCategoryLaps = 5;
@@ -31,14 +32,16 @@ String _n(num v) => v == v.roundToDouble() ? v.toInt().toString() : '${_round3(v
   return ('custom', p.first, 0.1);
 }
 
-/// Pops with the saved category's id, or 0 when the category was deleted.
+/// Pops with the saved category's id (or its copy's, after Duplicate), or 0 when the
+/// category was deleted.
 class OverallCategoryScreen extends StatefulWidget {
-  const OverallCategoryScreen({super.key, this.category, this.club, this.races, this.save, this.delete});
+  const OverallCategoryScreen({super.key, this.category, this.club, this.races, this.save, this.delete, this.duplicate});
   final Map<String, dynamic>? category;
   final String? club;
   final OverallRaces? races;
   final OverallSave? save;
   final OverallDelete? delete;
+  final OverallDuplicate? duplicate;
 
   @override
   State<OverallCategoryScreen> createState() => _OverallCategoryScreenState();
@@ -141,6 +144,25 @@ class _OverallCategoryScreenState extends State<OverallCategoryScreen> {
         ],
       );
       if (mounted) Navigator.of(context).pop((saved['id'] as num).toInt());
+    } catch (e) {
+      if (mounted) setState(() => _error = errorText(e));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  /// Duplicate: a copy of the saved category, named "copy 1", "copy 2" …; the list then
+  /// opens the copy, so it can be renamed and changed.
+  Future<void> _duplicate() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final copy = await (widget.duplicate ?? Api.duplicateOverallCategory)((_cat!['id'] as num).toInt());
+      if (!mounted) return;
+      showMessage(context, '${copy['name']} made from ${_cat['name']}. Edit it to rename it and change its laps.');
+      Navigator.of(context).pop((copy['id'] as num).toInt());
+      return;
     } catch (e) {
       if (mounted) setState(() => _error = errorText(e));
     }
@@ -412,6 +434,11 @@ class _OverallCategoryScreenState extends State<OverallCategoryScreen> {
                   FilledButton(key: const Key('overall-save'), onPressed: _busy ? null : _save, child: Text(_cat == null ? 'Create and compute' : 'Save and compute')),
                   if (_cat != null) ...[
                     const SizedBox(height: 8),
+                    OutlinedButton(
+                      key: const Key('overall-duplicate'),
+                      onPressed: _busy ? null : _duplicate,
+                      child: const Text('Duplicate'),
+                    ),
                     TextButton(
                       key: const Key('overall-delete'),
                       onPressed: _busy ? null : _delete,

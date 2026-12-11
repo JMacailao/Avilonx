@@ -84,6 +84,9 @@ function before_write(string $table, string $op, array $new, ?array $old, array 
                 if ($len < $min || $len > $max) fail("new row violates check constraint \"pigeons_$c\"", '23514');
             }
             if (!val('SELECT 1 FROM members WHERE id = ? AND club_id = ?', [$new['member_id'] ?? 0, $new['club_id'] ?? 0])) fail('Choose a member of this club.');
+            // Sex is mandatory on Band Assignments: a new bird, or an edit that sets it. Older
+            // birds saved without it keep working until they are edited.
+            if (($op === 'insert' || $touches(['sex'])) && !in_array($new['sex'] ?? null, ['cock', 'hen'], true)) fail('Choose the bird\'s sex: Cock or Hen.', '23514');
             if ($new['nfc_tag'] !== null && !val('SELECT 1 FROM nfc_tags WHERE tag_uid = ?', [$new['nfc_tag']])) {
                 fail("RFID tag {$new['nfc_tag']} is not registered. Ask the Super Admin to register it first.");
             }

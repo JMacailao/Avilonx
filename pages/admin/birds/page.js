@@ -41,12 +41,13 @@ export async function render(view,identity,setPageCleanup=()=>{}) {
   <div class="panel-heading"><h3 data-bird-form-title>Bond a bird</h3></div>
   <p class="entry-tab-intro bond-rfid-only">RFID bond: the bird is picked on Race entries by tapping its RFID tag, and can be clocked by reader, phone or sticker.</p><p class="entry-tab-intro bond-ring-only">Ring number only: no RFID tag. The bird is entered on Race entries → <strong>Sticker entries</strong> by its ring number and sticker, and is clocked with the sticker.</p>
   <form id="bird-form" class="entry-form-grid bird-form" data-bond="rfid">
+    <p class="required-note">Fields marked <b>*</b> are required.</p>
     <label class="field span-3"><span>Member</span><select name="member_id" required><option value="">Choose a member</option>${members.map(m=>`<option value="${m.id}">${escapeHTML(m.member_no)} · ${escapeHTML(m.full_name)}</option>`).join('')}</select></label>
     <label class="field span-3"><span>Ring number</span><input name="ring_number" required maxlength="80" autocapitalize="characters" placeholder="e.g. PH-2026-012345"></label>
     <label class="field span-2"><span>Bird name</span><input name="bird_name" required maxlength="80" placeholder="e.g. Blue Lightning"></label>
     <label class="field span-2"><span>Colour</span><select name="color" required><option value="">Choose a colour</option>${BIRD_COLOURS.map(colour=>`<option>${colour}</option>`).join('')}</select><input name="color_other" maxlength="40" placeholder="Type the colour" hidden></label>
     <label class="field span-2"><span>Loft name</span><input name="loft_name" required maxlength="120" placeholder="The member's loft"></label>
-    <label class="field span-3"><span>Sex <span class="small">(optional)</span></span><select name="sex"><option value="">Not set</option><option value="cock">Cock</option><option value="hen">Hen</option></select></label>
+    <label class="field span-3"><span>Sex</span><select name="sex" required><option value="" disabled selected>Choose cock or hen</option><option value="cock">Cock</option><option value="hen">Hen</option></select></label>
     <label class="field span-3"><span>Hatch year <span class="small">(optional)</span></span><input name="hatch_year" type="number" min="1990" max="2100" step="1" inputmode="numeric" placeholder="${new Date().getFullYear()}"></label>
     <div class="field span-6 reader-choice bond-rfid-only" role="radiogroup" aria-labelledby="bird-reader-label"><span id="bird-reader-label">Which RFID reader are you using?</span><div class="reader-choice-options"><label><input type="radio" name="nfc_read_with" value="wireless"><span><strong>Wireless</strong> ESP8266 Wi-Fi reader</span></label><label><input type="radio" name="nfc_read_with" value="wired"><span><strong>Wired</strong> USB reader</span></label><label><input type="radio" name="nfc_read_with" value="phone"><span><strong>Android phone</strong> NFC</span></label></div><small class="small usb-reader-status" data-usb-status hidden></small></div>
     <label class="field span-3 bond-rfid-only"><span>RFID tag</span><div class="input-with-button"><input name="nfc_tag" required maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Tap the bird's RFID tag"><button type="button" data-tap-nfc aria-label="Read the RFID tag with this phone" title="Read with this phone" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 9.5a4 4 0 0 1 0 5M11.5 7a8 8 0 0 1 0 10M15 4.5a12 12 0 0 1 0 15"/><circle cx="4.5" cy="12" r="1"/></svg></button></div><small class="small bird-tag-status" data-tag-check hidden></small><small class="small">Required. Register the tag first (Super Admin → Register NFC).</small></label>
@@ -122,7 +123,7 @@ export async function render(view,identity,setPageCleanup=()=>{}) {
     title.textContent='Bond a bird';form.elements.member_id.disabled=false;
     let savedBond='rfid';try{savedBond=localStorage.getItem(BOND_KEY)==='ring'?'ring':'rfid';}catch{/* storage unavailable */}
     setBond(savedBond);applyReaderChoice();
-    view.querySelector('[data-photo-hint]').textContent='Required. Required. Camera or photo library.';
+    view.querySelector('[data-photo-hint]').textContent='Required. Camera or photo library.';form.querySelector('.bird-photo-field').classList.add('is-required');
   };
   const dialog=view.querySelector('[data-bird-dialog]');
   const openDialog=()=>{try{dialog.showModal();}catch{dialog.setAttribute('open','');}};
@@ -143,7 +144,7 @@ export async function render(view,identity,setPageCleanup=()=>{}) {
     if(bird.nfc_read_with){const radio=form.querySelector(`[name=nfc_read_with][value="${bird.nfc_read_with}"]`);if(radio)radio.checked=true;applyReaderChoice();}
     showPreview(photoUrls.get(bird.photo_path)||null);
     title.textContent=`Edit bird ${bird.ring_number}`;saveButton.textContent='Save changes';
-    view.querySelector('[data-photo-hint]').textContent='Keep the photo, or take or choose a new one.';
+    view.querySelector('[data-photo-hint]').textContent='Keep the photo, or take or choose a new one.';form.querySelector('.bird-photo-field').classList.remove('is-required');
     openDialog();
   };
 

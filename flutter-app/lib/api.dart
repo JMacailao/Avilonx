@@ -504,6 +504,9 @@ class Api {
   static Future<List<Map<String, dynamic>>> raceOverallLaps(int raceId) async =>
       [for (final c in (await Backend.rpc('admin_race_overall_laps', {'p_race_id': raceId}) as List? ?? const [])) Map<String, dynamic>.from(c as Map)];
   static Future<void> deleteOverallCategory(int id) => Backend.rpc('admin_delete_overall_category', {'p_id': id});
+  /// A copy of a saved category (laps, type, remark), named "name copy 1", "copy 2" …
+  static Future<Map<String, dynamic>> duplicateOverallCategory(int id) async =>
+      Map<String, dynamic>.from(await Backend.rpc('admin_duplicate_overall_category', {'p_id': id}) as Map);
   static Future<List<Map<String, dynamic>>> memberOverallCategories() async =>
       [for (final c in (await Backend.rpc('member_overall_categories') as List? ?? const [])) Map<String, dynamic>.from(c as Map)];
   static Future<Map<String, dynamic>> memberOverallResults(int id) async => Map<String, dynamic>.from(await Backend.rpc('member_overall_results', {'p_id': id}) as Map);
