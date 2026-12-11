@@ -840,6 +840,16 @@ function client() {
   const ss = (await admin.rpc('admin_save_overall_category', { p_name: 'SUPERSET', p_entry_code: ' ss ', p_kind: 'standard', p_laps: ovLaps })).data;
   check(ss?.entry_code === 'SS' && ss.laps.length === 3, `overall category saved (${JSON.stringify(ss)})`);
   check((await admin.rpc('admin_save_overall_category', { p_name: 'SUPERSET', p_entry_code: 'SS', p_laps: ovLaps })).error?.code === '23505', 'overall: category names are unique');
+  // Duplicate: "copy 1", then "copy 2"; a copy of a copy counts on from the same base; the
+  // laps, type and linked remark are copied; members and other clubs cannot.
+  const dup1 = (await admin.rpc('admin_duplicate_overall_category', { p_id: ss?.id })).data;
+  const dup2 = (await admin.rpc('admin_duplicate_overall_category', { p_id: ss?.id })).data;
+  const dup3 = (await admin.rpc('admin_duplicate_overall_category', { p_id: dup1?.id })).data;
+  check(dup1?.name === 'SUPERSET copy 1' && dup2?.name === 'SUPERSET copy 2' && dup3?.name === 'SUPERSET copy 3', `overall: duplicate names copy 1, 2, 3 (${[dup1?.name, dup2?.name, dup3?.name]})`);
+  check(dup1?.entry_code === ss?.entry_code && dup1?.kind === ss?.kind && JSON.stringify(dup1?.laps) === JSON.stringify(ss?.laps), `overall: duplicate keeps the laps, type and remark (${JSON.stringify(dup1)})`);
+  check((await member.rpc('admin_duplicate_overall_category', { p_id: ss?.id })).error?.code === '42501', 'overall: members cannot duplicate');
+  check((await other.rpc('admin_duplicate_overall_category', { p_id: ss?.id })).error?.code === '22023', "overall: another club's category cannot be duplicated");
+  for (const d of [dup1, dup2, dup3]) await admin.rpc('admin_delete_overall_category', { p_id: d?.id });
   const res = (await staff.rpc('admin_overall_results', { p_id: ss?.id })).data;
   const byRing = (rows, ring, loft) => rows?.find(r => r.ring === ring && r.loft_name === loft);
   const a = byRing(res?.rows, 'OV-1', 'Alpha Loft'), b = byRing(res?.rows, 'OV-2', 'Beta Loft'), d = byRing(res?.rows, 'OV-1', 'Delta Loft');

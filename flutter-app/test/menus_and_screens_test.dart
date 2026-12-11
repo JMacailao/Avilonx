@@ -231,6 +231,12 @@ void main() {
           return c;
         },
         delete: (id) async => cats.removeWhere((c) => c['id'] == id),
+        duplicate: (id) async {
+          final from = cats.firstWhere((c) => c['id'] == id);
+          final c = {...from, 'id': 8, 'name': '${from['name']} copy 1'};
+          cats.add(c);
+          return c;
+        },
       ),
     ));
     await t.pumpAndSettle();
@@ -272,6 +278,20 @@ void main() {
     await t.tap(find.byKey(const Key('overall-save')));
     await t.pumpAndSettle();
     expect(saved.last, '7 SUPERSET knockout [{race_id: 11, cutoff: 900, points: 1.1}, {race_id: null, cutoff: 900, points: 2}]', reason: 'custom points kept');
+    // Duplicate: the copy is made and opened.
+    await t.tap(find.byKey(const Key('overall-edit')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('overall-duplicate')));
+    await t.pumpAndSettle();
+    expect(find.text('SUPERSET copy 1 · SS'), findsOneWidget, reason: 'back on the results with the copy');
+    await t.tap(find.byKey(const Key('overall-edit')));
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(find.byKey(const Key('overall-name'))).controller!.text, 'SUPERSET copy 1');
+    await t.tap(find.byKey(const Key('overall-delete')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('overall-delete-confirm')));
+    await t.pumpAndSettle();
+    expect(cats.map((c) => c['name']), ['SUPERSET']);
     await t.tap(find.byKey(const Key('overall-edit')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('overall-delete')));

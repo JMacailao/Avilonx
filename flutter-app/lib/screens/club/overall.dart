@@ -15,13 +15,14 @@ String overallSpeed(num? v) => v == null ? '' : v.toStringAsFixed(3);
 String overallPoints(num? v) => v == null ? '' : (v == v.roundToDouble() ? v.toStringAsFixed(1) : '$v');
 
 class OverallResultsScreen extends StatefulWidget {
-  const OverallResultsScreen({super.key, this.club, this.load, this.compute, this.races, this.save, this.delete});
+  const OverallResultsScreen({super.key, this.club, this.load, this.compute, this.races, this.save, this.delete, this.duplicate});
   final String? club;
   final OverallLoad? load;
   final OverallCompute? compute;
   final OverallRaces? races;
   final OverallSave? save;
   final OverallDelete? delete;
+  final OverallDuplicate? duplicate;
 
   @override
   State<OverallResultsScreen> createState() => _OverallResultsScreenState();
@@ -78,7 +79,7 @@ class _OverallResultsScreenState extends State<OverallResultsScreen> {
   // New (category null) or edit; the editor pops with the saved id, or 0 when deleted.
   Future<void> _edit(Map<String, dynamic>? category) async {
     final id = await Navigator.of(context).push<int>(MaterialPageRoute(
-      builder: (_) => OverallCategoryScreen(category: category, club: widget.club, races: widget.races, save: widget.save, delete: widget.delete),
+      builder: (_) => OverallCategoryScreen(category: category, club: widget.club, races: widget.races, save: widget.save, delete: widget.delete, duplicate: widget.duplicate),
     ));
     if (id != null && mounted) await _start(id == 0 ? null : id);
   }

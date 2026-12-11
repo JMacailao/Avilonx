@@ -437,6 +437,25 @@ function overall_functions(): array
             isset($a['p_category_id']) && $a['p_category_id'] !== null && $a['p_category_id'] !== '' ? (int)$a['p_category_id'] : null, !empty($a['p_replace']), !empty($a['p_unlink'])),
         // Race entries: the overall categories this race is a lap of, with their birds.
         'admin_race_overall_laps' => fn($a) => overall_race_laps((int)($a['p_race_id'] ?? 0)),
+        // Duplicate a saved category: the same kind, laps and linked remark, named
+        // "<name> copy 1" (or the next free number: copy 2, copy 3, ...).
+        'admin_duplicate_overall_category' => function ($a) {
+            $club = overall_club();
+            return transaction(function () use ($a, $club) {
+                $c = row('SELECT * FROM overall_categories WHERE id = ? AND club_id = ?', [(int)($a['p_id'] ?? 0), $club]);
+                if (!$c) fail('Category not found.', '22023', 404);
+                $base = preg_replace('/ copy \d+$/u', '', (string)$c['name']);
+                $taken = array_flip(array_map('mb_strtolower', array_column(rows('SELECT name FROM overall_categories WHERE club_id = ?', [$club]), 'name')));
+                for ($n = 1; ; $n++) {
+                    $suffix = " copy $n";
+                    $name = mb_substr($base, 0, 80 - mb_strlen($suffix)) . $suffix;
+                    if (!isset($taken[mb_strtolower($name)])) break;
+                }
+                q('INSERT INTO overall_categories (club_id, name, entry_code, remark_id, kind, laps) VALUES (?, ?, ?, ?, ?, ?)',
+                    [$club, $name, $c['entry_code'], $c['remark_id'], $c['kind'], $c['laps']]);
+                return overall_category_out(row('SELECT * FROM overall_categories WHERE id = ?', [(int)db()->lastInsertId()]));
+            });
+        },
         'admin_delete_overall_category' => function ($a) {
             $club = overall_club();
             q('DELETE FROM overall_categories WHERE id = ? AND club_id = ?', [(int)($a['p_id'] ?? 0), $club]);

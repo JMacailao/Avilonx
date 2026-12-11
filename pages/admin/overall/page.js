@@ -90,7 +90,7 @@ export async function render(view) {
           ${laps.map((l, i) => `<tr data-lap="${i}"><td>${i + 1}</td><td><select data-lap-race>${raceOptions(l.race_id)}</select>${!l.race_id ? `<small class="overall-auto-race" data-lap-auto>${autoRace(i) ? `→ ${escapeHTML(autoRace(i).race_name)} (from Race entries)` : `The ${i ? 'next' : 'first'} race where you tick ${escapeHTML(cat?.remark_label || 'the remark')} on Race entries`}</small>` : ''}</td><td><input data-lap-cutoff type="number" min="0" step="any" value="${escapeHTML(String(l.cutoff))}"></td><td><input data-lap-points type="number" min="0" step="any" value="${escapeHTML(String(l.points))}"></td><td><button class="button secondary small" type="button" data-lap-remove ${laps.length < 2 ? 'disabled' : ''}>Remove</button></td></tr>`).join('')}
         </tbody></table></div>
         <div class="overall-buttons"><button class="button secondary" type="button" data-lap-add>Add lap</button><span class="spacer"></span>
-          ${cat ? '<button class="button secondary danger-text" type="button" data-ov-delete>Delete category</button>' : ''}
+          ${cat ? '<button class="button secondary" type="button" data-ov-duplicate title="Make a copy of the saved category (copy 1, copy 2 …)">Duplicate</button><button class="button secondary danger-text" type="button" data-ov-delete>Delete category</button>' : ''}
           <button class="button primary" type="submit">${cat ? 'Save and compute' : 'Create and compute'}</button></div>
         <div data-ov-msg></div>
       </form>`;
@@ -140,6 +140,16 @@ export async function render(view) {
         if (error) { msg.innerHTML = `<div class="notice error">${escapeHTML(error.message)}</div>`; return; }
         await loadCategories(data.id);
       };
+      // Duplicate: a copy of the saved category (its laps, type and remark), named "copy 1",
+      // "copy 2" …; the copy opens so it can be renamed and changed.
+      form.querySelector('[data-ov-duplicate]')?.addEventListener('click', async event => {
+        const button = event.currentTarget; button.disabled = true;
+        const { data, error } = await supabase.rpc('admin_duplicate_overall_category', { p_id: cat.id });
+        button.disabled = false;
+        if (error) { form.querySelector('[data-ov-msg]').innerHTML = `<div class="notice error">${escapeHTML(error.message)}</div>`; return; }
+        await loadCategories(data.id);
+        editor.querySelector('[data-ov-msg]')?.insertAdjacentHTML('afterbegin', `<div class="notice success" role="status" data-ov-copied>${escapeHTML(data.name)} made from ${escapeHTML(cat.name)}. Rename it and change its laps, then Save and compute.</div>`);
+      });
       form.querySelector('[data-ov-delete]')?.addEventListener('click', async () => {
         if (!confirm(`Delete the category ${cat.name}? The race results themselves are not changed.`)) return;
         const { error } = await supabase.rpc('admin_delete_overall_category', { p_id: cat.id });
