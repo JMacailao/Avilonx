@@ -1,6 +1,6 @@
 import { myMemberIds, labelRacesWithClub } from '../../../assets/js/member-clubs.js';
 import { supabase, message, escapeHTML, formatDate, formatDateSeconds, number, distanceKm } from '../../../assets/js/shared.js';
-import { normalizeNfcUid, formatNfcUid, phoneNfcSupported, startPhoneNfc, NFC_HELP, isIos, nfcSetupGuideHtml, listenForReaderKeys } from '../../../assets/js/nfc.js';
+import { normalizeNfcUid, readerUid, formatNfcUid, phoneNfcSupported, startPhoneNfc, NFC_HELP, isIos, nfcSetupGuideHtml, listenForReaderKeys } from '../../../assets/js/nfc.js';
 import { createRadarScan } from '../../../assets/js/radar-scan.js';
 import { addClockVideo } from '../../../assets/js/clock-video.js';
 import { scanBoxHtml, bindScanBox, showScanResult, sixDigitCode, scanMoreLines } from '../../../assets/js/sticker-scan-box.js';
@@ -144,7 +144,7 @@ export async function render(view,identity,setPageCleanup) {
   }catch(error){const text=error.message||'Could not send the clocking. Check your internet connection and tap again.';nfcSay(text,'error');if(sheet.open)sheetShow('error',{title:'Not clocked',text});radar.report({kind:'error',ring:formatNfcUid(uid),detail:text});}
   finally{pending.delete(uid);}
  };
- nfcInput.addEventListener('keydown',event=>{if(event.key!=='Enter')return;event.preventDefault();const uid=normalizeNfcUid(nfcInput.value);nfcInput.value='';if(uid)clockTag(uid);else if(uid===null)nfcSay(NFC_HELP,'error');});
+ nfcInput.addEventListener('keydown',event=>{if(event.key!=='Enter')return;event.preventDefault();const uid=readerUid(nfcInput.value);nfcInput.value='';if(uid)clockTag(uid);else if(uid===null)nfcSay(NFC_HELP,'error');});
  const endNfc=(text='Phone NFC stopped.')=>{if(sheet.open)sheet.close();stopNfc?.();stopNfc=null;if(nfcStart){nfcStart.textContent='Start phone NFC';nfcStart.setAttribute('aria-pressed','false');}if(text)nfcSay(text);};
  if(nfcStart)nfcStart.onclick=async()=>{
   if(stopNfc){endNfc();return;}

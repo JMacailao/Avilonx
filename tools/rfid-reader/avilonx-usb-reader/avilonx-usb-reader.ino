@@ -162,9 +162,20 @@ String tagFromTyped(const String &typed) {
     unsigned long long value = strtoull(raw.c_str(), nullptr, 10);
     if (value <= 0xFFFFFFFFULL) { char hex[9]; snprintf(hex, sizeof(hex), "%08lX", (unsigned long)value); return String(hex); }
   }
-  bool hex = raw.length() == 8 || raw.length() == 14 || raw.length() == 20;
+  // 134.2 kHz FDX-B / ISO 11784: 15 digits (country + national ID) -> 16 hex characters,
+  // the same as the website.
+  bool fdx = raw.length() == 15;
+  for (size_t i = 0; fdx && i < raw.length(); i++) if (!isdigit((unsigned char)raw[i])) fdx = false;
+  if (fdx) {
+    unsigned long long value = strtoull(raw.c_str(), nullptr, 10);
+    char hex[17]; snprintf(hex, sizeof(hex), "%08lX%08lX", (unsigned long)(value >> 32), (unsigned long)(value & 0xFFFFFFFFULL));
+    return String(hex);
+  }
+  bool hex = raw.length() == 8 || raw.length() == 10 || raw.length() == 14 || raw.length() == 16 || raw.length() == 20;
   for (size_t i = 0; hex && i < raw.length(); i++) if (!isxdigit((unsigned char)raw[i])) hex = false;
-  return hex ? raw : String("");
+  if (!hex) return String("");
+  // 125 kHz EM4100 in hex (5 bytes): its last 4 bytes, what a decimal reader gives.
+  return raw.length() == 10 ? raw.substring(2) : raw;
 }
 char usbKeyChar(uint8_t code) {
   if (code >= 0x04 && code <= 0x1D) return 'A' + (code - 0x04);

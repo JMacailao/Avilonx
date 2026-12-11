@@ -18,6 +18,12 @@ export function normalizeNfcUid(value){
   if(!uid)return '';
   return /^[0-9A-F]+$/.test(uid)&&[8,14,16,20].includes(uid.length)?uid:null;
 }
+// The tag ID a reader (or a person) typed into a box: hex IDs, and the numbers low-frequency
+// readers type (see uidCandidates). '' when blank, null when it is not a tag ID.
+export function readerUid(text){
+  if(!String(text??'').replace(/[\s:-]/g,''))return '';
+  return uidCandidates(text)[0]??null;
+}
 export const formatNfcUid=uid=>String(uid||'').match(/.{1,2}/g)?.join(':')||'';
 
 export const phoneNfcSupported=()=>'NDEFReader' in window&&window.isSecureContext;
@@ -110,7 +116,13 @@ export function uidCandidates(text){
   const raw=String(text??'').replace(/[\s:-]/g,'');
   const out=[];
   const add=hex=>{const uid=normalizeNfcUid(hex);if(uid&&!out.includes(uid))out.push(uid);};
+  // Low-frequency (125 kHz EM4100) readers type the tag as a 10-digit number: its last 4 bytes.
   if(/^\d{8,10}$/.test(raw)&&Number(raw)<=0xFFFFFFFF){const hex=Number(raw).toString(16).toUpperCase().padStart(8,'0');add(hex);add(reverseBytes(hex));}
+  // Other EM4100 readers type all 5 bytes in hex (10 characters, not all digits): the same
+  // last 4 bytes, so a tag gets one ID whichever 125 kHz reader read it.
+  else if(/^[0-9A-Fa-f]{10}$/.test(raw))add(raw.slice(2));
+  // 134.2 kHz FDX-B / ISO 11784 tags: 15 digits (country + national ID), kept as 8 bytes of hex.
+  if(/^\d{15}$/.test(raw))add(BigInt(raw).toString(16).toUpperCase().padStart(16,'0'));
   const hex=normalizeNfcUid(raw);if(hex){add(hex);add(reverseBytes(hex));}
   return out;
 }
@@ -220,6 +232,6 @@ export function usbReaderStatus(element){
     const end=ended==='Enter'?' + Enter':ended==='Tab'?' + Tab':'';
     element.className=`small usb-reader-status ${uid?'is-ok':'is-bad'}`;
     element.textContent=uid?`USB reader typed "${raw}"${end}: read as tag ${formatNfcUid(uid)}.`
-      :`USB reader typed "${raw}"${end}: that is not a tag ID (expected 8, 14, 16 or 20 hex letters/numbers, or a 10-digit number). Set the reader to output the UID in hex.`;
+      :`USB reader typed "${raw}"${end}: that is not a tag ID (expected 8, 14, 16 or 20 hex letters/numbers, a 10-digit number, or a 15-digit 134.2 kHz number). Set the reader to output the UID in hex.`;
   };
 }

@@ -1,6 +1,6 @@
 import { mountBirdImport } from './import.js';
 import { supabase, escapeHTML, message, dbError } from '../../../assets/js/shared.js';
-import { normalizeNfcUid, formatNfcUid, phoneNfcSupported, startPhoneNfc, NFC_HELP, listenForReaderKeys, listenForDeviceScans, usbReaderStatus } from '../../../assets/js/nfc.js';
+import { readerUid, formatNfcUid, phoneNfcSupported, startPhoneNfc, NFC_HELP, listenForReaderKeys, listenForDeviceScans, usbReaderStatus } from '../../../assets/js/nfc.js';
 
 import { BIRD_COLOURS, PHOTO_BUCKET, birdPhotoUrls, shrinkPhoto } from './photos.js';
 
@@ -105,7 +105,7 @@ export async function render(view,identity,setPageCleanup=()=>{}) {
     form.elements.nfc_tag.value=formatNfcUid(uid);showTagCheck(true,result.text);
     message(`RFID tag ${formatNfcUid(uid)} read${from?` by ${from}`:''}.`,'success');
   };
-  form.elements.nfc_tag.addEventListener('keydown',event=>{if(event.key!=='Enter')return;event.preventDefault();const uid=normalizeNfcUid(form.elements.nfc_tag.value);if(uid)fillTag(uid,'');else if(uid===null)message(NFC_HELP,'error');});
+  form.elements.nfc_tag.addEventListener('keydown',event=>{if(event.key!=='Enter')return;event.preventDefault();const uid=readerUid(form.elements.nfc_tag.value);if(uid)fillTag(uid,'');else if(uid===null)message(NFC_HELP,'error');});
   const usbStatus=view.querySelector('[data-usb-status]');
   // A USB reader may type the ID in another form: use the one the Super Admin registered.
   const registeredForm=async candidates=>{if(candidates.length<2)return candidates[0];const {data}=await supabase.from('nfc_tags').select('tag_uid').in('tag_uid',candidates);return candidates.find(item=>(data||[]).some(row=>row.tag_uid===item))||candidates[0];};
@@ -151,7 +151,7 @@ export async function render(view,identity,setPageCleanup=()=>{}) {
     event.preventDefault();
     const memberId=Number(form.elements.member_id.value),member=memberById.get(memberId);if(!member){message('Choose the member who owns the bird.','error');return;}
     const ringOnly=bondMode()==='ring';
-    const tag=ringOnly?'':normalizeNfcUid(form.elements.nfc_tag.value.trim());
+    const tag=ringOnly?'':readerUid(form.elements.nfc_tag.value.trim());
     if(!ringOnly){
       if(tag===null){message(NFC_HELP,'error');form.elements.nfc_tag.focus();return;}
       if(!tag){message('Tap the bird\'s RFID tag, or use the Ring number only tab for a bird raced with a sticker only.','error');form.elements.nfc_tag.focus();return;}
