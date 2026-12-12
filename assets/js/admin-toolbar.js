@@ -52,13 +52,12 @@ export function toolbarHtml(identity) {
       <button class="button tb-primary" type="button" data-tb-primary hidden><span class="tb-primary-icon" data-tb-primary-icon>${ICONS.plus}</span><span class="tb-primary-label" data-tb-primary-label></span></button>
       <button class="button tb-button" type="button" data-tb-refresh title="Refresh">${ICONS.refresh}<span class="tb-label">Refresh</span></button>
       <button class="button tb-button" type="button" data-tb-filters aria-pressed="false" hidden>${ICONS.filter}<span class="tb-label" data-tb-filters-label>Hide filters</span></button>
-      <label class="tb-search tb-page-search" data-tb-page-search-wrap hidden>${ICONS.search}<input type="search" data-tb-page-search placeholder="Search this page" aria-label="Search this page"></label>
       <div class="tb-menu-wrap" data-tb-more-wrap hidden><button class="button tb-button" type="button" data-tb-more aria-haspopup="menu" aria-expanded="false" title="More actions">${ICONS.more}<span class="tb-label">More actions</span>${ICONS.chevron}</button><div class="tb-menu" role="menu" data-tb-more-menu hidden></div></div>
     </div>
     <div class="tb-group tb-global">
       <button class="tb-round tb-find-toggle" type="button" data-tb-find-toggle aria-label="Find a member, bird or race">${ICONS.search}</button>
       <div class="tb-find" data-tb-find>
-        <label class="tb-search">${ICONS.search}<input type="search" data-tb-find-input placeholder="Find a member, bird or race…" aria-label="Find a member, bird or race" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="tb-find-list"><kbd class="tb-kbd">Ctrl K</kbd></label>
+        <label class="tb-search">${ICONS.search}<input type="search" data-tb-find-input placeholder="Find a member, bird or race…" aria-label="Search this page, or find a member, bird or race" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="tb-find-list"><kbd class="tb-kbd">Ctrl K</kbd></label>
         <ul class="tb-find-list" id="tb-find-list" role="listbox" data-tb-find-list hidden></ul>
       </div>
       <div class="tb-menu-wrap"><button class="tb-round" type="button" data-tb-bell aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications">${ICONS.bell}<span class="tb-badge" data-tb-badge hidden></span></button><div class="tb-menu tb-bell-menu" data-tb-bell-menu hidden></div></div>
@@ -103,9 +102,10 @@ export function mountToolbar(identity) {
   filtersButton.onclick = () => setFiltersHidden(!document.body.classList.contains('filters-hidden'));
   try { setFiltersHidden(localStorage.getItem('avilonx.filtersHidden') === '1'); } catch { /* storage unavailable */ }
 
-  // Search this page: hides list rows and cards that do not contain the text.
-  const pageSearch = $('[data-tb-page-search]');
-  pageSearch.addEventListener('input', () => applyPageSearch(view(), pageSearch.value));
+  // One search box: typing hides list rows and cards on this page that do not contain
+  // the text, and lists members, birds and races to go to (mountFind).
+  const searchBox = $('[data-tb-find-input]');
+  searchBox.addEventListener('input', () => { if (searchBox.dataset.pageSearch) applyPageSearch(view(), searchBox.value); });
 
   // More actions: the page's own Export / Print / Import buttons.
   menu($('[data-tb-more]'), $('[data-tb-more-menu]'));
@@ -154,19 +154,24 @@ export function syncToolbar(view, page) {
 
   $('[data-tb-filters]').hidden = !view.querySelector(FILTERS);
 
-  const hasLists = Boolean(view.querySelector('table tbody tr,.public-cards li'));
-  const searchWrap = $('[data-tb-page-search-wrap]'), pageSearch = $('[data-tb-page-search]');
-  searchWrap.hidden = !hasLists;
+  // The search box also searches this page once it shows a list (lists often arrive a
+  // moment after the page); a term picked from Find on another page arrives here.
+  const pageSearch = $('[data-tb-find-input]');
+  const markLists = () => {
+    const hasLists = Boolean(view.querySelector('table tbody tr,.public-cards li'));
+    if (hasLists) pageSearch.dataset.pageSearch = '1'; else delete pageSearch.dataset.pageSearch;
+    const placeholder = hasLists ? 'Search this page, or find…' : 'Find a member, bird or race…';
+    if (pageSearch.dataset.placeholder !== placeholder) { pageSearch.dataset.placeholder = placeholder; pageSearch.placeholder = placeholder; }
+    return hasLists;
+  };
   let pending = ''; try { pending = sessionStorage.getItem('avilonx.findTerm') || ''; sessionStorage.removeItem('avilonx.findTerm'); } catch { /* storage unavailable */ }
   pageSearch.value = pending;
   view._tbSearchObserver?.disconnect();
-  if (hasLists) {
-    // Lists redraw when the page filters or saves: search again.
-    const observer = new MutationObserver(() => { if (pageSearch.value) applyPageSearch(view, pageSearch.value); });
-    observer.observe(view, { childList: true, subtree: true });
-    view._tbSearchObserver = observer;
-    if (pending) applyPageSearch(view, pending);
-  }
+  // Lists redraw when the page loads, filters or saves: search again.
+  const observer = new MutationObserver(() => { if (markLists() && pageSearch.value) applyPageSearch(view, pageSearch.value); });
+  observer.observe(view, { childList: true, subtree: true });
+  view._tbSearchObserver = observer;
+  if (markLists() && pending) applyPageSearch(view, pending);
 
   const actions = [...view.querySelectorAll('button,a.button')].filter(el => MORE_TEXT.test(el.textContent.trim()) && !el.closest('dialog,.tb-menu') && !el.disabled);
   const moreWrap = $('[data-tb-more-wrap]'), moreMenu = $('[data-tb-more-menu]');
@@ -212,6 +217,11 @@ function mountFind(input, list) {
       ...birds.filter(b => has(b.ring_number, b.bird_name)).slice(0, 5).map(b => ({ kind: 'Bird', title: b.ring_number, sub: [b.bird_name, memberName(b.member_id)].filter(Boolean).join(' · '), href: 'pages/admin/birds/index.html', view: 'bird-bonding', term: b.ring_number })),
       ...races.filter(r => has(r.name, r.release_location)).slice(0, 5).map(r => ({ kind: 'Race', title: r.name, sub: `${r.release_location || ''} · ${r.status}`, href: 'pages/admin/races/index.html', view: 'races', term: r.name, all: true })),
     ];
+    // On a page with lists, the first choice keeps you here with the list filtered.
+    if (input.dataset.pageSearch) {
+      const shown = document.querySelectorAll('.page-view table tbody tr:not(.tb-hidden):not(:has(.empty-cell)),.page-view .public-cards li:not(.tb-hidden)').length;
+      items.unshift({ kind: 'Page', title: 'Filter this page', sub: `${shown} match${shown === 1 ? '' : 'es'} on this page`, stay: true });
+    }
     active = items.length ? 0 : -1;
     list.innerHTML = items.length ? items.map((item, i) => `<li role="option" id="tb-find-${i}" aria-selected="${i === active}" data-find="${i}"><span class="tb-kind">${item.kind}</span><span><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML(item.sub)}</small></span></li>`).join('') : '<li class="tb-find-empty">Nothing found.</li>';
     list.hidden = false; input.setAttribute('aria-expanded', 'true');
@@ -219,6 +229,7 @@ function mountFind(input, list) {
   };
   const pick = i => {
     const item = items[i]; if (!item) return;
+    if (item.stay) { close(); return; }
     try { sessionStorage.setItem('avilonx.findTerm', item.term); if (item.all) sessionStorage.setItem('avilonx.racesShowAll', '1'); } catch { /* storage unavailable */ }
     input.value = ''; close(); input.blur();
     if (document.body.dataset.view === item.view) window.dispatchEvent(new Event('app:refresh')); else go(item.href);
@@ -237,7 +248,7 @@ function mountFind(input, list) {
     if (event.key === 'ArrowDown') { event.preventDefault(); move(1); }
     else if (event.key === 'ArrowUp') { event.preventDefault(); move(-1); }
     else if (event.key === 'Enter') { event.preventDefault(); pick(active); }
-    else if (event.key === 'Escape') { input.value = ''; close(); }
+    else if (event.key === 'Escape') { input.value = ''; close(); input.dispatchEvent(new Event('input')); }
   });
   document.addEventListener('keydown', event => {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;

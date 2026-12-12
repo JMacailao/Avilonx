@@ -52,7 +52,7 @@ h1,h2,h3,h4{color:var(--neo-ink);font-family:var(--font)}
 /* ---- Fields --------------------------------------------------------------------------- */
 .field{color:var(--neo-ink);font-weight:800}
 .field>span:first-child{font-weight:800}
-.field input,.field select,.field textarea,input[type=text],input[type=password],input[type=search],input[type=number],input[type=date],input[type=time],input[type=email],select,textarea{border:var(--neo-line)!important;border-radius:var(--neo-r-sm)!important;background:#fff!important;color:var(--neo-ink);font-weight:600;box-shadow:none}
+.field input,.field select,.field textarea,input[type=text],input[type=password],input[type=search],input[type=number],input[type=date],input[type=time],input[type=email],select,textarea{border:var(--neo-line)!important;border-radius:var(--neo-r-sm)!important;background-color:#fff!important;color:var(--neo-ink);font-weight:600;box-shadow:none}
 .field input,.field select{min-height:48px}
 .field input:focus,.field select:focus,.field textarea:focus,select:focus,input:focus{border-color:var(--neo-blue)!important;box-shadow:var(--neo-shadow-sm)!important;outline:none}
 input::placeholder,textarea::placeholder{color:#5B6478!important;font-weight:500}

@@ -2537,3 +2537,10 @@ details.race-summary>summary::after{position:absolute;right:0;top:2px;margin:0}
 .nav-group:not(.is-open):has(.nav-badge) .nav-group-toggle>span:first-child::after{content:"";display:inline-block;width:7px;height:7px;margin-left:6px;border-radius:50%;background:var(--orange);vertical-align:middle}
 @media (prefers-reduced-motion:reduce){.nav-group-chevron{transition:none}}
 @media (max-width:720px){.nav-group-toggle{min-height:44px}}
+/* Results filters (club side): the label sits above its box, so the box gets the column's full width. */
+.result-filters-card .entries-options-row>.field:not(.entry-remarks){grid-template-columns:minmax(0,1fr);gap:6px}
+/* Race day board (table view): ring numbers, times, speeds and show-up status stay on one line;
+   only the member's name may wrap. A narrow window scrolls the table sideways instead. */
+@media (min-width:721px){
+  .raceday-arrivals table.raceday-table td:not([data-label="Member"]),.raceday-arrivals table.raceday-table th{white-space:nowrap}
+}
