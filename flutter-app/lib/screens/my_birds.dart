@@ -26,7 +26,9 @@ class _MyBirdsScreenState extends State<MyBirdsScreen> {
   Widget build(BuildContext context) => Scaffold(
         body: RefreshIndicator(
           onRefresh: () async {
-            setState(() => _birds = _get());
+            setState(() {
+              _birds = _get();
+            });
             await _birds.catchError((_) => <Map<String, dynamic>>[]);
           },
           child: FutureBuilder<List<Map<String, dynamic>>>(

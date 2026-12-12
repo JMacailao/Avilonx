@@ -67,7 +67,7 @@ class _RacesScreenState extends State<RacesScreen> {
             for (final r in _races)
               ListTile(
                 key: Key('race-${r['id']}'),
-                leading: const CircleAvatar(backgroundColor: AvColors.blueLight, child: Icon(Icons.emoji_events_outlined, color: AvColors.blueDeep)),
+                leading: Container(width: 40, height: 40, decoration: neoBox(color: AvColors.blue, radius: 12, shadow: 2), child: const Icon(Icons.emoji_events_outlined, color: Colors.white, size: 22)),
                 title: Text('${r['name']}${r['lap'] != null ? ' · Lap ${r['lap']}' : ''}', style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text('${r['release_location'] ?? ''}\n${r['release_at_utc'] == null ? 'Release not set' : 'Release ${phDateTime(r['release_at_utc'], seconds: false)}'}'),
                 isThreeLine: true,

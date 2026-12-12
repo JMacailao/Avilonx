@@ -90,7 +90,8 @@ class MenuGrid extends StatelessWidget {
               child: Text(g.title.toUpperCase(), style: const TextStyle(color: AvColors.muted, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1)),
             ),
             Wrap(spacing: gap, runSpacing: gap, children: [
-              for (final t in g.tiles) SizedBox(width: width, child: _Tile(tile: t, badge: badges[t.key] ?? 0, onTap: () => onOpen(t.key))),
+              // Icons alternate blue and orange, like the website's overview cards.
+              for (final (i, t) in g.tiles.indexed) SizedBox(width: width, child: _Tile(tile: t, badge: badges[t.key] ?? 0, orange: i.isOdd, onTap: () => onOpen(t.key))),
             ]),
           ],
         ]);
@@ -98,18 +99,19 @@ class MenuGrid extends StatelessWidget {
 }
 
 class _Tile extends StatelessWidget {
-  const _Tile({required this.tile, required this.badge, required this.onTap});
+  const _Tile({required this.tile, required this.badge, required this.onTap, this.orange = false});
   final MenuTile tile;
+  final bool orange;
   final int badge;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => Material(
         color: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: AvColors.line)),
+        shape: const NeoBorder(),
         child: InkWell(
           key: Key(tile.key),
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           onTap: onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 112),
@@ -120,14 +122,14 @@ class _Tile extends StatelessWidget {
                   Container(
                     width: 42,
                     height: 42,
-                    decoration: BoxDecoration(color: AvColors.blueLight, borderRadius: BorderRadius.circular(12)),
-                    child: Icon(tile.icon, color: AvColors.blue),
+                    decoration: neoBox(color: orange ? AvColors.orange : AvColors.blue, radius: 12, shadow: 2),
+                    child: Icon(tile.icon, color: Colors.white),
                   ),
                   const Spacer(),
                   if (badge > 0)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(color: AvColors.orangeDeep, borderRadius: BorderRadius.circular(999)),
+                      decoration: BoxDecoration(color: AvColors.bad, borderRadius: BorderRadius.circular(999), border: Border.all(color: AvColors.ink, width: 2)),
                       child: Text('$badge', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
                     ),
                 ]),

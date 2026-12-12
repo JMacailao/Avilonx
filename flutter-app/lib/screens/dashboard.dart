@@ -60,7 +60,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<void> _refresh() async {
     final next = _load();
-    setState(() => _data = next);
+    setState(() {
+      _data = next;
+    });
     await next;
   }
 
@@ -77,7 +79,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           } else if (snap.hasError) {
             children.add(Padding(padding: const EdgeInsets.all(18), child: Note(errorText(snap.error!), kind: NoteKind.bad)));
           } else {
-            children.add(const Padding(padding: EdgeInsets.fromLTRB(16, 14, 16, 0), child: ReaderStatusCard()));
             children.add(_body(snap.data!));
           }
           return ListView(padding: EdgeInsets.zero, children: children);
@@ -103,11 +104,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Padding(
       padding: const EdgeInsets.all(18),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Welcome, $name', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AvColors.ink)),
+        Text('Welcome, $name', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, fontStyle: FontStyle.italic, letterSpacing: -0.5, color: AvColors.ink)),
         if (d.member != null)
           Padding(
             padding: const EdgeInsets.only(top: 2),
-            child: Text('${d.member!['loft_name'] ?? ''} · Member ${d.member!['member_no'] ?? ''}', style: const TextStyle(color: AvColors.muted)),
+            child: Text('${d.member!['loft_name'] ?? ''} · Member ${d.member!['member_no'] ?? ''}', style: const TextStyle(color: AvColors.muted, fontWeight: FontWeight.w600)),
           ),
         if (_update != null) ...[
           const SizedBox(height: 14),
@@ -129,9 +130,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const SizedBox(width: 10),
           _count('Open schedules', mine.length),
         ]),
+        // Same order as the website: the loft reader under the counters, then the reminders.
+        const SizedBox(height: 16),
+        const ReaderStatusCard(),
         if (waiting.isNotEmpty) ...[
           const SizedBox(height: 16),
-          for (final text in waiting) Padding(padding: const EdgeInsets.only(bottom: 8), child: Note(text, kind: NoteKind.warn)),
+          SectionCard(
+            title: 'Reminders',
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final (i, text) in waiting.indexed) Padding(padding: EdgeInsets.only(top: i == 0 ? 0 : 8), child: Note(text, kind: NoteKind.warn)),
+            ]),
+          ),
         ],
         const SizedBox(height: 16),
         d.all != null
@@ -158,11 +167,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _count(String label, int value) => Expanded(
         child: Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE3ECF8))),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: const TextStyle(color: AvColors.muted, fontSize: 12)),
-            const SizedBox(height: 4),
-            Text('$value', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AvColors.ink)),
+          decoration: neoBox(),
+          child: Column(children: [
+            Text(label, textAlign: TextAlign.center, style: const TextStyle(color: AvColors.ink, fontSize: 13, fontWeight: FontWeight.w800, height: 1.2)),
+            const SizedBox(height: 2),
+            Text('$value', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, fontStyle: FontStyle.italic, letterSpacing: -0.8, color: AvColors.ink)),
           ]),
         ),
       );

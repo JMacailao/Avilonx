@@ -19,7 +19,9 @@ class _ReadersScreenState extends State<ReadersScreen> {
   late Future<List<Map<String, dynamic>>> _readers = Api.readers();
 
   Future<void> _reload() async {
-    setState(() => _readers = Api.readers());
+    setState(() {
+      _readers = Api.readers();
+    });
     await _readers.catchError((_) => <Map<String, dynamic>>[]);
   }
 

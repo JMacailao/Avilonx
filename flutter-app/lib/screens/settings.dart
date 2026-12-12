@@ -62,7 +62,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await Api.setClubOn(clubId, on);
       if (!mounted) return;
       showMessage(context, on ? 'Club switched On: its races are open to you.' : 'Club switched Off: hidden, no clocking there.');
-      setState(() => _clubs = Api.myClubs());
+      setState(() {
+        _clubs = Api.myClubs();
+      });
     } catch (error) {
       if (mounted) showMessage(context, errorText(error), error: true);
     }
@@ -77,7 +79,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _ => JoinClubScreen(club: club), // member-join
     };
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
-    if (key == 'member-join' && mounted) setState(() => _clubs = Api.myClubs());
+    if (key == 'member-join' && mounted) {
+      setState(() {
+        _clubs = Api.myClubs();
+      });
+    }
   }
 
   Future<void> _signOut() async {

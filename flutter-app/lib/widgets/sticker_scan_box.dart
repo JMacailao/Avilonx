@@ -235,11 +235,10 @@ class CodeSendRow extends StatelessWidget {
           key: sendKey,
           onPressed: busy ? null : onSend,
           style: FilledButton.styleFrom(
-            backgroundColor: AvColors.orangeDeep,
+            backgroundColor: AvColors.orange,
             foregroundColor: Colors.white,
             minimumSize: const Size(96, 52),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            textStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, letterSpacing: .6),
+            textStyle: const TextStyle(fontFamily: fontFamily, fontWeight: FontWeight.w800, fontSize: 15, letterSpacing: .6),
           ),
           child: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)) : const Text('SEND'),
         ),

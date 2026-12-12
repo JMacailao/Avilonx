@@ -169,7 +169,9 @@ class _ClockScreenState extends State<ClockScreen> {
     return RefreshIndicator(
       onRefresh: () async {
         final next = _loadRaces();
-        setState(() => _races = next);
+        setState(() {
+          _races = next;
+        });
         await next;
       },
       child: ListView(padding: EdgeInsets.zero, children: [
@@ -196,14 +198,11 @@ class _ClockScreenState extends State<ClockScreen> {
             selected: on,
             button: true,
             child: InkWell(
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: BorderRadius.circular(12),
               onTap: tap,
               child: Container(
                 height: 50,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(999),
-                  gradient: on ? const LinearGradient(colors: [AvColors.blueDeep, AvColors.blue]) : null,
-                ),
+                decoration: on ? neoBox(color: AvColors.blue, radius: 12, shadow: 2) : null,
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Icon(icon, color: on ? Colors.white : AvColors.ink, size: 22),
                   const SizedBox(width: 8),
@@ -215,7 +214,8 @@ class _ClockScreenState extends State<ClockScreen> {
         );
     return Container(
       padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(color: const Color(0xFFE6EEF9), borderRadius: BorderRadius.circular(999)),
+      margin: const EdgeInsets.only(right: 4, bottom: 4),
+      decoration: neoBox(radius: 16),
       child: Row(children: [
         tab('Sticker', Icons.qr_code_2, !_eclock, () => setState(() => _eclock = false)),
         tab('Eclock', Icons.contactless_outlined, _eclock, () => setState(() => _eclock = true)),
@@ -593,7 +593,7 @@ class ScanSheetState extends State<ScanSheet> {
               backgroundColor: main ? const Color(0xFF0A84FF) : const Color(0xFFD1D1D6),
               foregroundColor: main ? Colors.white : Colors.black,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+              textStyle: const TextStyle(fontFamily: fontFamily, fontSize: 18, fontWeight: FontWeight.w800),
             ),
             onPressed: onTap,
             child: Text(label),
