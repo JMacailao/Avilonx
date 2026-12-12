@@ -89,7 +89,10 @@ class _BirdsScreenState extends State<BirdsScreen> {
             ListTile(
               key: Key('bird-${b['id']}'),
               leading: Icon(b['bond_type'] == 'ring' ? Icons.tag : Icons.contactless, color: AvColors.blueDeep),
-              title: Text('${b['ring_number']} · ${b['bird_name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+              title: Row(children: [
+                Flexible(child: Text('${b['ring_number']} · ${b['bird_name']}', style: const TextStyle(fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis)),
+                AgeTag(b['age_class']),
+              ]),
               subtitle: Text('${_owner(b['member_id'])} · ${b['color']}${b['nfc_tag'] != null ? ' · Tag ${formatNfcUid('${b['nfc_tag']}')}' : ''}'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _open(b),
@@ -121,6 +124,9 @@ class _BirdFormPageState extends State<BirdFormPage> {
   late final _year = TextEditingController(text: b?['hatch_year'] == null ? '' : '${b!['hatch_year']}');
   late final _tag = TextEditingController(text: '${b?['nfc_tag'] ?? ''}');
   late String _sex = '${b?['sex'] ?? ''}', _bond = '${b?['bond_type'] ?? 'rfid'}';
+  // YB (young bird) / OB (old bird): follows the hatch year (this year = YB) until picked by hand.
+  late String _age = '${b?['age_class'] ?? ''}';
+  late bool _agePicked = _age.isNotEmpty;
   List<int>? _photo;
   bool _saving = false;
 
@@ -148,6 +154,7 @@ class _BirdFormPageState extends State<BirdFormPage> {
     if (_memberId == null) return showMessage(context, 'Choose the member.', error: true);
     if ([_ring, _name, _color, _loft].any((c) => c.text.trim().isEmpty)) return showMessage(context, 'Enter the ring number, name, colour and loft.', error: true);
     if (_sex != 'cock' && _sex != 'hen') return showMessage(context, 'Choose the bird\'s sex: Cock or Hen.', error: true);
+    if (_age != 'YB' && _age != 'OB') return showMessage(context, 'Tag the bird YB (young bird) or OB (old bird).', error: true);
     String? tag;
     if (_bond == 'rfid') {
       tag = normalizeNfcUid(_tag.text);
@@ -168,6 +175,7 @@ class _BirdFormPageState extends State<BirdFormPage> {
         'color': _color.text.trim(),
         'loft_name': _loft.text.trim(),
         'sex': _sex,
+        'age_class': _age,
         'hatch_year': int.tryParse(_year.text.trim()),
         'bond_type': _bond,
         'nfc_tag': tag,
@@ -231,6 +239,7 @@ class _BirdFormPageState extends State<BirdFormPage> {
                   child: DropdownButtonFormField<String>(
                     key: const Key('bird-sex'),
                     initialValue: _sex.isEmpty ? null : _sex,
+                    isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Sex *'),
                     hint: const Text('Choose'),
                     items: const [DropdownMenuItem(value: 'cock', child: Text('Cock')), DropdownMenuItem(value: 'hen', child: Text('Hen'))],
@@ -238,8 +247,37 @@ class _BirdFormPageState extends State<BirdFormPage> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                Expanded(child: TextField(controller: _year, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Hatch year'))),
+                Expanded(
+                  // Rebuilt when the hatch year fills it in.
+                  child: KeyedSubtree(
+                    key: ValueKey('age-$_age'),
+                    child: DropdownButtonFormField<String>(
+                      key: const Key('bird-age'),
+                      initialValue: _age.isEmpty ? null : _age,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'YB / OB *'),
+                      hint: const Text('Choose'),
+                      items: const [DropdownMenuItem(value: 'YB', child: Text('YB · Young bird', overflow: TextOverflow.ellipsis)), DropdownMenuItem(value: 'OB', child: Text('OB · Old bird', overflow: TextOverflow.ellipsis))],
+                      onChanged: (v) => setState(() {
+                        _age = v ?? '';
+                        _agePicked = true;
+                      }),
+                    ),
+                  ),
+                ),
               ]),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('bird-year'),
+                controller: _year,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Hatch year'),
+                onChanged: (text) {
+                  final year = int.tryParse(text.trim());
+                  if (_agePicked || year == null || year < 1990 || year > 2100) return;
+                  setState(() => _age = year >= DateTime.now().year ? 'YB' : 'OB');
+                },
+              ),
             ]),
           ),
           const SizedBox(height: 12),

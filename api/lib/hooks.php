@@ -87,6 +87,12 @@ function before_write(string $table, string $op, array $new, ?array $old, array 
             // Sex is mandatory on Band Assignments: a new bird, or an edit that sets it. Older
             // birds saved without it keep working until they are edited.
             if (($op === 'insert' || $touches(['sex'])) && !in_array($new['sex'] ?? null, ['cock', 'hen'], true)) fail('Choose the bird\'s sex: Cock or Hen.', '23514');
+            // YB (young bird) or OB (old bird): chosen on the forms; empty on older birds.
+            if (array_key_exists('age_class', $new)) {
+                $age = strtoupper(trim((string)($new['age_class'] ?? '')));
+                $new['age_class'] = $age === '' ? null : $age;
+                if ($new['age_class'] !== null && !in_array($new['age_class'], ['YB', 'OB'], true)) fail('Tag the bird YB (young bird) or OB (old bird).', '23514');
+            }
             if ($new['nfc_tag'] !== null && !val('SELECT 1 FROM nfc_tags WHERE tag_uid = ?', [$new['nfc_tag']])) {
                 fail("RFID tag {$new['nfc_tag']} is not registered. Ask the Super Admin to register it first.");
             }

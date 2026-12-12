@@ -90,6 +90,11 @@ function client() {
   // Band Assignments: the sex is mandatory on a new bird and cannot be cleared.
   check(/sex: Cock or Hen/.test((await admin.q('pigeons', 'insert', { values: { member_id: 1, ring_number: 'PH-NOSEX', bird_name: 'X', color: 'X', loft_name: 'X', nfc_tag: '04a23b1c', photo_path: '1/x.jpg' } })).error?.message || ''), 'a bird needs its sex');
   check(/sex: Cock or Hen/.test((await admin.q('pigeons', 'update', { values: { sex: null }, filters: [['id', 'eq', bird.data?.id]] })).error?.message || ''), "a bird's sex cannot be cleared");
+  // YB (young bird) / OB (old bird): stored upper case; anything else is refused.
+  const aged = await admin.q('pigeons', 'update', { values: { age_class: ' yb ' }, filters: [['id', 'eq', bird.data?.id]], returning: 'age_class' });
+  check(aged.data?.[0]?.age_class === 'YB', `bird tagged YB (${JSON.stringify(aged)})`);
+  check(/YB \(young bird\) or OB/.test((await admin.q('pigeons', 'update', { values: { age_class: 'XB' }, filters: [['id', 'eq', bird.data?.id]] })).error?.message || ''), 'a YB/OB tag other than YB or OB is refused');
+  check(!(await admin.q('pigeons', 'update', { values: { age_class: 'OB' }, filters: [['id', 'eq', bird.data?.id]] })).error, 'bird re-tagged OB');
   check((await admin.q('race_entries', 'insert', { values: { race_id: 1, pigeon_id: 1, distance_m: 1000 } })).error?.message.includes('requires the sticker'), 'club rule: sticker required');
   const entry = await admin.q('race_entries', 'insert', { values: { race_id: 1, pigeon_id: 1, barcode: '00000126', distance_m: 12345.678, remarks: ['P1'] }, returning: 'id,member_id,pigeon_ring,nfc_tag,loft_latitude,remarks', single: 'single' });
   check(entry.data?.pigeon_ring === 'PH-1' && entry.data.nfc_tag === '04A23B1C' && entry.data.loft_latitude === 14.1 && entry.data.remarks[0] === 'P1', 'entry filled from the bonded bird');
