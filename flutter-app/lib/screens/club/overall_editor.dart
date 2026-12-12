@@ -21,10 +21,13 @@ const newCategoryLaps = 5;
 double _round3(num v) => (v * 1000).round() / 1000;
 String _n(num v) => v == v.roundToDouble() ? v.toInt().toString() : '${_round3(v)}';
 
-/// Points per lap: 'increase' (start + step each lap), 'same' or 'custom'. A saved
-/// category reopens in the mode its points fit.
+/// Points per lap: 'increase' (start + step each lap), 'same', 'custom' or 'none'
+/// (no points: ranked by total speed). A saved category reopens in the mode its
+/// points fit.
 (String, num, num) pointsModeOf(List<num?> points) {
-  if (points.isEmpty || points.any((p) => p == null)) return ('increase', 1.1, 0.1);
+  if (points.isEmpty) return ('increase', 1.1, 0.1);
+  if (points.every((p) => p == null || p == 0)) return ('none', 1.1, 0.1);
+  if (points.any((p) => p == null)) return ('custom', 1.1, 0.1);
   final p = [for (final v in points) _round3(v!)];
   if (p.every((v) => v == p.first)) return ('same', p.first, 0.1);
   final step = _round3(p[1] - p[0]);
@@ -48,7 +51,7 @@ class OverallCategoryScreen extends StatefulWidget {
 }
 
 class _Lap {
-  _Lap(this.raceId, num cutoff, num points) : cutoff = TextEditingController(text: _n(cutoff)), points = TextEditingController(text: _n(points));
+  _Lap(this.raceId, num cutoff, num? points) : cutoff = TextEditingController(text: _n(cutoff)), points = TextEditingController(text: points == null ? '' : _n(points));
   /// null: Auto (from Race entries).
   int? raceId;
   final TextEditingController cutoff, points;
@@ -63,7 +66,7 @@ class _OverallCategoryScreenState extends State<OverallCategoryScreen> {
   late final _name = TextEditingController(text: '${_cat?['name'] ?? ''}');
   late String _kind = _cat?['kind'] == 'knockout' ? 'knockout' : 'standard';
   late final List<_Lap> _laps = [
-    for (final l in (_cat?['laps'] as List? ?? const [])) _Lap(((l as Map)['race_id'] as num?)?.toInt(), l['cutoff'] as num? ?? 800, l['points'] as num? ?? 1),
+    for (final l in (_cat?['laps'] as List? ?? const [])) _Lap(((l as Map)['race_id'] as num?)?.toInt(), l['cutoff'] as num? ?? 800, l['points'] as num?),
     if ((_cat?['laps'] as List? ?? const []).isEmpty)
       for (var i = 0; i < newCategoryLaps; i++) _Lap(null, 800, 1.1),
   ];
@@ -102,6 +105,12 @@ class _OverallCategoryScreenState extends State<OverallCategoryScreen> {
   /// Each lap's points from the mode (Custom leaves them as typed).
   void _fillPoints() {
     if (_mode == 'custom') return;
+    if (_mode == 'none') {
+      for (final l in _laps) {
+        l.points.clear();
+      }
+      return;
+    }
     final start = num.tryParse(_start.text.trim()), step = _mode == 'increase' ? num.tryParse(_step.text.trim()) : 0;
     if (start == null || step == null) return;
     for (final (i, l) in _laps.indexed) {
@@ -111,7 +120,7 @@ class _OverallCategoryScreenState extends State<OverallCategoryScreen> {
 
   _Lap _newLap() {
     final last = _laps.lastOrNull;
-    return _Lap(null, num.tryParse(_min.text.trim()) ?? num.tryParse(last?.cutoff.text ?? '') ?? 800, num.tryParse(last?.points.text ?? '') ?? 1);
+    return _Lap(null, num.tryParse(_min.text.trim()) ?? num.tryParse(last?.cutoff.text ?? '') ?? 800, _mode == 'none' ? null : num.tryParse(last?.points.text ?? '') ?? 1);
   }
 
   /// Number of laps: Auto laps added at the end, or the last ones removed.
@@ -259,7 +268,7 @@ class _OverallCategoryScreenState extends State<OverallCategoryScreen> {
                     initialValue: _kind,
                     decoration: const InputDecoration(labelText: 'Type'),
                     items: const [
-                      DropdownMenuItem(value: 'standard', child: Text('Standard (points)')),
+                      DropdownMenuItem(value: 'standard', child: Text('Standard')),
                       DropdownMenuItem(value: 'knockout', child: Text('Knockout (below the minimum = K.O.)')),
                     ],
                     onChanged: (v) => setState(() => _kind = v ?? 'standard'),
@@ -312,13 +321,16 @@ class _OverallCategoryScreenState extends State<OverallCategoryScreen> {
                           DropdownMenuItem(value: 'increase', child: Text('Increase each lap (1.1, 1.2, 1.3 …)')),
                           DropdownMenuItem(value: 'same', child: Text('Same for every lap')),
                           DropdownMenuItem(value: 'custom', child: Text('Custom (set each lap)')),
+                          DropdownMenuItem(value: 'none', child: Text('No points (rank by speed)')),
                         ],
                         onChanged: (v) => setState(() {
                           _mode = v ?? 'increase';
                           _fillPoints();
                         }),
                       ),
-                      if (_mode != 'custom') ...[
+                      if (_mode == 'none')
+                        const Padding(padding: EdgeInsets.only(top: 8), child: Text('Laps count speed only. Birds are ranked by total speed.'))
+                      else if (_mode != 'custom') ...[
                         const SizedBox(height: 10),
                         Row(children: [
                           Expanded(
@@ -396,7 +408,7 @@ class _OverallCategoryScreenState extends State<OverallCategoryScreen> {
                                     key: Key('overall-lap-points-$i'),
                                     controller: lap.points,
                                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                    decoration: const InputDecoration(labelText: 'Points'),
+                                    decoration: const InputDecoration(labelText: 'Points', hintText: 'speed only'),
                                     // Points typed by hand: the mode becomes Custom (not refilled).
                                     onChanged: (_) => _mode == 'custom' ? null : setState(() => _mode = 'custom'),
                                   ),

@@ -858,6 +858,14 @@ function client() {
   check((await member.rpc('admin_duplicate_overall_category', { p_id: ss?.id })).error?.code === '42501', 'overall: members cannot duplicate');
   check((await other.rpc('admin_duplicate_overall_category', { p_id: ss?.id })).error?.code === '22023', "overall: another club's category cannot be duplicated");
   for (const d of [dup1, dup2, dup3]) await admin.rpc('admin_delete_overall_category', { p_id: d?.id });
+  // No points (blank, or 0): saved, and the birds are ranked by total speed alone.
+  const speedSet = await admin.rpc('admin_save_overall_category', { p_name: 'SPEEDSET', p_entry_code: 'SS', p_kind: 'standard', p_laps: ovLaps.map((l, i) => ({ ...l, points: i === 1 ? 0 : null })) });
+  check(!speedSet.error && speedSet.data?.laps?.every(l => l.points === null), `overall: a category saves without points (${JSON.stringify(speedSet)})`);
+  check(/points per valid clock/.test((await admin.rpc('admin_save_overall_category', { p_name: 'BADPTS', p_kind: 'standard', p_laps: [{ race_id: null, cutoff: 700, points: -1 }] })).error?.message || ''), 'overall: negative points refused');
+  const bySpeed = (await staff.rpc('admin_overall_results', { p_id: speedSet.data?.id })).data;
+  const order = (bySpeed?.rows || []).map(r => `${r.ring}/${r.rank ?? '-'}`).join(' ');
+  check(order === 'OV-1/1 OV-2/2 OV-5/3 OV-1/-' && bySpeed.rows.every(r => r.total_points === 0) && bySpeed.laps.every(l => l.points === null) && bySpeed.rows[0].laps[0].points === null, `overall without points: ranked by total speed (${order})`);
+  await admin.rpc('admin_delete_overall_category', { p_id: speedSet.data?.id });
   const res = (await staff.rpc('admin_overall_results', { p_id: ss?.id })).data;
   const byRing = (rows, ring, loft) => rows?.find(r => r.ring === ring && r.loft_name === loft);
   const a = byRing(res?.rows, 'OV-1', 'Alpha Loft'), b = byRing(res?.rows, 'OV-2', 'Beta Loft'), d = byRing(res?.rows, 'OV-1', 'Delta Loft');
