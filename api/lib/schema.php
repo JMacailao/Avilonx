@@ -14,7 +14,7 @@ const HIDDEN_COLUMNS = ['barcode_stickers.scratch_code', 'pigeons.active_nfc_tag
 // The first request after an update (or on a new server) checks and upgrades the
 // database (missing tables, columns, indexes), notes every table's columns, and leaves
 // a marker in the storage folder. Later requests use those notes and run no checks.
-const SCHEMA_VERSION = '2026-12-10.1';
+const SCHEMA_VERSION = '2026-12-12.1';
 function schema_marker(): string
 {
     static $file;
@@ -49,6 +49,7 @@ function schema_upgrade(): void
     try {
         ensure_billing_schema(); ensure_credits_schema(); ensure_member_clubs_schema(); ensure_ops_schema(); ensure_overall_schema(); ensure_handwriting_schema(); ensure_check_sticker_schema(); ensure_offline_clock_schema(); ensure_entry_shares_schema();
         ensure_indexes();
+        ensure_pigeon_age_class();
         table_columns('races');   // older databases: lap, end_time
         $cols = [];
         foreach (rows('SELECT TABLE_NAME AS t, COLUMN_NAME AS name, DATA_TYPE AS type, COLUMN_TYPE AS ctype, EXTRA AS extra, IS_NULLABLE AS nullable
@@ -70,6 +71,14 @@ function ensure_indexes(): void
     // Entries by sticker number (one sticker in several clubs; the sticker scan).
     if (!val("SELECT 1 FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'race_entries' AND INDEX_NAME = 'race_entries_barcode'")) {
         q('ALTER TABLE race_entries ADD INDEX race_entries_barcode (barcode)');
+    }
+}
+
+// Band Assignments: each bird can be tagged YB (young bird) or OB (old bird).
+function ensure_pigeon_age_class(): void
+{
+    if (!val("SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'pigeons' AND COLUMN_NAME = 'age_class'")) {
+        q("ALTER TABLE pigeons ADD COLUMN age_class VARCHAR(2) NULL AFTER hatch_year, ADD CONSTRAINT pigeons_age_class CHECK (age_class IS NULL OR age_class IN ('YB', 'OB'))");
     }
 }
 

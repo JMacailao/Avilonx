@@ -194,6 +194,27 @@ class Pill extends StatelessWidget {
   }
 }
 
+/// YB (young bird) or OB (old bird) tag beside a ring number; nothing when not set.
+class AgeTag extends StatelessWidget {
+  const AgeTag(this.value, {super.key});
+  final Object? value;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = '${value ?? ''}';
+    if (v != 'YB' && v != 'OB') return const SizedBox.shrink();
+    return Tooltip(
+      message: v == 'YB' ? 'Young bird' : 'Old bird',
+      child: Container(
+        margin: const EdgeInsets.only(left: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+        decoration: BoxDecoration(color: v == 'YB' ? const Color(0xFFE3F6EC) : const Color(0xFFE7EEFB), borderRadius: BorderRadius.circular(999)),
+        child: Text(v, key: Key('age-$v'), style: TextStyle(color: v == 'YB' ? const Color(0xFF15803D) : const Color(0xFF1D4ED8), fontSize: 11, fontWeight: FontWeight.w800)),
+      ),
+    );
+  }
+}
+
 void showMessage(BuildContext context, String text, {bool error = false}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()

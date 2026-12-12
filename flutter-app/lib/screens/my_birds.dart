@@ -59,7 +59,10 @@ class _MyBirdsScreenState extends State<MyBirdsScreen> {
                             backgroundColor: b['status'] == 'active' ? AvColors.blueLight : AvColors.line,
                             child: Icon(b['bond_type'] == 'ring' ? Icons.qr_code_2 : Icons.contactless, color: AvColors.blue),
                           ),
-                          title: Text('${b['ring_number']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                          title: Row(children: [
+                            Flexible(child: Text('${b['ring_number']}', style: const TextStyle(fontWeight: FontWeight.w800), overflow: TextOverflow.ellipsis)),
+                            AgeTag(b['age_class']),
+                          ]),
                           subtitle: Text([
                             if ('${b['bird_name'] ?? ''}'.isNotEmpty) '${b['bird_name']}',
                             if ('${b['color'] ?? ''}'.isNotEmpty) '${b['color']}',

@@ -47,8 +47,9 @@ export async function render(view,identity,setPageCleanup=()=>{}) {
     <label class="field span-2"><span>Bird name</span><input name="bird_name" required maxlength="80" placeholder="e.g. Blue Lightning"></label>
     <label class="field span-2"><span>Colour</span><select name="color" required><option value="">Choose a colour</option>${BIRD_COLOURS.map(colour=>`<option>${colour}</option>`).join('')}</select><input name="color_other" maxlength="40" placeholder="Type the colour" hidden></label>
     <label class="field span-2"><span>Loft name</span><input name="loft_name" required maxlength="120" placeholder="The member's loft"></label>
-    <label class="field span-3"><span>Sex</span><select name="sex" required><option value="" disabled selected>Choose cock or hen</option><option value="cock">Cock</option><option value="hen">Hen</option></select></label>
-    <label class="field span-3"><span>Hatch year <span class="small">(optional)</span></span><input name="hatch_year" type="number" min="1990" max="2100" step="1" inputmode="numeric" placeholder="${new Date().getFullYear()}"></label>
+    <label class="field span-2"><span>Sex</span><select name="sex" required><option value="" disabled selected>Choose cock or hen</option><option value="cock">Cock</option><option value="hen">Hen</option></select></label>
+    <label class="field span-2"><span>YB / OB</span><select name="age_class" required><option value="" disabled selected>Young or old bird</option><option value="YB">YB · Young bird</option><option value="OB">OB · Old bird</option></select></label>
+    <label class="field span-2"><span>Hatch year <span class="small">(optional)</span></span><input name="hatch_year" type="number" min="1990" max="2100" step="1" inputmode="numeric" placeholder="${new Date().getFullYear()}"></label>
     <div class="field span-6 reader-choice bond-rfid-only" role="radiogroup" aria-labelledby="bird-reader-label"><span id="bird-reader-label">Which RFID reader are you using?</span><div class="reader-choice-options"><label><input type="radio" name="nfc_read_with" value="wireless"><span><strong>Wireless</strong> ESP8266 Wi-Fi reader</span></label><label><input type="radio" name="nfc_read_with" value="wired"><span><strong>Wired</strong> USB reader</span></label><label><input type="radio" name="nfc_read_with" value="phone"><span><strong>Android phone</strong> NFC</span></label></div><small class="small usb-reader-status" data-usb-status hidden></small></div>
     <label class="field span-3 bond-rfid-only"><span>RFID tag</span><div class="input-with-button"><input name="nfc_tag" required maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Tap the bird's RFID tag"><button type="button" data-tap-nfc aria-label="Read the RFID tag with this phone" title="Read with this phone" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 9.5a4 4 0 0 1 0 5M11.5 7a8 8 0 0 1 0 10M15 4.5a12 12 0 0 1 0 15"/><circle cx="4.5" cy="12" r="1"/></svg></button></div><small class="small bird-tag-status" data-tag-check hidden></small><small class="small">Required. Register the tag first (Super Admin → Register NFC).</small></label>
     <div class="field span-3 bird-photo-field"><span>Photo of the bird</span><div class="bird-photo-picker"><img data-photo-preview alt="" hidden><div class="bird-photo-empty" data-photo-empty>No photo yet</div><label class="button secondary bird-photo-button"><input name="photo" type="file" accept="image/*" hidden>Choose or take photo</label></div><small class="small" data-photo-hint>Required. Required. Camera or photo library.</small></div>
@@ -59,6 +60,9 @@ export async function render(view,identity,setPageCleanup=()=>{}) {
   <div class="bird-list" data-bird-grid></div></section>`;
 
   const form=view.querySelector('#bird-form'),grid=view.querySelector('[data-bird-grid]'),count=view.querySelector('[data-bird-count]'),title=view.querySelector('[data-bird-form-title]'),saveButton=view.querySelector('[data-save-bird]'),cancelButton=view.querySelector('[data-cancel-edit]');
+  // YB / OB follows the hatch year (this year = YB, earlier = OB) until it is picked by hand.
+  form.elements.age_class.addEventListener('change',()=>{form.dataset.agePicked='1';});
+  form.elements.hatch_year.addEventListener('input',()=>{const year=Number(form.elements.hatch_year.value);if(form.dataset.agePicked||!(year>=1990&&year<=2100))return;form.elements.age_class.value=year>=new Date().getFullYear()?'YB':'OB';});
   const preview=view.querySelector('[data-photo-preview]'),emptyPhoto=view.querySelector('[data-photo-empty]'),tapButton=view.querySelector('[data-tap-nfc]');
   const filterMember=view.querySelector('[data-filter-member]'),filterText=view.querySelector('[data-filter-text]'),filterRetired=view.querySelector('[data-filter-retired]');
   let photoBlob=null,previewUrl=null;
@@ -118,7 +122,7 @@ export async function render(view,identity,setPageCleanup=()=>{}) {
 
   const resetForm=()=>{
     showTagCheck(true,'');
-    editing=null;form.reset();photoBlob=null;showPreview(null);form.elements.color_other.hidden=true;form.elements.color_other.required=false;
+    editing=null;form.reset();delete form.dataset.agePicked;photoBlob=null;showPreview(null);form.elements.color_other.hidden=true;form.elements.color_other.required=false;
     try{const saved=localStorage.getItem(READER_KEY);const radio=saved&&form.querySelector(`[name=nfc_read_with][value="${saved}"]`);if(radio)radio.checked=true;}catch{/* storage unavailable */}
     title.textContent='Bond a bird';form.elements.member_id.disabled=false;
     let savedBond='rfid';try{savedBond=localStorage.getItem(BOND_KEY)==='ring'?'ring':'rfid';}catch{/* storage unavailable */}
@@ -138,7 +142,7 @@ export async function render(view,identity,setPageCleanup=()=>{}) {
     form.elements.member_id.value=bird.member_id;form.elements.member_id.disabled=raced.has(bird.id);
     form.elements.ring_number.value=bird.ring_number;form.elements.bird_name.value=bird.bird_name;
     if(BIRD_COLOURS.includes(bird.color)&&bird.color!=='Other')form.elements.color.value=bird.color;else{form.elements.color.value='Other';form.elements.color_other.hidden=false;form.elements.color_other.required=true;form.elements.color_other.value=bird.color;}
-    form.elements.loft_name.value=bird.loft_name;form.elements.sex.value=bird.sex||'';form.elements.hatch_year.value=bird.hatch_year||'';
+    form.elements.loft_name.value=bird.loft_name;form.elements.sex.value=bird.sex||'';form.elements.age_class.value=bird.age_class||'';if(bird.age_class)form.dataset.agePicked='1';else delete form.dataset.agePicked;form.elements.hatch_year.value=bird.hatch_year||'';
     editing=null;setBond(bird.bond_type==='ring'?'ring':'rfid');editing=bird;
     form.elements.nfc_tag.value=bird.nfc_tag?formatNfcUid(bird.nfc_tag):'';
     if(bird.nfc_read_with){const radio=form.querySelector(`[name=nfc_read_with][value="${bird.nfc_read_with}"]`);if(radio)radio.checked=true;applyReaderChoice();}
@@ -163,7 +167,7 @@ export async function render(view,identity,setPageCleanup=()=>{}) {
     if(!editing&&!photoBlob){message('Take or choose a photo of the bird. A photo is required.','error');return;}
     const colour=form.elements.color.value==='Other'?form.elements.color_other.value.trim():form.elements.color.value;
     if(!colour){message('Choose or type the bird\'s colour.','error');return;}
-    const record={member_id:memberId,ring_number:form.elements.ring_number.value.trim(),bird_name:form.elements.bird_name.value.trim(),color:colour,loft_name:form.elements.loft_name.value.trim(),sex:form.elements.sex.value||null,hatch_year:form.elements.hatch_year.value?Number(form.elements.hatch_year.value):null,nfc_tag:tag||null,nfc_read_with:tag?readerChoice():null};
+    const record={member_id:memberId,ring_number:form.elements.ring_number.value.trim(),bird_name:form.elements.bird_name.value.trim(),color:colour,loft_name:form.elements.loft_name.value.trim(),sex:form.elements.sex.value||null,age_class:form.elements.age_class.value||null,hatch_year:form.elements.hatch_year.value?Number(form.elements.hatch_year.value):null,nfc_tag:tag||null,nfc_read_with:tag?readerChoice():null};
     // Sent only when needed, so RFID bonding keeps working before bird-ring-only.sql is run.
     if(ringOnly||editing?.bond_type)record.bond_type=ringOnly?'ring':'rfid';
     saveButton.disabled=true;
@@ -196,12 +200,12 @@ export async function render(view,identity,setPageCleanup=()=>{}) {
 
   function drawGrid(){
     const memberFilter=Number(filterMember.value)||null,text=filterText.value.trim().toLowerCase(),showRetired=filterRetired.checked;
-    const list=birds.filter(bird=>(showRetired||bird.status==='active')&&(!memberFilter||bird.member_id===memberFilter)&&(!text||[bird.ring_number,bird.bird_name,bird.color].some(value=>String(value||'').toLowerCase().includes(text))));
+    const list=birds.filter(bird=>(showRetired||bird.status==='active')&&(!memberFilter||bird.member_id===memberFilter)&&(!text||[bird.ring_number,bird.bird_name,bird.color,bird.age_class].some(value=>String(value||'').toLowerCase().includes(text))));
     const active=birds.filter(bird=>bird.status==='active').length;
     count.textContent=`${list.length} bird${list.length===1?'':'s'}${!showRetired&&birds.length>active?` · ${birds.length-active} retired hidden`:''}`;
     const rfidCell=bird=>bird.bond_type==='ring'?'<span class="bird-ring-only">Ring only · sticker</span>':bird.nfc_tag?escapeHTML(formatNfcUid(bird.nfc_tag)):'–';
     grid.innerHTML=list.length?`<div class="table-scroll"><table class="bird-table"><thead><tr><th>Ring number</th><th>Bird name</th><th>Color</th><th>Member</th><th>RFID tag</th><th>Status</th><th>Actions</th></tr></thead><tbody>${list.map(bird=>{const member=memberById.get(bird.member_id),photo=photoUrls.get(bird.photo_path);return `<tr class="bird-row ${bird.status==='retired'?'is-retired':''}" data-bird="${bird.id}">
-      <td data-label="Ring number" class="bird-col-ring"><span class="bird-ring-cell">${photo?`<button type="button" class="bird-thumb" data-view-photo aria-label="View photo of ${escapeHTML(bird.bird_name)}"><img src="${escapeHTML(photo)}" alt="" loading="lazy"></button>`:'<span class="bird-thumb is-empty">—</span>'}<strong>${escapeHTML(bird.ring_number)}</strong></span></td>
+      <td data-label="Ring number" class="bird-col-ring"><span class="bird-ring-cell">${photo?`<button type="button" class="bird-thumb" data-view-photo aria-label="View photo of ${escapeHTML(bird.bird_name)}"><img src="${escapeHTML(photo)}" alt="" loading="lazy"></button>`:'<span class="bird-thumb is-empty">—</span>'}<strong>${escapeHTML(bird.ring_number)}</strong>${bird.age_class?`<span class="bird-age is-${bird.age_class.toLowerCase()}" title="${bird.age_class==='YB'?'Young bird':'Old bird'}">${bird.age_class}</span>`:''}</span></td>
       <td data-label="Bird name">${escapeHTML(bird.bird_name)}</td>
       <td data-label="Color">${escapeHTML(bird.color)}</td>
       <td data-label="Member">${escapeHTML(member?.full_name||'—')}</td>

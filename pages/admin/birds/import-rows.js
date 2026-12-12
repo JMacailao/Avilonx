@@ -3,7 +3,7 @@
 const normalizeImportHeader=value=>String(value??'').toLowerCase().replace(/[^a-z0-9]/g,'');
 
 export const NO_PHOTO = 'no-photo-yet';
-export const TEMPLATE = [['Member ID', 'Ring number', 'Bird name', 'Colour', 'Sex', 'Hatch year', 'RFID tag'], ['M-01', 'PH-2026-000123', 'Blue Lightning', 'Blue bar', 'cock', 2026, '843519DB'], ['M-02', 'PH-2026-000124', 'Red Rocket', 'Red check', 'hen', 2026, '']];
+export const TEMPLATE = [['Member ID', 'Ring number', 'Bird name', 'Colour', 'Sex', 'Hatch year', 'RFID tag', 'YB/OB'], ['M-01', 'PH-2026-000123', 'Blue Lightning', 'Blue bar', 'cock', 2026, '843519DB', 'YB'], ['M-02', 'PH-2025-000124', 'Red Rocket', 'Red check', 'hen', 2025, '', 'OB']];
 const HEADERS = {
   member: ['memberid', 'memberno', 'membernumber', 'member'],
   ring: ['ringnumber', 'ring', 'band', 'bandnumber', 'ringno'],
@@ -12,6 +12,7 @@ const HEADERS = {
   sex: ['sex', 'gender'],
   year: ['hatchyear', 'year', 'hatch'],
   tag: ['rfidtag', 'rfid', 'nfctag', 'tag', 'chip'],
+  age: ['ybob', 'yob', 'age', 'ageclass', 'agegroup', 'class'],
 };
 
 // rows: arrays from the sheet (first row = headers). members: {id, member_no, loft_name}.
@@ -31,6 +32,9 @@ export function parseBirdRows(matrix, members, existingRings = new Set()) {
     const ring = get('ring').toUpperCase(), tag = get('tag').toUpperCase().replace(/[\s:-]/g, '');
     const sexText = get('sex').toLowerCase(), sex = /^(c|cock|m|male)$/.test(sexText) ? 'cock' : /^(h|hen|f|female)$/.test(sexText) ? 'hen' : null;
     const year = get('year') ? Number(get('year')) : null;
+    // YB (young bird) / OB (old bird); blank: worked out from the hatch year (this year = YB).
+    const ageText = get('age').toLowerCase().replace(/[^a-z]/g, '');
+    const age = /^(yb|y|young|youngbird)$/.test(ageText) ? 'YB' : /^(ob|o|old|oldbird)$/.test(ageText) ? 'OB' : !ageText && Number.isInteger(year) ? (year >= new Date().getFullYear() ? 'YB' : 'OB') : null;
     if (!member) errors.push(`member "${get('member') || '(empty)'}" is not in this club`);
     if (!ring) errors.push('ring number is empty');
     else if (existingRings.has(ring)) errors.push(`ring ${ring} is already bonded`);
@@ -39,12 +43,14 @@ export function parseBirdRows(matrix, members, existingRings = new Set()) {
     if (!get('color')) errors.push('colour is empty');
     if (!sexText) errors.push('sex is required: cock or hen');
     else if (!sex) errors.push(`sex "${get('sex')}" should be cock or hen`);
+    if (ageText && !age) errors.push(`YB/OB "${get('age')}" should be YB or OB`);
+    else if (!age) errors.push('YB/OB is required (or give the hatch year)');
     if (year !== null && !(Number.isInteger(year) && year >= 1990 && year <= 2100)) errors.push(`hatch year "${get('year')}" is not a year`);
     if (tag && !/^([0-9A-F]{8}|[0-9A-F]{14}|[0-9A-F]{16}|[0-9A-F]{20})$/.test(tag)) errors.push(`RFID tag "${get('tag')}" should be 8, 14, 16 or 20 letters 0-9 / A-F`);
     else if (tag && seenTags.has(tag)) errors.push(`RFID tag ${tag} is listed twice`);
     seen.add(ring); if (tag) seenTags.add(tag);
     if (errors.length) { issues.push({ rowNumber, errors }); return; }
-    rows.push({ rowNumber, record: { member_id: member.id, ring_number: ring, bird_name: get('name'), color: get('color'), loft_name: member.loft_name || member.full_name || 'Loft', sex, hatch_year: year, nfc_tag: tag || null, bond_type: tag ? 'rfid' : 'ring', photo_path: NO_PHOTO, status: 'active' } });
+    rows.push({ rowNumber, record: { member_id: member.id, ring_number: ring, bird_name: get('name'), color: get('color'), loft_name: member.loft_name || member.full_name || 'Loft', sex, age_class: age, hatch_year: year, nfc_tag: tag || null, bond_type: tag ? 'rfid' : 'ring', photo_path: NO_PHOTO, status: 'active' } });
   });
   return { rows, issues };
 }
