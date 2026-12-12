@@ -139,10 +139,7 @@ class _OverallResultsScreenState extends State<OverallResultsScreen> {
                     key: Key('overall-row-${row['loft_name']}-${row['ring']}'),
                     color: row['status'] == 'ko' ? AvColors.badBg : null,
                     child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: AvColors.blueLight,
-                        child: Text(row['rank'] == null ? '—' : '${row['rank']}', style: const TextStyle(fontWeight: FontWeight.w800, color: AvColors.blue)),
-                      ),
+                      leading: RankBadge((row['rank'] as num?)?.toInt(), out: row['status'] == 'ko'),
                       title: Text('${row['loft_name']} · ${row['ring']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text([
                         for (final (i, c) in (row['laps'] as List).indexed)

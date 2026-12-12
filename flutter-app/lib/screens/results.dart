@@ -57,14 +57,17 @@ class _ResultsScreenState extends State<ResultsScreen> {
     }).catchError((_) {
       if (mounted) setState(() => _choices = const {});
     });
-    setState(() => _rows = Api.results(_clubId!, _date, filterParams(_filters)).then((rows) {
-          rows.sort((a, b) {
-            if ((a['disqualified'] == true) != (b['disqualified'] == true)) return a['disqualified'] == true ? 1 : -1;
-            final sa = (a['speed_m_per_min'] as num?)?.toDouble() ?? -1, sb = (b['speed_m_per_min'] as num?)?.toDouble() ?? -1;
-            return sb.compareTo(sa);
-          });
-          return rows;
-        }));
+    final rows = Api.results(_clubId!, _date, filterParams(_filters)).then((rows) {
+      rows.sort((a, b) {
+        if ((a['disqualified'] == true) != (b['disqualified'] == true)) return a['disqualified'] == true ? 1 : -1;
+        final sa = (a['speed_m_per_min'] as num?)?.toDouble() ?? -1, sb = (b['speed_m_per_min'] as num?)?.toDouble() ?? -1;
+        return sb.compareTo(sa);
+      });
+      return rows;
+    });
+    setState(() {
+      _rows = rows;
+    });
   }
 
   Future<void> _pickDate() async {

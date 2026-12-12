@@ -3,6 +3,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import '../widgets/neo_nav.dart';
 import 'clock.dart';
 import 'dashboard.dart';
 import 'history.dart';
@@ -26,23 +27,25 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final p = widget.profile, club = widget.clubName;
     final screens = [
-      DashboardScreen(profile: p, club: club, onClock: () => setState(() => _tab = 1)),
-      ClockScreen(profile: p, club: club),
+      DashboardScreen(profile: p, club: club, onClock: () => setState(() => _tab = 2)),
       HistoryScreen(profile: p, club: club),
+      ClockScreen(profile: p, club: club),
       ResultsScreen(club: club, clubId: p.clubId),
       SettingsScreen(profile: p, club: club, onSignedOut: widget.onSignedOut),
     ];
     return Scaffold(
       body: IndexedStack(index: _tab, children: screens),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'My races'),
-          NavigationDestination(icon: Icon(Icons.radio_button_checked_outlined), selectedIcon: Icon(Icons.radio_button_checked), label: 'Clocking'),
-          NavigationDestination(icon: Icon(Icons.history), label: 'History'),
-          NavigationDestination(icon: Icon(Icons.trending_up), label: 'Results'),
-          NavigationDestination(icon: Icon(Icons.menu), label: 'More'),
+      // Same order as the website: Clocking in the middle, orange and raised.
+      bottomNavigationBar: NeoNavBar(
+        selected: _tab,
+        center: 2,
+        onSelect: (i) => setState(() => _tab = i),
+        items: const [
+          NeoNavItem(Icons.home_outlined, 'My races', selectedIcon: Icons.home),
+          NeoNavItem(Icons.history, 'History'),
+          NeoNavItem(Icons.radio_button_checked, 'Clocking'),
+          NeoNavItem(Icons.trending_up, 'Results'),
+          NeoNavItem(Icons.menu, 'More'),
         ],
       ),
     );

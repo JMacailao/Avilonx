@@ -4,6 +4,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../api.dart';
+import '../../widgets/neo_nav.dart';
 import 'clock.dart';
 import 'members.dart';
 import 'more.dart';
@@ -34,15 +35,15 @@ class _ClubShellState extends State<ClubShell> {
         RacesScreen(club: club),
         ClubMoreScreen(profile: widget.profile, club: club, onSignedOut: widget.onSignedOut),
       ]),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.timer_outlined), selectedIcon: Icon(Icons.timer), label: 'Race day'),
-          NavigationDestination(icon: Icon(Icons.contactless_outlined), selectedIcon: Icon(Icons.contactless), label: 'Clocking'),
-          NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups), label: 'Members'),
-          NavigationDestination(icon: Icon(Icons.emoji_events_outlined), selectedIcon: Icon(Icons.emoji_events), label: 'Races'),
-          NavigationDestination(icon: Icon(Icons.menu), label: 'More'),
+      bottomNavigationBar: NeoNavBar(
+        selected: _tab,
+        onSelect: (i) => setState(() => _tab = i),
+        items: const [
+          NeoNavItem(Icons.timer_outlined, 'Race day', selectedIcon: Icons.timer),
+          NeoNavItem(Icons.contactless_outlined, 'Clocking', selectedIcon: Icons.contactless),
+          NeoNavItem(Icons.groups_outlined, 'Members', selectedIcon: Icons.groups),
+          NeoNavItem(Icons.emoji_events_outlined, 'Races', selectedIcon: Icons.emoji_events),
+          NeoNavItem(Icons.menu, 'More'),
         ],
       ),
     );

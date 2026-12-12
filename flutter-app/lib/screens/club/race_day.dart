@@ -134,14 +134,14 @@ class _RaceDayScreenState extends State<RaceDayScreen> {
   Widget _stat(String label, String value, {required IconData icon}) => Expanded(
         child: Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE3ECF8))),
+          decoration: neoBox(),
           child: Row(children: [
-            Icon(icon, color: AvColors.blue),
+            Container(width: 36, height: 36, decoration: neoBox(color: AvColors.blue, radius: 10, shadow: 2), child: Icon(icon, color: Colors.white, size: 20)),
             const SizedBox(width: 8),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(label, style: const TextStyle(color: AvColors.muted, fontSize: 12)),
-                Text(value, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                Text(label, style: const TextStyle(color: AvColors.ink, fontSize: 12, fontWeight: FontWeight.w800)),
+                Text(value, style: const TextStyle(fontWeight: FontWeight.w800, fontStyle: FontStyle.italic, fontSize: 17)),
               ]),
             ),
           ]),
@@ -153,15 +153,9 @@ class _RaceDayScreenState extends State<RaceDayScreen> {
     final verified = a.clock['verification'] == 'verified';
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFEEF2F6)))),
+      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AvColors.line, width: 1.5))),
       child: Row(children: [
-        Container(
-          width: 34,
-          height: 34,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: rejected ? AvColors.badBg : AvColors.blueLight, shape: BoxShape.circle),
-          child: Text(a.rank?.toString() ?? '–', style: TextStyle(fontWeight: FontWeight.w800, color: rejected ? AvColors.bad : AvColors.blue)),
-        ),
+        RankBadge(a.rank, out: rejected, size: 34),
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

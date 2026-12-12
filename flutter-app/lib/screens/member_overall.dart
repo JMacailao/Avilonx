@@ -96,9 +96,6 @@ class _MemberOverallScreenState extends State<MemberOverallScreen> {
       return _notes[c['note']] ?? '—';
     }
 
-    Color medal(Map<String, dynamic> b) => b['status'] == 'ko'
-        ? AvColors.bad
-        : switch (b['rank']) { 1 => const Color(0xFFD4A017), 2 => const Color(0xFF9AA4B2), 3 => const Color(0xFFB8732E), null => AvColors.muted, _ => AvColors.blue };
 
     return Scaffold(
       body: RefreshIndicator(
@@ -157,11 +154,7 @@ class _MemberOverallScreenState extends State<MemberOverallScreen> {
                       padding: const EdgeInsets.all(14),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         Row(children: [
-                          CircleAvatar(
-                            backgroundColor: medal(b),
-                            child: Text(b['status'] == 'ko' ? 'KO' : b['rank'] == null ? '–' : '#${b['rank']}',
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
-                          ),
+                          RankBadge((b['rank'] as num?)?.toInt(), out: b['status'] == 'ko', size: 40),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

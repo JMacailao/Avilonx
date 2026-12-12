@@ -97,10 +97,7 @@ class _ClubResultsScreenState extends State<ClubResultsScreen> {
           ),
         for (final a in arrivals)
           ListTile(
-            leading: CircleAvatar(
-              backgroundColor: a.rank == 1 ? AvColors.orange : AvColors.blueLight,
-              child: Text(a.rank == null ? '–' : '${a.rank}', style: TextStyle(fontWeight: FontWeight.w800, color: a.rank == 1 ? Colors.white : AvColors.blueDeep)),
-            ),
+            leading: RankBadge(a.rank, out: a.clock['verification'] == 'rejected'),
             title: Text('${a.member?['full_name'] ?? 'Member'} · ${a.entry['pigeon_ring']}', style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Text('${phTime(a.clock['received_at_utc'])} · ${flightTime(a.flightSeconds)} · ${km(a.entry['distance_m'])}'),
             trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [

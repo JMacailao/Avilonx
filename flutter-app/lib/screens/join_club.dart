@@ -59,7 +59,11 @@ class _JoinClubScreenState extends State<JoinClubScreen> {
     } catch (error) {
       if (mounted) showMessage(context, errorText(error), error: true);
     }
-    if (mounted) setState(() => _data = _get());
+    if (mounted) {
+      setState(() {
+        _data = _get();
+      });
+    }
   }
 
   @override

@@ -114,12 +114,12 @@ class _ClubMoreScreenState extends State<ClubMoreScreen> {
               const SizedBox(height: 12),
               Material(
                 color: AvColors.warnBg,
-                borderRadius: BorderRadius.circular(16),
+                shape: const NeoBorder(borderRadius: BorderRadius.all(Radius.circular(12)), shadow: 2),
                 child: ListTile(
                   key: const Key('club-requests-banner'),
-                  leading: const Icon(Icons.person_add_alt_1, color: AvColors.warn),
-                  title: Text('$_waiting member request${_waiting == 1 ? '' : 's'} waiting', style: const TextStyle(fontWeight: FontWeight.w800, color: AvColors.warn)),
-                  trailing: const Icon(Icons.chevron_right, color: AvColors.warn),
+                  leading: const Icon(Icons.person_add_alt_1, color: AvColors.ink),
+                  title: Text('$_waiting member request${_waiting == 1 ? '' : 's'} waiting', style: const TextStyle(fontWeight: FontWeight.w800, color: AvColors.ink)),
+                  trailing: const Icon(Icons.chevron_right, color: AvColors.ink),
                   onTap: () => _open('club-join-requests'),
                 ),
               ),
