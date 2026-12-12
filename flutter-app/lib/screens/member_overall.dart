@@ -83,12 +83,14 @@ class _MemberOverallScreenState extends State<MemberOverallScreen> {
     final rows = term.isEmpty ? all : all.where((b) => '${b['ring']} ${b['loft_name']}'.toLowerCase().contains(term)).toList();
     final counts = Map<String, dynamic>.from(r?['counts'] as Map? ?? const {});
     final ranked = counts['ranked'] ?? 0;
+    // No lap with points: the category is ranked by total speed only.
+    final usePts = laps.any((l) => l['points'] != null);
 
     String standing(Map<String, dynamic> b) =>
         b['status'] == 'ko' ? 'K.O. at lap ${b['ko_lap']}' : b['rank'] != null ? '#${b['rank']} of $ranked' : 'Not ranked yet';
     String lapText(Map c, int i) {
       final lap = i < laps.length ? laps[i] : null;
-      if (c['speed'] != null) return '${overallSpeed(c['speed'] as num)} m/min · ${overallPoints(c['points'] as num?)} pt';
+      if (c['speed'] != null) return '${overallSpeed(c['speed'] as num)} m/min${c['points'] != null ? ' · ${overallPoints(c['points'] as num?)} pt' : ''}';
       if (lap != null && lap['released'] != true) return 'Not raced yet';
       if (c['note'] == 'below cutoff' && lap != null) return 'Below ${_num(lap['cutoff'])} m/min';
       return _notes[c['note']] ?? '—';
@@ -141,7 +143,7 @@ class _MemberOverallScreenState extends State<MemberOverallScreen> {
                 Wrap(spacing: 8, runSpacing: 6, children: [
                   for (final l in laps)
                     Pill('Lap ${l['lap']}: ${l['pending'] == true ? 'Next race' : l['race_name']} · '
-                        '${l['released'] == true ? 'min ${_num(l['cutoff'])} m/min · ${overallPoints(l['points'] as num?)} pt' : 'not released yet'}'),
+                        '${l['released'] == true ? 'min ${_num(l['cutoff'])} m/min${l['points'] != null ? ' · ${overallPoints(l['points'] as num?)} pt' : ''}' : 'not released yet'}'),
                 ]),
                 const SizedBox(height: 10),
                 if (all.isEmpty)
@@ -168,8 +170,9 @@ class _MemberOverallScreenState extends State<MemberOverallScreen> {
                             ]),
                           ),
                           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                            Text('${overallPoints((b['total_points'] as num?) ?? 0)} pts', style: const TextStyle(fontWeight: FontWeight.w800)),
-                            Text((b['total_speed'] as num? ?? 0) == 0 ? '—' : '${overallSpeed(b['total_speed'] as num)} m/min', style: const TextStyle(fontSize: 12, color: AvColors.muted)),
+                            if (usePts) Text('${overallPoints((b['total_points'] as num?) ?? 0)} pts', style: const TextStyle(fontWeight: FontWeight.w800)),
+                            Text((b['total_speed'] as num? ?? 0) == 0 ? '—' : '${overallSpeed(b['total_speed'] as num)} m/min',
+                                style: usePts ? const TextStyle(fontSize: 12, color: AvColors.muted) : const TextStyle(fontWeight: FontWeight.w800)),
                           ]),
                         ]),
                         const SizedBox(height: 8),
@@ -189,7 +192,7 @@ class _MemberOverallScreenState extends State<MemberOverallScreen> {
                 if (rows.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text('Speeds in m/min. Ranked by total points, then total speed${ko ? '; a lap without a valid clocking puts a knockout bird out (K.O.)' : ''}. Only your birds are listed.',
+                    child: Text('Speeds in m/min. ${usePts ? 'Ranked by total points, then total speed' : 'Ranked by total speed'}${ko ? '; a lap without a valid clocking puts a knockout bird out (K.O.)' : ''}. Only your birds are listed.',
                         style: const TextStyle(fontSize: 12, color: AvColors.muted)),
                   ),
               ],

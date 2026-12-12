@@ -306,5 +306,72 @@ void main() {
     expect(pointsModeOf([1.1, 1.2, 1.3]), ('increase', 1.1, 0.1));
     expect(pointsModeOf([2, 2]), ('same', 2, 0.1));
     expect(pointsModeOf([1, 3, 2]).$1, 'custom');
+    expect(pointsModeOf([null, null]).$1, 'none', reason: 'no points: ranked by speed');
+    expect(pointsModeOf([1, null]).$1, 'custom');
+  });
+
+  testWidgets('Overall results without points: ranked by total speed, no points shown', (t) async {
+    t.view.physicalSize = const Size(390 * 3, 2000 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final cat = {'id': 3, 'name': 'SPEED', 'entry_code': 'SS', 'kind': 'standard', 'laps': []};
+    await t.pumpWidget(MaterialApp(
+      home: OverallResultsScreen(
+        load: () async => [cat],
+        compute: (id) async => {
+          'kind': 'standard', 'entry_code': 'SS', 'counts': {'ranked': 1}, 'flags': [], 'category': cat,
+          'laps': [{'lap': 1, 'race_name': 'Lipa 1', 'released': true, 'valid': 1, 'found': 1, 'cutoff': 800, 'points': null}],
+          'rows': [{'loft_name': 'Alpha', 'ring': 'PHA-1', 'rank': 1, 'status': 'ok', 'total_points': 0, 'total_speed': 1900.5, 'laps': [{'speed': 1900.5, 'points': null}]}],
+        },
+        races: () async => [],
+      ),
+    ));
+    await t.pumpAndSettle();
+    expect(find.text('No points: ranked by total speed.'), findsOneWidget);
+    expect(find.textContaining(' pt'), findsNothing);
+    expect(find.textContaining('1900'), findsWidgets);
+  });
+
+  testWidgets('Overall category: save without points (ranked by speed) and reopen in that mode', (t) async {
+    t.view.physicalSize = const Size(390 * 3, 4000 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final saved = <String>[];
+    Future<Map<String, dynamic>> save({int? id, required String name, required String kind, required List<Map<String, dynamic>> laps}) async {
+      saved.add('$name $laps');
+      return {'id': 7, 'name': name, 'kind': kind, 'laps': laps};
+    }
+
+    Future<void> open(Map<String, dynamic>? category) async {
+      await t.pumpWidget(MaterialApp(
+        key: UniqueKey(),
+        home: Builder(
+          builder: (c) => TextButton(
+            onPressed: () => Navigator.of(c).push(MaterialPageRoute<int>(builder: (_) => OverallCategoryScreen(category: category, races: () async => [], save: save))),
+            child: const Text('open'),
+          ),
+        ),
+      ));
+      await t.tap(find.text('open'));
+      await t.pumpAndSettle();
+    }
+
+    await open(null);
+    await t.enterText(find.byKey(const Key('overall-name')), 'SPEED');
+    await t.enterText(find.byKey(const Key('overall-nlaps')), '2');
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('overall-pmode')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('No points (rank by speed)').last);
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('overall-pstart')), findsNothing);
+    expect(t.widget<TextField>(find.byKey(const Key('overall-lap-points-1'))).controller!.text, '');
+    await t.tap(find.byKey(const Key('overall-save')));
+    await t.pumpAndSettle();
+    expect(saved.last, 'SPEED [{race_id: null, cutoff: 800, points: null}, {race_id: null, cutoff: 800, points: null}]');
+
+    await open(const {'id': 7, 'name': 'SPEED', 'kind': 'standard', 'laps': [{'race_id': null, 'cutoff': 800, 'points': null}]});
+    expect(find.text('No points (rank by speed)'), findsOneWidget, reason: 'reopens with no points');
+    expect(find.text('Standard'), findsOneWidget);
   });
 }

@@ -50,11 +50,13 @@ export async function render(view) {
   };
 
   function draw() {
-    const r = result, ko = r.category.kind === 'knockout';
+    // A category without points (every lap blank) is ranked by speed alone: no points shown.
+    const r = result, ko = r.category.kind === 'knockout', usePts = r.laps.some(l => l.points != null);
+    const lapPts = p => p == null ? '' : ` · ${pts(p)} pt`;
     const term = fold(search.value.trim());
     const rows = term ? r.rows.filter(b => fold(`${b.ring} ${b.loft_name}`).includes(term)) : r.rows;
     const ranked = r.counts.ranked;
-    const laps = `<ol class="my-overall-laps" aria-label="Laps">${r.laps.map(l => `<li><b>Lap ${l.lap}</b> ${escapeHTML(l.pending ? 'Next race' : l.race_name)}<span>${l.released ? `min ${Number(l.cutoff).toLocaleString('en-US')} m/min · ${pts(l.points)} pt` : `not released yet · min ${Number(l.cutoff).toLocaleString('en-US')} m/min`}</span></li>`).join('')}</ol>`;
+    const laps = `<ol class="my-overall-laps" aria-label="Laps">${r.laps.map(l => `<li><b>Lap ${l.lap}</b> ${escapeHTML(l.pending ? 'Next race' : l.race_name)}<span>${l.released ? `min ${Number(l.cutoff).toLocaleString('en-US')} m/min${lapPts(l.points)}` : `not released yet · min ${Number(l.cutoff).toLocaleString('en-US')} m/min`}</span></li>`).join('')}</ol>`;
     const head = `<div class="my-overall-head"><h3>${escapeHTML(r.category.name)} <span class="small">· ${escapeHTML(r.category.entry_code)}${ko ? ' · knockout' : ''}</span></h3>
       <p class="small">${escapeHTML(r.category.club_name)} · ${ranked} ranked of ${r.counts.birds} bird${r.counts.birds === 1 ? '' : 's'}${ko ? ` · ${r.counts.ko} K.O.` : ''}</p>${laps}</div>`;
     if (!r.rows.length) {
@@ -64,21 +66,21 @@ export async function render(view) {
     // One line for the rank: "#3 of 42", or why it has none.
     const standing = b => b.status === 'ko' ? `K.O. at lap ${b.ko_lap}` : b.rank ? `#${b.rank} of ${ranked}` : 'Not ranked yet';
     const medal = b => b.status === 'ko' ? 'is-ko' : ({ 1: 'is-gold', 2: 'is-silver', 3: 'is-bronze' }[b.rank] || (b.rank ? '' : 'is-none'));
-    const lapText = (c, i) => c.speed !== null ? `${fmt(c.speed)} m/min · ${pts(c.points)} pt` : r.laps[i] && !r.laps[i].released ? 'Not raced yet'
+    const lapText = (c, i) => c.speed !== null ? `${fmt(c.speed)} m/min${lapPts(c.points)}` : r.laps[i] && !r.laps[i].released ? 'Not raced yet'
       : c.note === 'below cutoff' && r.laps[i] ? `Below ${Number(r.laps[i].cutoff).toLocaleString('en-US')} m/min` : (NOTES[c.note] || '—');
     const cards = rows.map(b => `<article class="mo-card ${b.status === 'ko' ? 'is-ko' : ''}" data-mo-row>
       <div class="mo-top"><span class="mo-rank ${medal(b)}">${b.status === 'ko' ? 'K.O.' : b.rank ? `#${b.rank}` : '–'}</span>
         <div class="mo-who"><b>${escapeHTML(b.ring)}</b><span>${escapeHTML(b.loft_name)}</span></div>
-        <div class="mo-total"><b>${b.total_points ? pts(b.total_points) : '0'} pts</b><span>${b.total_speed ? `${fmt(b.total_speed)} m/min` : '—'}</span></div></div>
+        <div class="mo-total">${usePts ? `<b>${b.total_points ? pts(b.total_points) : '0'} pts</b><span>${b.total_speed ? `${fmt(b.total_speed)} m/min` : '—'}</span>` : `<b>${b.total_speed ? `${fmt(b.total_speed)} m/min` : '—'}</b>`}</div></div>
       <p class="mo-standing" data-mo-standing>${escapeHTML(standing(b))}${ko && b.status !== 'ko' ? ' · LIVE' : ''}</p>
       <ol class="mo-lap-list">${b.laps.map((c, i) => `<li class="${c.speed !== null ? 'is-ok' : ''}"><span>Lap ${r.laps[i]?.lap ?? i + 1}</span><span>${escapeHTML(lapText(c, i))}</span></li>`).join('')}</ol></article>`).join('');
-    const table = `<div class="table-scroll scroll-x my-overall-table"><table><thead><tr><th>Rank</th><th>Ring number</th><th>Loft</th>${r.laps.map(l => `<th class="r">Lap ${l.lap}</th>`).join('')}<th class="r">Total pts</th><th class="r">Total speed</th>${ko ? '<th>Status</th>' : ''}</tr></thead><tbody>
+    const table = `<div class="table-scroll scroll-x my-overall-table"><table><thead><tr><th>Rank</th><th>Ring number</th><th>Loft</th>${r.laps.map(l => `<th class="r">Lap ${l.lap}</th>`).join('')}${usePts ? '<th class="r">Total pts</th>' : ''}<th class="r">Total speed</th>${ko ? '<th>Status</th>' : ''}</tr></thead><tbody>
       ${rows.map(b => `<tr class="${b.status === 'ko' ? 'is-ko' : ''}" data-mo-row><td><strong>${escapeHTML(standing(b))}</strong></td><td>${escapeHTML(b.ring)}</td><td>${escapeHTML(b.loft_name)}</td>
         ${b.laps.map((c, i) => `<td class="r${c.speed !== null ? '' : ' muted'}">${escapeHTML(lapText(c, i))}</td>`).join('')}
-        <td class="r"><strong>${b.total_points ? pts(b.total_points) : '0'}</strong></td><td class="r">${b.total_speed ? fmt(b.total_speed) : '—'}</td>${ko ? `<td>${b.status === 'ko' ? 'K.O.' : 'LIVE'}</td>` : ''}</tr>`).join('')}
+        ${usePts ? `<td class="r"><strong>${b.total_points ? pts(b.total_points) : '0'}</strong></td>` : ''}<td class="r">${b.total_speed ? fmt(b.total_speed) : '—'}</td>${ko ? `<td>${b.status === 'ko' ? 'K.O.' : 'LIVE'}</td>` : ''}</tr>`).join('')}
     </tbody></table></div>`;
     out.innerHTML = `${head}${rows.length ? `${table}<div class="mo-cards">${cards}</div>` : '<p class="result-cards-empty" data-mo-nomatch>None of your birds matches that search.</p>'}
-      <p class="small">Speeds in m/min. Birds are ranked by total points, then total speed${ko ? '; a lap without a valid clocking puts a knockout bird out (K.O.)' : ''}. Only your birds are listed.</p>`;
+      <p class="small">Speeds in m/min. Birds are ranked by ${usePts ? 'total points, then total speed' : 'total speed'}${ko ? '; a lap without a valid clocking puts a knockout bird out (K.O.)' : ''}. Only your birds are listed.</p>`;
   }
 
   pick.onchange = load;
