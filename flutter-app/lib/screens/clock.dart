@@ -9,6 +9,7 @@ import '../club_logic.dart';
 import '../format.dart';
 import '../offline_queue.dart';
 import '../theme.dart';
+import '../widgets/race_live.dart';
 import '../widgets/common.dart';
 import '../widgets/sticker_scan_box.dart';
 
@@ -31,6 +32,8 @@ class _ClockScreenState extends State<ClockScreen> {
   final _code = TextEditingController();
   bool _sending = false;
   int? _raceId;
+  /// My entries (their distance shows on the live race display).
+  List<Map<String, dynamic>> _entries = const [];
   /// Check sticker after a code that matched nothing: the bird picked, saving.
   bool _checkOpen = false, _checkSaving = false;
   int? _checkEntry;
@@ -79,6 +82,7 @@ class _ClockScreenState extends State<ClockScreen> {
       final ids = await Api.myMemberIds(widget.profile);
       final results = await Future.wait([Api.openRaces(), Api.entries(ids)]);
       final entries = results[1];
+      _entries = entries;
       races = results[0].where((r) => entries.any((e) => e['race_id'] == r['id'])).toList();
     }
     // Both Race dropdowns start on the club's latest race (as on the website).
@@ -242,6 +246,7 @@ class _ClockScreenState extends State<ClockScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _raceDropdown(const Key('sticker-race')),
           const SizedBox(height: 14),
+          _raceLive(),
           StickerScanBox(onCode: _codeRead, accept: sixDigitCode, frameOnly: true, skippedHint: 'Only the 6-digit scratch code is read. Aim the frame at it.'),
           const SizedBox(height: 16),
           const Text('Scratch code', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -296,6 +301,18 @@ class _ClockScreenState extends State<ClockScreen> {
       more: scanMoreLines(d),
     );
   }
+
+  /// The live race display: the race picked, or with "Any open race" my latest one; my entry's distance.
+  Widget _raceLive() => FutureBuilder<List<Map<String, dynamic>>>(
+        future: _races,
+        builder: (context, snap) {
+          final races = snap.data ?? const <Map<String, dynamic>>[];
+          final race = races.where((r) => r['id'] == _raceId).firstOrNull ?? latestRace(races);
+          if (race == null) return const SizedBox.shrink();
+          final mine = _entries.where((e) => e['race_id'] == race['id'] && ((e['distance_m'] as num?) ?? 0) > 0).firstOrNull;
+          return Padding(padding: const EdgeInsets.only(bottom: 14), child: RaceLive(race: {...race, 'distance_m': mine?['distance_m'] ?? race['distance_m']}));
+        },
+      );
 
   /// The Race dropdown (Sticker and Eclock tabs): "Any open race" or one race.
   Widget _raceDropdown(Key key) => FutureBuilder<List<Map<String, dynamic>>>(
@@ -409,7 +426,8 @@ class _ClockScreenState extends State<ClockScreen> {
           const Note('Press Start scanning, then hold each arriving pigeon\'s tag against the back of this phone. Each tap is sent straight away.'),
           const SizedBox(height: 14),
           _raceDropdown(const Key('nfc-race')),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
+          _raceLive(),
           MainButton(label: 'Start scanning', icon: Icons.contactless, onPressed: () => showScanSheet(context, raceId: _raceId, offlineUser: widget.profile.id).then((_) => _loadQueue())),
         ]),
       );

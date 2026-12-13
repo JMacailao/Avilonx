@@ -8,8 +8,9 @@ import { escapeHTML } from './shared.js';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/+esm';
 
 // The box, the code line with SEND, and the answer. name: the input's name.
-export function scanBoxHtml({ name = 'barcode', id = 'scan-code', label = 'Scratch code', placeholder = 'Scan or type the code', attrs = '', maxlength = 120 } = {}) {
-  return `${scanCameraHtml()}
+// overlay: HTML laid over the camera box (member Clocking: the live race display).
+export function scanBoxHtml({ name = 'barcode', id = 'scan-code', label = 'Scratch code', placeholder = 'Scan or type the code', attrs = '', maxlength = 120, overlay = '' } = {}) {
+  return `${scanCameraHtml(overlay)}
     <div class="scan-send">
       <label class="scan-send-field"><span>${escapeHTML(label)}</span><input id="${escapeHTML(id)}" name="${escapeHTML(name)}" required maxlength="${Number(maxlength)}" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="${escapeHTML(placeholder)}" ${attrs}></label>
       <button class="scan-send-button" type="submit" data-scan-send>SEND</button>
@@ -18,8 +19,8 @@ export function scanBoxHtml({ name = 'barcode', id = 'scan-code', label = 'Scrat
 }
 
 // The camera box alone (Race entries: the code goes into the form's own sticker field).
-export function scanCameraHtml() {
-  return `<div class="scan-box" data-scan-box>
+export function scanCameraHtml(overlay = '') {
+  return `<div class="scan-box${overlay ? ' has-overlay' : ''}" data-scan-box>
       <button type="button" class="scan-box-start" data-scan-start aria-label="Start the camera to scan the sticker">
         <span class="scan-box-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 12h8M10 9v6M14 9v6"/></svg></span>
       </button>
@@ -27,7 +28,7 @@ export function scanCameraHtml() {
       <span class="scan-box-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       <button type="button" class="scan-box-chip scan-box-stop" data-scan-stop hidden aria-label="Stop the camera">×</button>
       <button type="button" class="scan-box-chip scan-box-light" data-scan-light hidden aria-pressed="false">🔦 Light</button>
-      <p class="scan-box-hint" data-scan-hint aria-live="polite">Tap to scan the sticker</p>
+      <p class="scan-box-hint" data-scan-hint aria-live="polite">Tap to scan the sticker</p>${overlay}
     </div>`;
 }
 
