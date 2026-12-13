@@ -251,6 +251,13 @@ function rpc_functions(): array
         // The Philippine date of the club's latest released race (public results open on it).
         'public_latest_race_date' => fn($a) => val("SELECT " . PH_DATE_SQL . " FROM races r WHERE r.club_id = ? AND r.is_practice = 0 AND r.release_at_utc IS NOT NULL AND r.release_at_utc <= UTC_TIMESTAMP(6) ORDER BY r.release_at_utc DESC LIMIT 1", [(int)($a['p_club_id'] ?? 0)]) ?: null,
 
+        // The latest released races of every club, newest first (public results pick a race, not a club and day).
+        'public_latest_races' => fn($a) => array_map(fn($r) => ['race_id' => (int)$r['id'], 'race_name' => $r['name'], 'club_id' => (int)$r['club_id'], 'club_name' => $r['club_name'],
+            'race_date' => $r['race_date'], 'release_at_utc' => $r['release_at_utc'], 'race_status' => $r['status']],
+            rows("SELECT r.id, r.name, r.club_id, c.name AS club_name, " . PH_DATE_SQL . " AS race_date, r.release_at_utc, r.status FROM races r JOIN clubs c ON c.id = r.club_id
+                  WHERE r.is_practice = 0 AND r.release_at_utc IS NOT NULL AND r.release_at_utc <= UTC_TIMESTAMP(6) AND r.status <> 'draft'
+                  ORDER BY r.release_at_utc DESC, r.id DESC LIMIT " . max(1, min(200, (int)($a['p_limit'] ?? 60))))),
+
         // ---- Setup checklist (Super Admin): the PHP database is created whole. -----------------
         'setup_status' => function ($a) {
             $parts = ['multi-club', 'account-credentials', 'public-results', 'sticker-barcodes', 'race-release-time', 'race-schedule-dates', 'nfc-tags', 'rfid-devices',

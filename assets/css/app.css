@@ -852,6 +852,7 @@ body.login-page{min-height:100vh;background:#f3f6f9}
 .login-grid .button.primary{min-height:48px;font-size:15px}
 .login-grid .login-help{font-size:14px;line-height:1.6}
 .login-results .public-results-filter{display:grid;grid-template-columns:1fr 1fr;gap:16px 26px}
+.public-results-filter .public-race-field{grid-column:1/-1}
 .login-results .public-results-filter .form-actions{grid-column:1/-1;margin:6px 0 0}
 .login-results .public-results-filter .button{width:100%}
 .login-results .public-results-empty{display:grid;justify-items:center;gap:12px;padding:34px 12px;font-size:18px;color:#4b5f73}

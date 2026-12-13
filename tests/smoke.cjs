@@ -22,36 +22,29 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
     // Public race results: their own tab, no sign-in needed (the sign-in card hides).
     await page.locator('#show-results').click({ timeout: 10000 }).catch(() => failures.push('login: no Race results tab'));
     if (await page.locator('#login-content').isVisible().catch(() => true)) failures.push('login: the sign-in card still shows on the Race results tab');
-    // Dropdowns are searchable (assets/js/combobox.js): a tap opens a sheet with a search box.
-    {
-      const clubBox = page.locator('[data-public-results-form] select[name=club_id]');
-      await page.locator('[data-public-results-form] select[name=club_id] option', { hasText: 'Mayma Club' }).waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});
-      await clubBox.tap();
-      const sheet = page.locator('.cbx-pop.is-sheet');
-      if (!(await sheet.isVisible().catch(() => false))) failures.push('login on a phone: tapping a dropdown does not open the searchable list');
-      else {
-        await page.locator('.cbx-search input').fill('mayma');
-        const left = await page.locator('.cbx-option:visible').allTextContents();
-        if (left.length !== 1 || !/Mayma Club/.test(left[0])) failures.push(`login on a phone: searching the club list (${JSON.stringify(left)})`);
-        await page.locator('.cbx-option:visible').first().tap();
-        const picked = await clubBox.evaluate(s => s.options[s.selectedIndex].text);
-        if (picked !== 'Mayma Club' || await page.locator('.cbx-pop').count()) failures.push(`login on a phone: choosing in the searchable list (${picked})`);
-        await clubBox.selectOption('');
-      }
-    }
+    // One Race picker (no club, no date): the latest races of every club, newest first; it opens on the latest.
     const form = page.locator('[data-public-results-form]');
-    await form.locator('select[name=club_id] option', { hasText: 'Mayma Club' }).waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});
-    const club = await form.locator('select[name=club_id] option', { hasText: 'Mayma Club' }).getAttribute('value').catch(() => null);
-    if (club) {
-      await form.locator('select[name=club_id]').selectOption(club);
-      // The race day of the multi-club races (today or yesterday in the Philippines).
-      for (const offset of [0, -1]) {
-        await form.locator('input[name=race_date]').fill(new Date(Date.now() + 8 * 3600e3 + offset * 86400e3).toISOString().slice(0, 10));
-        await form.locator('[type=submit]').click();
-        await page.waitForTimeout(1500);
-        if (await page.locator('[data-login-results] .table-scroll tbody tr').count()) break;
-      }
+    const raceBox = form.locator('select[name=race_id]');
+    await form.locator('select[name=race_id] option', { hasText: 'Cat Race' }).waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});
+    if (await form.locator('select[name=club_id], input[name=race_date][type=date]').count()) failures.push('login: the public results still ask for a club or a date');
+    const opened = await raceBox.evaluate(s => s.selectedIndex === 0 && s.value !== '').catch(() => false);
+    if (!opened) failures.push('login: the public results do not open on the latest race');
+    // Dropdowns are searchable (assets/js/combobox.js): a tap opens a sheet with a search box.
+    await raceBox.tap();
+    const sheet = page.locator('.cbx-pop.is-sheet');
+    if (!(await sheet.isVisible().catch(() => false))) failures.push('login on a phone: tapping a dropdown does not open the searchable list');
+    else {
+      await page.locator('.cbx-search input').fill('cat race');
+      const left = await page.locator('.cbx-option:visible').allTextContents();
+      if (!left.length || !left.every(t => /Cat Race/.test(t))) failures.push(`login on a phone: searching the race list (${JSON.stringify(left)})`);
+      await page.locator('.cbx-option:visible').first().tap();
+      const picked = await raceBox.evaluate(s => s.options[s.selectedIndex].text);
+      if (!/^Cat Race/.test(picked) || await page.locator('.cbx-pop').count()) failures.push(`login on a phone: choosing in the searchable list (${picked})`);
     }
+    await page.waitForTimeout(1500);
+    // Only the chosen race shows (no Races to show list).
+    const only = await page.evaluate(() => ({ cards: [...document.querySelectorAll('[data-login-results] [data-race-summary]')].filter(c => !c.hidden).map(c => c.dataset.raceSummary), pick: document.querySelectorAll('[data-login-results] [data-race-pick]').length }));
+    if (only.cards.length !== 1 || only.cards[0] !== 'Cat Race' || only.pick) failures.push(`login: choosing a race should show that race only (${JSON.stringify(only)})`);
     const wide = await page.evaluate(() => [...document.querySelectorAll('body *')].filter(el => !el.closest('.table-scroll') && el.getBoundingClientRect().right > innerWidth + 1 && getComputedStyle(el).position !== 'fixed').map(el => `${el.tagName}.${el.className}`).slice(0, 5));
     const rows = await page.locator('[data-login-results] .table-scroll tbody tr').count();
     // Clock history: a link on each race card, opening that race only (no separate button).
@@ -79,9 +72,9 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
     await page.evaluate(() => { const b = document.querySelector('.result-card-who b'); if (b) b.textContent = 'BATANGAS KASTILA LOFT – LASPIÑAS CITY PIGEON RACING TEAM'; });
     const wideCards = await page.evaluate(() => [...document.querySelectorAll('.result-card')].filter(c => c.offsetParent && c.getBoundingClientRect().right > innerWidth).length);
     if (wideCards) failures.push(`login on a 320px phone: ${wideCards} result cards are wider than the screen`);
-    // Races to show on a phone: the same dropdown as on wide screens (no check boxes).
-    const phonePick = await page.evaluate(() => { const box = document.querySelector('[data-login-results]'); const sel = box.querySelector('[data-race-pick] select'); return { pick: Boolean(sel && sel.offsetParent), options: sel ? sel.options.length : 0, checks: box.querySelectorAll('[data-race-checks]').length, wider: sel ? sel.getBoundingClientRect().right > innerWidth : false }; });
-    if (!phonePick.pick || phonePick.options < 3 || phonePick.checks || phonePick.wider) failures.push(`login on a phone: Races to show should be a dropdown (${JSON.stringify(phonePick)})`);
+    // The Race picker fits the phone.
+    const raceWider = await raceBox.evaluate(s => s.getBoundingClientRect().right > innerWidth);
+    if (raceWider) failures.push('login on a phone: the Race picker is wider than the screen');
     console.log(`${!rows || wide.length ? '✗' : '✓'} visitor login (phone, results shown)`);
     await phone.close();
   }
@@ -110,47 +103,32 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
     if (role === 'admin') {
       // Searchable dropdown on a wide screen: click opens it under the select; typing narrows it,
       // Enter chooses and fires change; Escape closes.
-      const clubBox = page.locator('[data-public-results-form] select[name=club_id]');
-      await page.locator('[data-public-results-form] select[name=club_id] option', { hasText: 'Mayma Club' }).waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});
-      await clubBox.evaluate(s => { window.__changes = 0; s.addEventListener('change', () => window.__changes++); });
-      await clubBox.click();
+      const raceBox = page.locator('[data-public-results-form] select[name=race_id]');
+      await page.locator('[data-public-results-form] select[name=race_id] option').nth(2).waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});
+      // Another race than the one it opened on: the third in the list.
+      const wanted = await raceBox.evaluate(s => s.options[2]?.text || '');
+      const wantedName = wanted.split(' · ')[0];
+      await raceBox.evaluate(s => { window.__changes = 0; s.addEventListener('change', () => window.__changes++); });
+      await raceBox.click();
       const pop = page.locator('.cbx-pop:not(.is-sheet)');
       if (!(await pop.isVisible().catch(() => false))) failures.push('login: clicking a dropdown does not open the searchable list');
       else {
-        await page.keyboard.type('mayma');
+        await page.keyboard.type(wanted.toLowerCase());
         await page.keyboard.press('Enter');
-        const picked = await clubBox.evaluate(s => s.options[s.selectedIndex].text);
-        if (picked !== 'Mayma Club' || await page.evaluate(() => window.__changes) !== 1) failures.push(`login: keyboard search and Enter in a dropdown (${picked})`);
-        await clubBox.focus();
+        const picked = await raceBox.evaluate(s => s.options[s.selectedIndex].text);
+        if (picked !== wanted || await page.evaluate(() => window.__changes) !== 1) failures.push(`login: keyboard search and Enter in a dropdown (${picked})`);
+        await raceBox.focus();
         await page.keyboard.press('ArrowDown');
         if (!(await pop.isVisible())) failures.push('login: Arrow Down on a dropdown does not open the list');
         await page.keyboard.press('Escape');
         if (await page.locator('.cbx-pop').count()) failures.push('login: Escape does not close the dropdown list');
-        // Choosing the club (above) opened its latest race day by itself.
-        await page.locator('[data-public-race-summaries] [data-race-summary]').first().waitFor({ timeout: 10000 }).catch(() => {});
-        const latest = await page.locator('[data-public-results-form] [name=race_date]').inputValue();
-        const phToday = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10), phYesterday = new Date(Date.now() + 8 * 3600e3 - 86400e3).toISOString().slice(0, 10);
-        if (![phToday, phYesterday].includes(latest) || !(await page.locator('[data-public-race-summaries] [data-race-summary]').count())) failures.push(`login: choosing a club does not open its latest race day (${latest})`);
-        // One race chosen: its card takes the full width.
-        const racePick = page.locator('[data-login-results] [data-race-pick] select');
-        if (await racePick.count()) {
-          await racePick.selectOption({ index: 1 });
-          const fit = await page.evaluate(() => { const box = document.querySelector('[data-public-race-summaries]'), card = [...box.querySelectorAll('[data-race-summary]')].find(c => !c.hidden); return [Math.round(card.getBoundingClientRect().width), Math.round(box.getBoundingClientRect().width)]; });
-          if (fit[0] < fit[1] - 2) failures.push(`login: one race card is not full width (${fit})`);
-          // A wide card shows location, coordinates, release time and clocked on its top line.
-          const facts = await page.evaluate(() => { const c = [...document.querySelectorAll('[data-public-race-summaries] [data-race-summary]')].find(x => !x.hidden); const f = c.querySelector('summary .race-summary-facts'); return f && getComputedStyle(f).display !== 'none' ? f.innerText.replace(/\s+/g, ' ') : ''; });
-          if (!/LOCATION .*COORDINATES .*RELEASE TIME .*CLOCKED/i.test(facts)) failures.push(`login: the wide race card does not show its details on the right (${facts})`);
-          // Another day, then back: all the races show again (the pick was for that day only).
-          const dateBox = page.locator('[data-public-results-form] [name=race_date]');
-          for (const day of [new Date(Date.parse(latest) - 86400e3).toISOString().slice(0, 10), latest]) {
-            await dateBox.fill(day);
-            await page.locator('[data-public-results-form] [type=submit]').click();
-            await page.waitForTimeout(1500);
-          }
-          const after = await page.evaluate(() => ({ pick: document.querySelector('[data-login-results] [data-race-pick] select')?.value, hidden: document.querySelectorAll('[data-public-race-summaries] [data-race-summary][hidden]').length }));
-          if (after.pick !== '' || after.hidden) failures.push(`login: a new day does not show all races again (${JSON.stringify(after)})`);
-        }
-        await clubBox.selectOption('');
+        // Choosing the race (above) showed it by itself; its card takes the full width.
+        await page.waitForTimeout(1500);
+        const fit = await page.evaluate(() => { const box = document.querySelector('[data-public-race-summaries]'), cards = [...box.querySelectorAll('[data-race-summary]')].filter(c => !c.hidden); return cards.length === 1 ? [cards[0].dataset.raceSummary, Math.round(cards[0].getBoundingClientRect().width), Math.round(box.getBoundingClientRect().width)] : [cards.length]; });
+        if (fit[0] !== wantedName || fit[1] < fit[2] - 2) failures.push(`login: the chosen race card is not shown alone at full width (${fit})`);
+        // A wide card shows location, coordinates, release time and clocked on its top line.
+        const facts = await page.evaluate(() => { const c = [...document.querySelectorAll('[data-public-race-summaries] [data-race-summary]')].find(x => !x.hidden); const f = c?.querySelector('summary .race-summary-facts'); return f && getComputedStyle(f).display !== 'none' ? f.innerText.replace(/\s+/g, ' ') : ''; });
+        if (!/LOCATION .*COORDINATES .*RELEASE TIME .*CLOCKED/i.test(facts)) failures.push(`login: the wide race card does not show its details on the right (${facts})`);
       }
     }
     // Big screens: the sign-in card starts hidden; the header's Sign in button shows it.
@@ -238,10 +216,11 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         if (!tagged) failures.push(`${name}: no Check sticker tag on the bird saved on Clocking`);
         const sections = page.locator('[data-my-results-club]');
         await sections.first().waitFor({ timeout: 5000 }).catch(() => {});
-        // UI: the public results open on my club and today, already shown.
+        // UI: the public results open on the latest race of my club, already shown (one Race picker, no club).
         const pubAuto = page.locator('[data-member-public-results]');
-        await pubAuto.locator('.table-scroll tbody tr').first().waitFor({ timeout: 5000 }).catch(() => {});
-        if (!(await pubAuto.locator('select[name=club_id]').inputValue().catch(() => '')) || !(await pubAuto.locator('.table-scroll tbody tr').count())) failures.push(`${name}: public results not shown for my club and today`);
+        await pubAuto.locator('[data-race-summary]').first().waitFor({ timeout: 5000 }).catch(() => {});
+        const autoRace = await pubAuto.locator('select[name=race_id]').evaluate(s => s.value).catch(() => '');
+        if (!autoRace || !(await pubAuto.locator('[data-race-summary]').count()) || await pubAuto.locator('select[name=club_id]').count()) failures.push(`${name}: public results not opened on my club's latest race (${autoRace})`);
         // UI: My results show the arrival time only (the day is chosen above).
         const arrivals = await page.locator('[data-my-results-club] tbody tr td:nth-child(3)').allInnerTexts();
         if (!arrivals.length || arrivals.some(t => /20\d\d/.test(t))) failures.push(`${name}: My results arrival repeats the date (${arrivals.slice(0, 2).join(' | ')})`);
@@ -267,11 +246,10 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
           await myBoxes.first().click();
         }
         const pub = page.locator('[data-member-public-results]');
-        const maymaId = await pub.locator('select[name=club_id] option', { hasText: 'Mayma Club' }).getAttribute('value').catch(() => null);
-        if (maymaId) {
-          await pub.locator('select[name=club_id]').selectOption(maymaId);
-          await pub.locator('input[name=race_date]').fill(new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10));
-          await pub.locator('[type=submit]').click();
+        const catId = await pub.locator('select[name=race_id] option', { hasText: 'Cat Race' }).first().getAttribute('value').catch(() => null);
+        if (catId) {
+          await pub.locator('select[name=race_id]').selectOption(catId);
+          await page.waitForTimeout(800);
           const pubCat = pub.locator('[data-public-result-filters] select[name=category]');
           await pubCat.waitFor({ timeout: 5000 }).catch(() => {});
           await pubCat.selectOption('Young Bird').catch(() => {});
@@ -280,30 +258,26 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
           if (!/^1 filter on/.test(filtersOn)) failures.push(`${name}: the filter card does not count the filters on (${filtersOn})`);
           const pubText = await pub.innerText().catch(() => '');
           if (!/PH-YB-1/.test(pubText) || /PH-OC-1/.test(pubText)) failures.push(`${name}: public results filter by category (${pubText.slice(0, 300)})`);
-          // More than one race that day: a dropdown chooses which races show.
+          // The chosen race only: its birds, not those of the other races that day.
           await pub.locator('[data-public-result-filters] select[name=category]').selectOption('').catch(() => {});
           await page.waitForTimeout(800);
-          const pick = pub.locator('[data-race-pick] select');
-          const nRaces = await pick.locator('option').count().catch(() => 0);
-          if (await pub.locator('[data-race-checks]').isVisible().catch(() => false)) failures.push(`${name}: race check boxes show (Races to show is a dropdown)`);
-          await pick.selectOption({ label: 'Cat Race' }).catch(() => {});
-          await page.waitForTimeout(300);
+          if (await pub.locator('[data-race-checks], [data-race-pick]').count()) failures.push(`${name}: a race list shows besides the Race picker`);
           const onlyCat = await pub.locator('.table-scroll').innerText().catch(() => '');
-          if (nRaces < 3 || !/PH-YB-1/.test(onlyCat) || !/PH-OC-1/.test(onlyCat) || /PH-ANA-9/.test(onlyCat)) failures.push(`${name}: races dropdown (${nRaces} choices; ${onlyCat.slice(0, 300)})`);
-          // The race headers above the table: only the races ticked.
+          if (!/PH-YB-1/.test(onlyCat) || !/PH-OC-1/.test(onlyCat) || /PH-ANA-9/.test(onlyCat)) failures.push(`${name}: the chosen race only (${onlyCat.slice(0, 300)})`);
+          // The race headers above the table: the chosen race only.
           const heads = await pub.locator('[data-public-race-summaries] [data-race-summary]').evaluateAll(els => els.filter(e => !e.hidden && e.offsetParent !== null).map(e => e.dataset.raceSummary));
           if (JSON.stringify(heads) !== JSON.stringify(['Cat Race'])) failures.push(`${name}: race headers show unticked races (${JSON.stringify(heads)})`);
           // UI: a race card (name, release, clocked) stays closed and opens for the details.
           const head = pub.locator('[data-race-summary="Cat Race"] details.race-summary');
           const headLine = (await head.locator('summary').innerText().catch(() => '')).replace(/\s+/g, ' ');
           if ((await head.getAttribute('open').catch(() => 'x')) !== null || !/Cat Race .*Released [A-Z][a-z]{2} \d{1,2} · \d{1,2}:\d{2} [AP]M (· )?2\/2 clocked/.test(headLine)) failures.push(`${name}: race header is not one closed card (${headLine})`);
-        } else failures.push(`${name}: public results club list missing Mayma Club`);
+        } else failures.push(`${name}: public results race list missing Cat Race`);
         // On a phone, results are compact cards (assets/js/result-cards.js); the tables hide.
         await page.setViewportSize({ width: 390, height: 800 });
         await page.waitForTimeout(300);
-        // Races to show on a phone: the dropdown, not check boxes.
-        const memberPick = await page.evaluate(() => { const box = document.querySelector('[data-member-public-results]'); const sel = box?.querySelector('[data-race-pick] select'); return { pick: Boolean(sel && sel.offsetParent), checks: box ? box.querySelectorAll('[data-race-checks]').length : -1 }; });
-        if (!memberPick.pick || memberPick.checks) failures.push(`${name}: Races to show on a phone should be a dropdown (${JSON.stringify(memberPick)})`);
+        // The Race picker on a phone: shown and within the screen.
+        const memberPick = await page.evaluate(() => { const sel = document.querySelector('[data-member-public-results] select[name=race_id]'); return { shown: Boolean(sel && sel.offsetParent), wider: sel ? sel.getBoundingClientRect().right > innerWidth : true }; });
+        if (!memberPick.shown || memberPick.wider) failures.push(`${name}: the Race picker on a phone (${JSON.stringify(memberPick)})`);
         const phone = await page.evaluate(() => ['[data-member-public-results]', '[data-my-results]'].map(box => ({
           cards: [...document.querySelectorAll(`${box} .result-card`)].filter(c => c.offsetParent).length,
           tables: [...document.querySelectorAll(`${box} .has-result-cards > .table-scroll`)].filter(t => t.offsetParent).length })));
