@@ -2549,3 +2549,45 @@ details.race-summary>summary::after{position:absolute;right:0;top:2px;margin:0}
 .bird-age{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.03em;vertical-align:middle;line-height:1.5}
 .bird-age.is-yb{background:#e3f6ec;color:#15803d}
 .bird-age.is-ob{background:#e7eefb;color:#1d4ed8}
+
+/* Live race display (assets/js/race-live.js): over the Sticker camera box and under the
+   NFC scanning header. Flight time, time now, release, distance, speed if a bird lands now. */
+.scan-box.has-overlay{height:400px}
+.scan-box.has-overlay .scan-box-frame{inset:128px 20% 118px}
+.scan-box.has-overlay .scan-box-start{padding:0}
+.scan-box.has-overlay .scan-box-chip{top:122px}
+.scan-box.has-overlay .scan-box-hint{bottom:88px}
+.race-live{color:#fff;font-variant-numeric:tabular-nums;line-height:1.1;pointer-events:none}
+.race-live[hidden]{display:none}
+.race-live.is-camera{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:12px 14px 10px;z-index:1;text-shadow:0 1px 3px #000c}
+.race-live.is-camera::before,.race-live.is-camera::after{content:"";position:absolute;left:0;right:0;z-index:-1;pointer-events:none}
+.race-live.is-camera::before{top:0;height:120px;background:linear-gradient(#000a,#0000)}
+.race-live.is-camera::after{bottom:0;height:96px;background:linear-gradient(#0000,#000b)}
+.race-live-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.race-live-flight b,.race-live-now b{display:block;font-size:30px;font-weight:900;letter-spacing:-.01em}
+.race-live-flight small{display:flex;align-items:center;gap:8px;margin-top:2px;color:#ffc53d;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.race-live-now{text-align:right}
+.race-live-now small{display:block;margin-top:2px;font-size:13px;font-weight:700}
+.race-live-dot{display:inline-flex;align-items:center;gap:5px;color:#fff;font-size:12px;font-weight:900;letter-spacing:.06em}
+.race-live-dot::before{content:"";width:9px;height:9px;border-radius:50%;background:#ff3b30;box-shadow:0 0 8px #ff3b30;animation:race-live-blink 1.2s ease-in-out infinite}
+.race-live-dot.is-closed::before{background:#9aa4b2;box-shadow:none;animation:none}
+.race-live-dot[hidden]{display:none}
+@keyframes race-live-blink{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.race-live-dot::before{animation:none}}
+.race-live-race{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:6px}
+.race-live-race>div{min-width:0}
+.race-live-race strong{display:block;font-size:16px;font-weight:800;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.race-live-race small{display:block;margin-top:2px;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.race-live-race em{flex:none;color:#ffc53d;font-style:normal;font-size:15px;font-weight:900}
+.race-live.is-camera .race-live-race{position:absolute;left:14px;right:14px;top:72px}
+.race-live-bottom{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.race-live-speed b{color:#ffc53d;font-size:29px;font-weight:900;letter-spacing:-.01em}
+.race-live-kmh{text-align:right}
+.race-live-kmh b{font-size:22px;font-weight:900}
+.race-live-speed,.race-live-kmh{min-width:0;white-space:nowrap}
+.race-live-speed span,.race-live-kmh span{margin-left:4px;font-size:13px;font-weight:800}
+.race-live-speed small,.race-live-kmh small{display:block;margin-top:3px;font-size:12px;font-weight:700;white-space:nowrap}
+.race-live-kmh small{color:#ffc53d}
+.race-live.is-panel{display:grid;gap:12px;margin:0 0 16px;padding:14px;border:var(--neo-line-3,3px solid #0b1533);border-radius:18px;box-shadow:var(--neo-shadow-lg,5px 5px 0 #0b1533);background:radial-gradient(circle at 70% 0,#1d3a7a,#0b1533 70%)}
+.race-live.is-panel[hidden]{display:none}
+@media (max-width:380px){.race-live-flight b,.race-live-now b{font-size:25px}.race-live-speed b{font-size:27px}.race-live-kmh b{font-size:20px}}

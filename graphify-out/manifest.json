@@ -12,9 +12,9 @@
     "semantic_hash": ""
   },
   "android-app.json": {
-    "mtime": 1797178245.9519978,
-    "seen": 1797178302.7305183,
-    "ast_hash": "6be6e46f1a1d4ec0583772569af08b5a",
+    "mtime": 1797179208.5964184,
+    "seen": 1797179211.6065164,
+    "ast_hash": "fa4e7c05ec3d575d435ed77f76a4c3cb",
     "semantic_hash": ""
   },
   "api/bootstrap.php": {
@@ -156,9 +156,9 @@
     "semantic_hash": ""
   },
   "assets/css/app.css": {
-    "mtime": 1797177989.1332035,
-    "seen": 1797178302.7305381,
-    "ast_hash": "1be2666deab258a409bd6818b620d05f",
+    "mtime": 1797178987.8477926,
+    "seen": 1797179211.606873,
+    "ast_hash": "546cc5edddd4483d5336f06fe75ad525",
     "semantic_hash": ""
   },
   "assets/css/landing.css": {
@@ -348,8 +348,8 @@
     "semantic_hash": ""
   },
   "assets/js/radar-scan.js": {
-    "mtime": 1796517249.9849162,
-    "seen": 1797178302.7305677,
+    "mtime": 1797178951.3700628,
+    "seen": 1797179211.6073396,
     "ast_hash": "79c7421cd0318a97ef0c64bcd6eadb1a",
     "semantic_hash": ""
   },
@@ -390,9 +390,9 @@
     "semantic_hash": ""
   },
   "assets/js/sticker-scan-box.js": {
-    "mtime": 1796829373.7660174,
-    "seen": 1797178302.7305725,
-    "ast_hash": "4254cfa0e31ab141ca58aef279ad1d13",
+    "mtime": 1797178878.9114168,
+    "seen": 1797179211.6074603,
+    "ast_hash": "caf2f6de05163b5bf7a56a6f38765dde",
     "semantic_hash": ""
   },
   "assets/js/supabase.js": {
@@ -504,9 +504,9 @@
     "semantic_hash": ""
   },
   "flutter-app/lib/screens/clock.dart": {
-    "mtime": 1797054161.0903137,
-    "seen": 1797178302.7305868,
-    "ast_hash": "24728f82682b7aa5148d98f552ef5f5c",
+    "mtime": 1797179042.710921,
+    "seen": 1797179211.6077964,
+    "ast_hash": "9aa23136c16166697e5c5b58fa5b6f25",
     "semantic_hash": ""
   },
   "flutter-app/lib/screens/club/billing.dart": {
@@ -804,9 +804,9 @@
     "semantic_hash": ""
   },
   "flutter-app/pubspec.yaml": {
-    "mtime": 1797178245.954135,
-    "seen": 1797178302.7306237,
-    "ast_hash": "7ea09ff53731769b885ac99f30b74c1f",
+    "mtime": 1797179208.598525,
+    "seen": 1797179211.608645,
+    "ast_hash": "b8e151fa3ddaaaa46767d78cfddcbabd",
     "semantic_hash": ""
   },
   "flutter-app/test/bird_age_test.dart": {
@@ -1116,9 +1116,9 @@
     "semantic_hash": ""
   },
   "pages/member/clocking/page.js": {
-    "mtime": 1797177465.5663865,
-    "seen": 1797178302.7306678,
-    "ast_hash": "5f98301c9822739e9d3c12cfeeeb6e30",
+    "mtime": 1797178961.5400522,
+    "seen": 1797179211.609542,
+    "ast_hash": "b12fdffb3b8eefce02c784c02f5c0a42",
     "semantic_hash": ""
   },
   "pages/member/dashboard/page.js": {
@@ -1272,9 +1272,9 @@
     "semantic_hash": ""
   },
   "tests/smoke.cjs": {
-    "mtime": 1797178106.2607868,
-    "seen": 1797178302.7306883,
-    "ast_hash": "f9cf700cb3d8d00804fc2b4e5f3a037e",
+    "mtime": 1797179141.488676,
+    "seen": 1797179211.6099572,
+    "ast_hash": "f9f2ebade86bdc90b43ba6857d45ae73",
     "semantic_hash": ""
   },
   "tools/cron.php": {
@@ -1953,6 +1953,24 @@
     "mtime": 1796517249.9796174,
     "seen": 1797178302.730774,
     "ast_hash": "8b00bc19a1509286fa07e2c58830be74",
+    "semantic_hash": ""
+  },
+  "assets/js/race-live.js": {
+    "mtime": 1797178987.8325346,
+    "seen": 1797179211.6073377,
+    "ast_hash": "df2ac218251d94bd921eb7e9f1717eee",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/widgets/race_live.dart": {
+    "mtime": 1797179134.9630344,
+    "seen": 1797179211.608532,
+    "ast_hash": "27e48c53940a4e955d068147e2bfe792",
+    "semantic_hash": ""
+  },
+  "flutter-app/test/race_live_test.dart": {
+    "mtime": 1797179088.0598752,
+    "seen": 1797179211.608752,
+    "ast_hash": "9bdb180d9820458a7f24ced9be10294b",
     "semantic_hash": ""
   }
 }

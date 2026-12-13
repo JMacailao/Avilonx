@@ -399,6 +399,11 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         const stickerRace = await page.locator('[data-sticker-race]').count() ? await page.$eval('[data-sticker-race]', s => [...s.options].map(o => o.textContent)) : null;
         const openRaces = await page.$eval('[data-nfc-race]', s => s.options.length - 1).catch(() => 0);
         if (openRaces ? !(stickerRace?.[0] === "Any open race I'm entered in" && stickerRace.length === openRaces + 1) : stickerRace) failures.push(`${name}: Sticker tab race dropdown (${JSON.stringify(stickerRace)}, ${openRaces} open)`);
+        // Live race display over the camera box: flight time ticking, speed if a bird lands now.
+        const liveOf = () => page.evaluate(() => { const b = document.querySelector('[data-scan-box] [data-race-live]'); return b && !b.hidden ? { flight: b.querySelector('[data-rl-flight]').textContent, speed: b.querySelector('[data-rl-speed]').textContent, km: b.querySelector('[data-rl-distance]').textContent } : null; });
+        const live1 = await liveOf(); await page.waitForTimeout(1300); const live2 = await liveOf();
+        if (!live1 || !/^\d{2}:\d{2}:\d{2}$/.test(live1.flight) || live1.flight === live2?.flight || !/^\d+\.\d{3}$/.test(live1.speed) || !/km$/.test(live1.km)) failures.push(`${name}: the live race display (${JSON.stringify([live1, live2])})`);
+        if (!(await page.locator('.nfc-clock-panel [data-race-live]').count())) failures.push(`${name}: no live race display on the Eclock tab`);
         // Both dropdowns start on the latest race (not on "Any open race").
         const picked = await page.evaluate(() => [...document.querySelectorAll('[data-sticker-race],[data-nfc-race]')].map(s => s.value));
         if (openRaces && !(picked.length === 2 && picked[0] && picked[0] === picked[1])) failures.push(`${name}: race dropdowns do not start on the latest race (${JSON.stringify(picked)})`);
