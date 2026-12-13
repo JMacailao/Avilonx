@@ -72,6 +72,7 @@ const memberImportAliases={
   loft_name:['loftname','loft'],
   address:['address','homeaddress'],
   phone:['phone','phonenumber','contactnumber','mobile'],
+  email:['email','emailaddress','mail'],
   paid:['paid','membershippaid','paymentstatus','membershipstatus'],
   latitude:['latitude','lat','latitudedd','latitudedecimal','latitudedecimaldegrees'],
   latitude_hemisphere:['latitudehemisphere','latitudehemispherens','lathemisphere','latitudedirection','latdirection','latns'],
@@ -121,7 +122,7 @@ function parseMemberWorksheet(XLSX,arrayBuffer){
   const cell=(row,field)=>{const index=columns[field];return index<0?'':String(row[index]??'').trim();};
   const dataRows=matrix.slice(headerRowIndex+1).map((row,index)=>({row,rowNumber:headerRowIndex+index+2})).filter(item=>item.row.some(value=>String(value??'').trim()!==''));
   if(dataRows.length>500)throw new Error('Import up to 500 members at a time. Split this worksheet into smaller batches.');
-  const members=[],issues=[],seen=new Set();
+  const members=[],issues=[],seen=new Set(),seenEmails=new Set();
   for(const item of dataRows){
     const row=item.row,errors=[],memberNo=cell(row,'member_no'),firstName=cell(row,'first_name'),middleName=cell(row,'middle_name'),lastName=cell(row,'last_name');
     const fullName=cell(row,'full_name')||[firstName,middleName,lastName].filter(Boolean).join(' '),loftName=cell(row,'loft_name');
@@ -132,11 +133,16 @@ function parseMemberWorksheet(XLSX,arrayBuffer){
     if(latitudeResult.error)errors.push(latitudeResult.error);
     if(longitudeResult.error)errors.push(longitudeResult.error);
     for(const [value,label,max] of [[firstName,'First name',180],[middleName,'Middle name',180],[lastName,'Last name',180],[cell(row,'address'),'Address',500],[cell(row,'phone'),'Phone',40]])if(value.length>max)errors.push(`${label} exceeds ${max} characters.`);
+    // Email (optional): for password reset, like the member form. One member per address.
+    const email=cell(row,'email').toLowerCase();
+    if(email&&(email.length>190||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))errors.push(`Email "${cell(row,'email')}" is not a valid email address.`);
+    else if(email&&seenEmails.has(email))errors.push('Email appears more than once in this file.');
+    if(email)seenEmails.add(email);
     const paidText=cell(row,'paid').toLowerCase();let paid=0;
     if(['yes','y','true','1','paid'].includes(paidText))paid=1;else if(['','no','n','false','0','unpaid'].includes(paidText))paid=0;else errors.push('Membership paid must be Yes/No or 1/0.');
     if(memberNo){const normalized=memberNo.toLocaleLowerCase();if(seen.has(normalized))errors.push('Member ID appears more than once in this file.');else seen.add(normalized);}
     if(errors.length){issues.push({rowNumber:item.rowNumber,errors});continue;}
-    members.push({__rowNumber:item.rowNumber,member_no:memberNo,full_name:fullName,first_name:firstName||null,middle_name:middleName||null,last_name:lastName||null,loft_name:loftName,address:cell(row,'address')||null,phone:cell(row,'phone')||null,paid,latitude:latitudeResult.value,longitude:longitudeResult.value});
+    members.push({__rowNumber:item.rowNumber,member_no:memberNo,full_name:fullName,first_name:firstName||null,middle_name:middleName||null,last_name:lastName||null,loft_name:loftName,address:cell(row,'address')||null,phone:cell(row,'phone')||null,email:email||null,paid,latitude:latitudeResult.value,longitude:longitudeResult.value});
   }
   return {members,issues,dataRows:dataRows.length};
 }
@@ -301,15 +307,15 @@ function bindGeneric(view,table,fieldsList,columns,defaults={},withAccounts=fals
     const showImportPreview=(rows,issues)=>{
       pendingImportRows=rows;summary.textContent=`${rows.length} ready · ${issues.length} issue${issues.length===1?'':'s'}`;
       errorsNode.innerHTML=issues.length?`<div class="notice error"><strong>Fix these spreadsheet rows before importing:</strong><ul class="import-issue-list">${issues.slice(0,20).map(issue=>`<li>Row ${escapeHTML(issue.rowNumber)}: ${issue.errors.map(escapeHTML).join(' ')}</li>`).join('')}${issues.length>20?`<li>And ${issues.length-20} more issue(s).</li>`:''}</ul></div>`:'';
-      previewNode.innerHTML=rows.length?`<p class="small">Previewing the first ${Math.min(rows.length,8)} of ${rows.length} members. No login accounts are created.</p>${tableRows(rows.slice(0,8),[{key:'member_no',label:'Member ID'},{key:'full_name',label:'Full name'},{key:'loft_name',label:'Loft name'},{key:'latitude',label:'Latitude · DD',render:r=>coord2(r.latitude)},{key:'longitude',label:'Longitude · DD',render:r=>coord2(r.longitude)}],'No member rows found.',false)}`:'<p class="small">No valid member rows to preview.</p>';
+      previewNode.innerHTML=rows.length?`<p class="small">Previewing the first ${Math.min(rows.length,8)} of ${rows.length} members. No login accounts are created.</p>${tableRows(rows.slice(0,8),[{key:'member_no',label:'Member ID'},{key:'full_name',label:'Full name'},{key:'loft_name',label:'Loft name'},{key:'email',label:'Email',render:r=>escapeHTML(r.email||'—')},{key:'latitude',label:'Latitude · DD',render:r=>coord2(r.latitude)},{key:'longitude',label:'Longitude · DD',render:r=>coord2(r.longitude)}],'No member rows found.',false)}`:'<p class="small">No valid member rows to preview.</p>';
       importButton.disabled=!rows.length||issues.length>0;importPanel.hidden=false;importPanel.scrollIntoView({behavior:'smooth',block:'start'});
     };
     openButton.onclick=()=>importFile.click();
     view.querySelector('[data-download-member-template]').onclick=async event=>{
       const button=event.currentTarget;button.disabled=true;
       try{
-        const XLSX=await loadSpreadsheetParser(),workbook=XLSX.utils.book_new(),sheet=XLSX.utils.aoa_to_sheet([['Member ID','Full name','First name','Middle name','Last name','Loft name','Address','Phone','Membership paid','Latitude Hemisphere (N/S)','Latitude Degrees','Latitude Minutes','Latitude Seconds','Longitude Hemisphere (E/W)','Longitude Degrees','Longitude Minutes','Longitude Seconds']]);
-        sheet['!cols']=[{wch:18},{wch:26},{wch:18},{wch:18},{wch:18},{wch:24},{wch:32},{wch:18},{wch:18},{wch:24},{wch:16},{wch:16},{wch:16},{wch:26},{wch:17},{wch:17},{wch:17}];
+        const XLSX=await loadSpreadsheetParser(),workbook=XLSX.utils.book_new(),sheet=XLSX.utils.aoa_to_sheet([['Member ID','Full name','First name','Middle name','Last name','Loft name','Address','Phone','Email','Membership paid','Latitude Hemisphere (N/S)','Latitude Degrees','Latitude Minutes','Latitude Seconds','Longitude Hemisphere (E/W)','Longitude Degrees','Longitude Minutes','Longitude Seconds']]);
+        sheet['!cols']=[{wch:18},{wch:26},{wch:18},{wch:18},{wch:18},{wch:24},{wch:32},{wch:18},{wch:28},{wch:18},{wch:24},{wch:16},{wch:16},{wch:16},{wch:26},{wch:17},{wch:17},{wch:17}];
         XLSX.utils.book_append_sheet(workbook,sheet,'Members');XLSX.writeFile(workbook,'avilonx-members-template.xlsx');
         message('Excel template downloaded. Fill one member per row; enter each coordinate as hemisphere, degrees, minutes, and seconds.','success');
       }catch(error){message(error.message||'Could not create the Excel template.','error');}
@@ -329,6 +335,10 @@ function bindGeneric(view,table,fieldsList,columns,defaults={},withAccounts=fals
             if(error)throw error;(data||[]).forEach(member=>existing.add(member.member_no.toLocaleLowerCase()));
           }
           parsed.members.forEach(member=>{if(existing.has(member.member_no.toLocaleLowerCase()))issues.push({rowNumber:member.__rowNumber,errors:[`Member ID ${member.member_no} already exists in this club.`]});});
+          // An email already used by a member of this club (the server also checks other clubs and logins).
+          const emails=parsed.members.map(member=>member.email).filter(Boolean),usedEmails=new Set();
+          for(let offset=0;offset<emails.length;offset+=100){const {data,error}=await supabase.from('members').select('email').in('email',emails.slice(offset,offset+100));if(error)throw error;(data||[]).forEach(member=>member.email&&usedEmails.add(member.email.toLowerCase()));}
+          parsed.members.forEach(member=>{if(member.email&&usedEmails.has(member.email))issues.push({rowNumber:member.__rowNumber,errors:[`Email ${member.email} is already used by another member.`]});});
         }
         showImportPreview(parsed.members,issues);
       }catch(error){showImportPreview([],[{rowNumber:'—',errors:[error.message||'Could not read this file.']}]);}

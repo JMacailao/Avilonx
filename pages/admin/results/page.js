@@ -43,7 +43,7 @@ export async function render(view) {
  const review=view.querySelector('[data-review]');function drawReview(){const race=races.find(r=>String(r.id)===filter.value);review.hidden=!race;if(!race)return;view.querySelector('[data-review-body]').innerHTML=reviewHtml(race,reviewIssues(race,rows.filter(r=>r.race_id===race.id),readers),escapeHTML);}
  filter.addEventListener('change',drawReview);drawReview();
  view.querySelector('[data-print-results]').onclick=()=>window.print();
- view.querySelector('[data-export-race]').onclick=async()=>{const race=races.find(r=>String(r.id)===filter.value);if(!race){message('Choose one race under Schedule to export it.','error');filter.focus();return;}let birds=[];try{const {data}=await supabase.from('pigeons').select('id,bird_name,color');birds=data||[];}catch{/* not set up */}try{await exportRaceToExcel(race,raceRows(race,entries,clocks,members,birds));message('Excel file downloaded.','success');}catch(error){message(error.message,'error');}};
+ view.querySelector('[data-export-race]').onclick=async()=>{const race=races.find(r=>String(r.id)===filter.value);if(!race){message('Choose one race under Schedule to export it.','error');filter.focus();return;}let birds=[];try{const {data}=await supabase.from('pigeons').select('id,bird_name,color,sex,age_class');birds=data||[];}catch{/* not set up */}try{await exportRaceToExcel(race,raceRows(race,entries,clocks,members,birds));message('Excel file downloaded.','success');}catch(error){message(error.message,'error');}};
 }
 
 // Phones only (CSS swaps them for the table): one compact card per entry.
