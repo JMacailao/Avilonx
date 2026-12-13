@@ -1,0 +1,1958 @@
+{
+  ".claude/settings.json": {
+    "mtime": 1797178291.3980632,
+    "seen": 1797178302.7305095,
+    "ast_hash": "0a0ef578e59e2bb38c69f1dcb49a0e1a",
+    "semantic_hash": ""
+  },
+  ".github/workflows/android.yml": {
+    "mtime": 1796517249.9723601,
+    "seen": 1797178302.730516,
+    "ast_hash": "964a8493e91e689cb19d065091fe4567",
+    "semantic_hash": ""
+  },
+  "android-app.json": {
+    "mtime": 1797178245.9519978,
+    "seen": 1797178302.7305183,
+    "ast_hash": "6be6e46f1a1d4ec0583772569af08b5a",
+    "semantic_hash": ""
+  },
+  "api/bootstrap.php": {
+    "mtime": 1796915379.4278255,
+    "seen": 1797178302.7305195,
+    "ast_hash": "a735153896d6afd08209756f08a9b8d8",
+    "semantic_hash": ""
+  },
+  "api/config.sample.php": {
+    "mtime": 1796517249.972629,
+    "seen": 1797178302.7305205,
+    "ast_hash": "d90b85a69b1a322827512721031b5c33",
+    "semantic_hash": ""
+  },
+  "api/index.php": {
+    "mtime": 1796517405.3272247,
+    "seen": 1797178302.7305217,
+    "ast_hash": "1de44296ad0ee01d7627324d22aa34ec",
+    "semantic_hash": ""
+  },
+  "api/lib/billing.php": {
+    "mtime": 1796517405.3272247,
+    "seen": 1797178302.7305226,
+    "ast_hash": "9b3e5dc2d5fb9680cc06e97f0a499f04",
+    "semantic_hash": ""
+  },
+  "api/lib/check_sticker.php": {
+    "mtime": 1796648265.0432878,
+    "seen": 1797178302.7305233,
+    "ast_hash": "15aa62dc863fad0149ed2d4ede55b8d4",
+    "semantic_hash": ""
+  },
+  "api/lib/core.php": {
+    "mtime": 1796560888.2132096,
+    "seen": 1797178302.730524,
+    "ast_hash": "ceb0eaccc40bcb587c957f5790b2b0e9",
+    "semantic_hash": ""
+  },
+  "api/lib/credits.php": {
+    "mtime": 1796829849.0549366,
+    "seen": 1797178302.7305253,
+    "ast_hash": "53612ff8d160aef7b811c1357e471459",
+    "semantic_hash": ""
+  },
+  "api/lib/entry_shares.php": {
+    "mtime": 1796915585.2181118,
+    "seen": 1797178302.730526,
+    "ast_hash": "3e85716bf44977f28eae2da8885010df",
+    "semantic_hash": ""
+  },
+  "api/lib/handwriting.php": {
+    "mtime": 1796519501.866823,
+    "seen": 1797178302.730527,
+    "ast_hash": "12403aac92b7bf832e5686ec3232e3d2",
+    "semantic_hash": ""
+  },
+  "api/lib/hooks.php": {
+    "mtime": 1797047100.2719855,
+    "seen": 1797178302.7305276,
+    "ast_hash": "4783f6a89b2b34fbab8e0ab51dfe1e55",
+    "semantic_hash": ""
+  },
+  "api/lib/member_clubs.php": {
+    "mtime": 1796829272.5028603,
+    "seen": 1797178302.7305286,
+    "ast_hash": "af83d366dba6a2a7ef0e2863ddc4bbbd",
+    "semantic_hash": ""
+  },
+  "api/lib/offline_clock.php": {
+    "mtime": 1796829272.5146554,
+    "seen": 1797178302.730529,
+    "ast_hash": "8b89dc5d4efafd5646f6f3e135818323",
+    "semantic_hash": ""
+  },
+  "api/lib/ops.php": {
+    "mtime": 1796517405.3312247,
+    "seen": 1797178302.7305298,
+    "ast_hash": "fc3a3bd6be67ce1155c15ed4ce7e3c7b",
+    "semantic_hash": ""
+  },
+  "api/lib/overall.php": {
+    "mtime": 1797049391.9323175,
+    "seen": 1797178302.7305305,
+    "ast_hash": "977655c9f15cad6f327196af216bc948",
+    "semantic_hash": ""
+  },
+  "api/lib/password_reset.php": {
+    "mtime": 1796517249.9727848,
+    "seen": 1797178302.7305312,
+    "ast_hash": "fa7cbc2dece02dc88a9095b00228f988",
+    "semantic_hash": ""
+  },
+  "api/lib/push.php": {
+    "mtime": 1796517405.3312247,
+    "seen": 1797178302.7305322,
+    "ast_hash": "6a25df8ba2a9b7c3ad78e3f488338a20",
+    "semantic_hash": ""
+  },
+  "api/lib/query.php": {
+    "mtime": 1796648897.4920096,
+    "seen": 1797178302.730533,
+    "ast_hash": "5e1a832d509620921c7d378ddd90c925",
+    "semantic_hash": ""
+  },
+  "api/lib/rpc.php": {
+    "mtime": 1797177922.904867,
+    "seen": 1797178302.7305334,
+    "ast_hash": "b50152b9fff7ef1348eeadc4bf6cd68d",
+    "semantic_hash": ""
+  },
+  "api/lib/rpc_clocking.php": {
+    "mtime": 1796829272.5028603,
+    "seen": 1797178302.730534,
+    "ast_hash": "1ba04166b4867c4d0f8f82981d97b480",
+    "semantic_hash": ""
+  },
+  "api/lib/rpc_extra.php": {
+    "mtime": 1796517249.9727848,
+    "seen": 1797178302.7305353,
+    "ast_hash": "e2613d0f60568a92e46b800adb78f114",
+    "semantic_hash": ""
+  },
+  "api/lib/rpc_readers.php": {
+    "mtime": 1796517249.9727848,
+    "seen": 1797178302.730536,
+    "ast_hash": "1a3052e1029a24af905462a6febc9a27",
+    "semantic_hash": ""
+  },
+  "api/lib/schema.php": {
+    "mtime": 1797047100.2714152,
+    "seen": 1797178302.7305367,
+    "ast_hash": "6618400ce8f1124611a25cfd595a49d6",
+    "semantic_hash": ""
+  },
+  "api/lib/storage.php": {
+    "mtime": 1796517249.9727848,
+    "seen": 1797178302.7305374,
+    "ast_hash": "720bf2a8d486d2496261dcf068fe76e5",
+    "semantic_hash": ""
+  },
+  "assets/css/app.css": {
+    "mtime": 1797177989.1332035,
+    "seen": 1797178302.7305381,
+    "ast_hash": "1be2666deab258a409bd6818b620d05f",
+    "semantic_hash": ""
+  },
+  "assets/css/landing.css": {
+    "mtime": 1796517249.9759617,
+    "seen": 1797178302.730539,
+    "ast_hash": "11f885d75b8ae8f6eb88650915bc8fe8",
+    "semantic_hash": ""
+  },
+  "assets/css/neo.css": {
+    "mtime": 1797177989.127767,
+    "seen": 1797178302.7305398,
+    "ast_hash": "2baf88a7cb079471a17a2633fb74a2c3",
+    "semantic_hash": ""
+  },
+  "assets/js/account-email.js": {
+    "mtime": 1796517249.9832156,
+    "seen": 1797178302.7305403,
+    "ast_hash": "8bee5798a9fb18eab191d4bd80f3b1b1",
+    "semantic_hash": ""
+  },
+  "assets/js/admin-toolbar.js": {
+    "mtime": 1797046917.9019492,
+    "seen": 1797178302.730541,
+    "ast_hash": "74bc7e7b0655bcb16b7ce778a08c62a0",
+    "semantic_hash": ""
+  },
+  "assets/js/android-app.js": {
+    "mtime": 1796517249.9849162,
+    "seen": 1797178302.7305417,
+    "ast_hash": "5d35d965a4dad7eba0509ec07d1c0402",
+    "semantic_hash": ""
+  },
+  "assets/js/app-download.js": {
+    "mtime": 1796517249.9849162,
+    "seen": 1797178302.7305424,
+    "ast_hash": "52de3557c8c7f100be349da36695246f",
+    "semantic_hash": ""
+  },
+  "assets/js/app.js": {
+    "mtime": 1797007067.3512971,
+    "seen": 1797178302.7305431,
+    "ast_hash": "faa86fbd9769ec28b564e8ed18cde1d5",
+    "semantic_hash": ""
+  },
+  "assets/js/billing.js": {
+    "mtime": 1796517249.9849162,
+    "seen": 1797178302.7305439,
+    "ast_hash": "4bd924b433adcf03f35b36b27c41d8a4",
+    "semantic_hash": ""
+  },
+  "assets/js/clock-video.js": {
+    "mtime": 1796517249.9849162,
+    "seen": 1797178302.7305443,
+    "ast_hash": "6e1e20c9c64fb1f353eafb2c71ac17d5",
+    "semantic_hash": ""
+  },
+  "assets/js/club-lock.js": {
+    "mtime": 1796517249.9849162,
+    "seen": 1797178302.730545,
+    "ast_hash": "c2fc6d1a259e72ff0bd5aa74a060d148",
+    "semantic_hash": ""
+  },
+  "assets/js/club-logo.js": {
+    "mtime": 1796517249.9849162,
+    "seen": 1797178302.730546,
+    "ast_hash": "c8fb74bdd6680726e29e77782a5b494c",
+    "semantic_hash": ""
+  },
+  "assets/js/combobox.js": {
+    "mtime": 1796602716.6371148,
+    "seen": 1797178302.7305467,
+    "ast_hash": "ef0de7ff10dcb6f21b4a9c014046befa",
+    "semantic_hash": ""
+  },
+  "assets/js/config.js": {
+    "mtime": 1796517249.9849162,
+    "seen": 1797178302.7305472,
+    "ast_hash": "2462a80be0db679e6945b3390c2dc143",
+    "semantic_hash": ""
+  },
+  "assets/js/contact-config.js": {
+    "mtime": 1796517249.9849162,
+    "seen": 1797178302.730548,
+    "ast_hash": "1cdbce46d2de04d18e52351133e744a7",
+    "semantic_hash": ""
+  },
+  "assets/js/device-session.js": {
+    "mtime": 1796517249.9849162,
+    "seen": 1797178302.7305486,
+    "ast_hash": "ae54b5491d6df1c6cfccd24b0ef285ba",
+    "semantic_hash": ""
+  },
+  "assets/js/error-report.js": {
+    "mtime": 1796517249.9849162,
+    "seen": 1797178302.7305496,
+    "ast_hash": "da76c1ff65f1c6adc369ec300c5d6041",
+    "semantic_hash": ""
+  },
+  "assets/js/forecast.js": {
+    "mtime": 1796517249.9849162,
+    "seen": 1797178302.7305555,
+    "ast_hash": "bbf302299f0795941278d3a33fe7512e",
+    "semantic_hash": ""
+  },
+  "assets/js/i18n.js": {
+    "mtime": 1797047137.9400394,
+    "seen": 1797178302.7305565,
+    "ast_hash": "ac795fbed666255e7ce6ce34afa6c60a",
+    "semantic_hash": ""
+  },
+  "assets/js/icons.js": {
+    "mtime": 1796517249.9849162,
+    "seen": 1797178302.7305572,
+    "ast_hash": "2bcf463720da0a4d61766df11f5d7751",
+    "semantic_hash": ""
+  },
+  "assets/js/idle-logout.js": {
+    "mtime": 1796517249.9849162,
+    "seen": 1797178302.730558,
+    "ast_hash": "9d0cc0157589892187a1bcf1d7a6a930",
+    "semantic_hash": ""
+  },
+  "assets/js/landing.js": {
+    "mtime": 1796916050.8722832,
+    "seen": 1797178302.7305586,
+    "ast_hash": "eefbf09f32ea45d4628438c670e15c0f",
+    "semantic_hash": ""
+  },
+  "assets/js/member-clubs.js": {
+    "mtime": 1796517249.9849162,
+    "seen": 1797178302.7305596,
+    "ast_hash": "4dac214b1db6f2ab0c343f8dca622632",
+    "semantic_hash": ""
+  },
+  "assets/js/member-races.js": {
+    "mtime": 1796517405.3389742,
+    "seen": 1797178302.7305603,
+    "ast_hash": "3183c2748c37e531fdc7228f0b9aa758",
+    "semantic_hash": ""
+  },
+  "assets/js/member-results-watch.js": {
+    "mtime": 1796517249.9849162,
+    "seen": 1797178302.730561,
+    "ast_hash": "65c4b6999cb2dcfdb633c8a416985c10",
+    "semantic_hash": ""
+  },
+  "assets/js/my-coordinates.js": {
+    "mtime": 1796517249.9849162,
+    "seen": 1797178302.7305617,
+    "ast_hash": "bcdfc1638bd7253ff07f4e10cb7cfde4",
+    "semantic_hash": ""
+  },
+  "assets/js/nfc.js": {
+    "mtime": 1796949672.625166,
+    "seen": 1797178302.7305624,
+    "ast_hash": "138d4c4b61a933888bd826a6eaa41f15",
+    "semantic_hash": ""
+  },
+  "assets/js/offline-queue.js": {
+    "mtime": 1796829339.8065946,
+    "seen": 1797178302.7305636,
+    "ast_hash": "da90db765cbf4bf04c626c948a451692",
+    "semantic_hash": ""
+  },
+  "assets/js/page-tabs.js": {
+    "mtime": 1796517249.9849162,
+    "seen": 1797178302.7305646,
+    "ast_hash": "a19c6d3771729a3c6cd7efcdf2cfac7e",
+    "semantic_hash": ""
+  },
+  "assets/js/push.js": {
+    "mtime": 1796517249.9849162,
+    "seen": 1797178302.7305653,
+    "ast_hash": "2a7e350273f7eb1ead7b7dea99113b19",
+    "semantic_hash": ""
+  },
+  "assets/js/pwa.js": {
+    "mtime": 1796517249.9849162,
+    "seen": 1797178302.7305663,
+    "ast_hash": "10af6a82031fd316a26edcfda32bd658",
+    "semantic_hash": ""
+  },
+  "assets/js/race-export.js": {
+    "mtime": 1797162685.9717844,
+    "seen": 1797178302.730567,
+    "ast_hash": "023235c07d0a1c92b53694fd843a6a70",
+    "semantic_hash": ""
+  },
+  "assets/js/radar-scan.js": {
+    "mtime": 1796517249.9849162,
+    "seen": 1797178302.7305677,
+    "ast_hash": "79c7421cd0318a97ef0c64bcd6eadb1a",
+    "semantic_hash": ""
+  },
+  "assets/js/recent-races.js": {
+    "mtime": 1796517405.3389742,
+    "seen": 1797178302.7305684,
+    "ast_hash": "fc6eb4b8aa321473e72814ecfbad96d8",
+    "semantic_hash": ""
+  },
+  "assets/js/result-cards.js": {
+    "mtime": 1796829272.5028603,
+    "seen": 1797178302.7305691,
+    "ast_hash": "4d87395a959c15eff53846da500f6970",
+    "semantic_hash": ""
+  },
+  "assets/js/result-filters.js": {
+    "mtime": 1796541057.0666146,
+    "seen": 1797178302.7305698,
+    "ast_hash": "aad607b51a91297f574d3b829f3e797f",
+    "semantic_hash": ""
+  },
+  "assets/js/season.js": {
+    "mtime": 1796517405.3392248,
+    "seen": 1797178302.7305706,
+    "ast_hash": "17892bac1a1fff7693784bb5eae4d83f",
+    "semantic_hash": ""
+  },
+  "assets/js/shared.js": {
+    "mtime": 1796645838.6806784,
+    "seen": 1797178302.7305713,
+    "ast_hash": "6cc46675599aea5a24daad91f8d504b0",
+    "semantic_hash": ""
+  },
+  "assets/js/sticker-log.js": {
+    "mtime": 1796648897.4920096,
+    "seen": 1797178302.7305717,
+    "ast_hash": "c6ac7ec5cf7b6dc6551c28e7d0e771de",
+    "semantic_hash": ""
+  },
+  "assets/js/sticker-scan-box.js": {
+    "mtime": 1796829373.7660174,
+    "seen": 1797178302.7305725,
+    "ast_hash": "4254cfa0e31ab141ca58aef279ad1d13",
+    "semantic_hash": ""
+  },
+  "assets/js/supabase.js": {
+    "mtime": 1796829326.5475812,
+    "seen": 1797178302.7305734,
+    "ast_hash": "ff6f97b4c1cfaa989b182dab5dfecd08",
+    "semantic_hash": ""
+  },
+  "assets/js/update-check.js": {
+    "mtime": 1796517249.9872155,
+    "seen": 1797178302.7305744,
+    "ast_hash": "e83f50cc3d5c00700de316037ba62423",
+    "semantic_hash": ""
+  },
+  "flutter-app/analysis_options.yaml": {
+    "mtime": 1796517249.989111,
+    "seen": 1797178302.7305748,
+    "ast_hash": "8be96e0bb3e4c336c02efe7e0ea83860",
+    "semantic_hash": ""
+  },
+  "flutter-app/android/app/build.gradle.kts": {
+    "mtime": 1796517249.9892004,
+    "seen": 1797178302.7305756,
+    "ast_hash": "ccf3264cca8a04da1d2bf5477af83c4f",
+    "semantic_hash": ""
+  },
+  "flutter-app/android/app/src/main/kotlin/site/avilonx/app/MainActivity.kt": {
+    "mtime": 1796517249.989352,
+    "seen": 1797178302.7305763,
+    "ast_hash": "1021c9fde36e91553b61151c601b7854",
+    "semantic_hash": ""
+  },
+  "flutter-app/android/build.gradle.kts": {
+    "mtime": 1796517249.9899926,
+    "seen": 1797178302.7305772,
+    "ast_hash": "ad14d8dfbb8ccddc178a042aa63b74d3",
+    "semantic_hash": ""
+  },
+  "flutter-app/android/settings.gradle.kts": {
+    "mtime": 1796517249.9902995,
+    "seen": 1797178302.7305777,
+    "ast_hash": "e3c8599dbeaeb3c1a727817f77120f78",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/api.dart": {
+    "mtime": 1797178176.143187,
+    "seen": 1797178302.7305784,
+    "ast_hash": "ef359aacb8180f34c81e4bd698a0f4cb",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/biometric.dart": {
+    "mtime": 1796517249.9939952,
+    "seen": 1797178302.7305791,
+    "ast_hash": "ad6af125d7de24b370a357b64595c409",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/club_admin_logic.dart": {
+    "mtime": 1796517405.3437498,
+    "seen": 1797178302.7305799,
+    "ast_hash": "51f9e52f84402aeeddeaf0f43d57c429",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/club_logic.dart": {
+    "mtime": 1796737992.9391387,
+    "seen": 1797178302.7305808,
+    "ast_hash": "78b16e13dfcf3b0c9715a6cb5c2f0f3b",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/config.dart": {
+    "mtime": 1796517249.9939952,
+    "seen": 1797178302.7305815,
+    "ast_hash": "614e545adbb31a1e105237c3c56fbb65",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/coordinates.dart": {
+    "mtime": 1796517249.9939952,
+    "seen": 1797178302.730582,
+    "ast_hash": "5ba78ef612fc77a579597556b8d2be38",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/format.dart": {
+    "mtime": 1797178180.0900352,
+    "seen": 1797178302.730583,
+    "ast_hash": "c6975df4d0b17d62aef513c3108d3ef3",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/main.dart": {
+    "mtime": 1796517249.9939952,
+    "seen": 1797178302.730584,
+    "ast_hash": "dbdd3d68c660918196b08e747b8c2cfb",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/member_races_logic.dart": {
+    "mtime": 1796517405.3437498,
+    "seen": 1797178302.7305844,
+    "ast_hash": "aa68427715b810e1397921c17c8bf374",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/notifications.dart": {
+    "mtime": 1796829272.5028603,
+    "seen": 1797178302.7305853,
+    "ast_hash": "7d6d99a5b68291f3528e09d037e11c02",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/offline_queue.dart": {
+    "mtime": 1796829272.5146554,
+    "seen": 1797178302.730586,
+    "ast_hash": "aa559482a6b9ba233343f8dc4bd816ce",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/clock.dart": {
+    "mtime": 1797054161.0903137,
+    "seen": 1797178302.7305868,
+    "ast_hash": "24728f82682b7aa5148d98f552ef5f5c",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/club/billing.dart": {
+    "mtime": 1796517249.9943867,
+    "seen": 1797178302.7305877,
+    "ast_hash": "2cf35bfc21af6040a7c6d08b607f0585",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/club/birds.dart": {
+    "mtime": 1797047363.4118514,
+    "seen": 1797178302.730589,
+    "ast_hash": "d55c427c2fd4164d162b6afb75bf38bf",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/club/change_history.dart": {
+    "mtime": 1796517405.3437498,
+    "seen": 1797178302.7305896,
+    "ast_hash": "0cab7f9ba164bd594090882b48ff7682",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/club/check_sticker.dart": {
+    "mtime": 1796737992.9459598,
+    "seen": 1797178302.7305908,
+    "ast_hash": "89eee29cc398d11f4e95f0df38ee9990",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/club/clock.dart": {
+    "mtime": 1796517249.9944565,
+    "seen": 1797178302.7305915,
+    "ast_hash": "20d1ac06c2a74355dd0c7dbf12e40de4",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/club/club_settings.dart": {
+    "mtime": 1796829854.914369,
+    "seen": 1797178302.730592,
+    "ast_hash": "90b630f2deb11d2254562bdf9904bf5a",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/club/entries.dart": {
+    "mtime": 1796915825.933433,
+    "seen": 1797178302.7305927,
+    "ast_hash": "0188cc30bb7b3d39847671bda37bdf53",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/club/join_requests.dart": {
+    "mtime": 1796517405.3437498,
+    "seen": 1797178302.7305934,
+    "ast_hash": "d394d6b84696d30a9e5cf5ef494c4b6b",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/club/members.dart": {
+    "mtime": 1796517249.9944565,
+    "seen": 1797178302.7305944,
+    "ast_hash": "51f7fa02cc1c0d03e25d639eef745a73",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/club/more.dart": {
+    "mtime": 1797054126.1747794,
+    "seen": 1797178302.7305949,
+    "ast_hash": "a8789fe8e016d0020c29eb892735621d",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/club/overall.dart": {
+    "mtime": 1797053899.263164,
+    "seen": 1797178302.7305956,
+    "ast_hash": "9e25c8c08696b2ab2856d59a3b90cec7",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/club/overall_editor.dart": {
+    "mtime": 1797049607.6884243,
+    "seen": 1797178302.7305963,
+    "ast_hash": "1834d94a9a7d6953da8dfff52ee31c77",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/club/points.dart": {
+    "mtime": 1796517249.9944565,
+    "seen": 1797178302.730597,
+    "ast_hash": "c97d2fac908182eec6d6fc0878284bae",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/club/race_day.dart": {
+    "mtime": 1797053888.580386,
+    "seen": 1797178302.730598,
+    "ast_hash": "cddd14ce27983495ec9932b8b5e05775",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/club/races.dart": {
+    "mtime": 1797054126.1749973,
+    "seen": 1797178302.7305984,
+    "ast_hash": "540a52417984a1cf0a76539cdf11b84a",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/club/readers.dart": {
+    "mtime": 1797054161.090784,
+    "seen": 1797178302.7305992,
+    "ast_hash": "aeb9c6cbc56f162ef1ca37d0ca82a8f6",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/club/remarks.dart": {
+    "mtime": 1796737992.9391387,
+    "seen": 1797178302.7305999,
+    "ast_hash": "8af9970009a78abce12f581f7922a7bb",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/club/results_admin.dart": {
+    "mtime": 1797053899.2629623,
+    "seen": 1797178302.7306006,
+    "ast_hash": "bd65341aea516f7aa7173881245210d0",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/club/shared_entries.dart": {
+    "mtime": 1796918513.9748461,
+    "seen": 1797178302.7306015,
+    "ast_hash": "3be0234d2dcf03d1f362f232b2061028",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/club/shell.dart": {
+    "mtime": 1797053847.4645321,
+    "seen": 1797178302.730602,
+    "ast_hash": "42294ca2edd578c4490b07aa27d2cb27",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/club/showup.dart": {
+    "mtime": 1796517249.9944565,
+    "seen": 1797178302.7306027,
+    "ast_hash": "f05edbfceb74ac859b5eab95201c645e",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/club/team.dart": {
+    "mtime": 1796517405.3437498,
+    "seen": 1797178302.7306035,
+    "ast_hash": "b87369849b92f0d8024552554758f13d",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/dashboard.dart": {
+    "mtime": 1797054161.0915978,
+    "seen": 1797178302.7306042,
+    "ast_hash": "066a48b7f14672abf41088ff0231085f",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/history.dart": {
+    "mtime": 1796517249.9944565,
+    "seen": 1797178302.730605,
+    "ast_hash": "b34cb6836e2c19f9ca16a33285703bfc",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/join_club.dart": {
+    "mtime": 1797054153.484202,
+    "seen": 1797178302.7306056,
+    "ast_hash": "eebf62aa9bc589dc1eac7dc8c4b8e2b7",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/login.dart": {
+    "mtime": 1796517249.9944565,
+    "seen": 1797178302.7306063,
+    "ast_hash": "214b591dde3490c0213de5af9da049b5",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/member_overall.dart": {
+    "mtime": 1797053901.899391,
+    "seen": 1797178302.730607,
+    "ast_hash": "e69db044051c6683962d2c2bbf51e7e7",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/member_races.dart": {
+    "mtime": 1796517405.3472247,
+    "seen": 1797178302.730608,
+    "ast_hash": "a4700d814448ee847667ae80c2a084bc",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/my_birds.dart": {
+    "mtime": 1797054161.0897677,
+    "seen": 1797178302.7306087,
+    "ast_hash": "8eb977495b4e7090464466cbed5de2f3",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/my_coordinates.dart": {
+    "mtime": 1796517249.9944565,
+    "seen": 1797178302.7306092,
+    "ast_hash": "e3bc80b47630e07c0914b1518c479487",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/results.dart": {
+    "mtime": 1797178176.1435578,
+    "seen": 1797178302.7306101,
+    "ast_hash": "4b8c8cf3653baaa0597fbf0ef88be105",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/settings.dart": {
+    "mtime": 1797054161.0910563,
+    "seen": 1797178302.7306108,
+    "ast_hash": "566c978a256dc20512cf140d9a414cae",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/screens/shell.dart": {
+    "mtime": 1797053847.4647274,
+    "seen": 1797178302.7306118,
+    "ast_hash": "5a2d0376cb245810aed13eb9848f712a",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/theme.dart": {
+    "mtime": 1797053893.9927704,
+    "seen": 1797178302.7306125,
+    "ast_hash": "4f9f2d1ca32b4fe30151e1886ae69891",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/update.dart": {
+    "mtime": 1796517249.9944565,
+    "seen": 1797178302.730613,
+    "ast_hash": "15d5cabaeb6f6b5a90bf59f913562cfc",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/widgets/biometric_switch.dart": {
+    "mtime": 1796517249.9944565,
+    "seen": 1797178302.7306137,
+    "ast_hash": "162b2b5c5f658dfe87b0517550909cd7",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/widgets/common.dart": {
+    "mtime": 1797054023.6089132,
+    "seen": 1797178302.7306144,
+    "ast_hash": "17a32aeabb0e6967cebf4e7b7dbe22e0",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/widgets/dms_input.dart": {
+    "mtime": 1796517249.9955711,
+    "seen": 1797178302.7306154,
+    "ast_hash": "c1789175e4525d45d084756b11d06915",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/widgets/email_card.dart": {
+    "mtime": 1796517405.3472247,
+    "seen": 1797178302.730616,
+    "ast_hash": "196071f8f74798244aa0ca9129dd6501",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/widgets/menu_grid.dart": {
+    "mtime": 1797054126.174573,
+    "seen": 1797178302.7306168,
+    "ast_hash": "f00cfd121e32f8a02111b946c5abc8c7",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/widgets/neo_nav.dart": {
+    "mtime": 1797053825.302793,
+    "seen": 1797178302.7306173,
+    "ast_hash": "edee25a4c4465d7696450c7f38b923eb",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/widgets/race_checks.dart": {
+    "mtime": 1796517405.3472247,
+    "seen": 1797178302.730618,
+    "ast_hash": "829100cbf44673338a4f2e8e66beef76",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/widgets/read_tag.dart": {
+    "mtime": 1796517249.9955711,
+    "seen": 1797178302.730619,
+    "ast_hash": "2a3914dda039a2ab334af7df97cd3a7f",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/widgets/reader_status_card.dart": {
+    "mtime": 1796737992.9459598,
+    "seen": 1797178302.7306194,
+    "ast_hash": "f42a27762085074e53326d3db6697b09",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/widgets/result_filters.dart": {
+    "mtime": 1796517405.3472247,
+    "seen": 1797178302.7306201,
+    "ast_hash": "3c82d4fb33c959da5627ea61db60623d",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/widgets/results_table.dart": {
+    "mtime": 1796517405.3472247,
+    "seen": 1797178302.7306209,
+    "ast_hash": "7747f1f6f8c54a00c633461649974c9d",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/widgets/share_results.dart": {
+    "mtime": 1796517249.9955711,
+    "seen": 1797178302.7306213,
+    "ast_hash": "ae8d4a1af119d72b4ad3fc9fcd87ff29",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/widgets/sticker_scan_box.dart": {
+    "mtime": 1797054087.6332154,
+    "seen": 1797178302.7306223,
+    "ast_hash": "1477e06e3ff7770a6961af57f83ea9e9",
+    "semantic_hash": ""
+  },
+  "flutter-app/lib/widgets/telegram_card.dart": {
+    "mtime": 1796737992.9459598,
+    "seen": 1797178302.730623,
+    "ast_hash": "9a85b48bc5430fa93dd5ce73c74c924b",
+    "semantic_hash": ""
+  },
+  "flutter-app/pubspec.yaml": {
+    "mtime": 1797178245.954135,
+    "seen": 1797178302.7306237,
+    "ast_hash": "7ea09ff53731769b885ac99f30b74c1f",
+    "semantic_hash": ""
+  },
+  "flutter-app/test/bird_age_test.dart": {
+    "mtime": 1797047371.7765026,
+    "seen": 1797178302.7306242,
+    "ast_hash": "3f7e37082967866df0b72a2fbb3579be",
+    "semantic_hash": ""
+  },
+  "flutter-app/test/club_and_login_test.dart": {
+    "mtime": 1796517405.3472247,
+    "seen": 1797178302.730625,
+    "ast_hash": "7bf8e1f112e190dd54b4ba65e253ec17",
+    "semantic_hash": ""
+  },
+  "flutter-app/test/member_clock_test.dart": {
+    "mtime": 1796517405.3472247,
+    "seen": 1797178302.730626,
+    "ast_hash": "b2e0fa0a386a3c275a7e77d98a1183e0",
+    "semantic_hash": ""
+  },
+  "flutter-app/test/member_races_test.dart": {
+    "mtime": 1796517405.3472247,
+    "seen": 1797178302.7306266,
+    "ast_hash": "f8ac1ad56d940f2c4c4e4fb2bff1c18f",
+    "semantic_hash": ""
+  },
+  "flutter-app/test/menus_and_screens_test.dart": {
+    "mtime": 1797049709.4111502,
+    "seen": 1797178302.7306273,
+    "ast_hash": "6d695da1086dc2db86dcbf25fd2832f3",
+    "semantic_hash": ""
+  },
+  "flutter-app/test/offline_queue_test.dart": {
+    "mtime": 1796829272.5146554,
+    "seen": 1797178302.730628,
+    "ast_hash": "35c09249114a586c3d5c8fef19945902",
+    "semantic_hash": ""
+  },
+  "flutter-app/test/race_checks_test.dart": {
+    "mtime": 1796517405.3472247,
+    "seen": 1797178302.730629,
+    "ast_hash": "3079fced2e12d3b7e26b642acf04341a",
+    "semantic_hash": ""
+  },
+  "flutter-app/test/result_filters_test.dart": {
+    "mtime": 1796517405.3472247,
+    "seen": 1797178302.7306297,
+    "ast_hash": "28669451a1a7e4790fb035cd59b162c6",
+    "semantic_hash": ""
+  },
+  "flutter-app/test/results_table_test.dart": {
+    "mtime": 1796517405.3472247,
+    "seen": 1797178302.7306302,
+    "ast_hash": "42742dabf714cbfead904c62dd31e36b",
+    "semantic_hash": ""
+  },
+  "flutter-app/test/shared_entries_test.dart": {
+    "mtime": 1796915852.3279927,
+    "seen": 1797178302.7306309,
+    "ast_hash": "ad1151dd3632f3c6e1187e7dd5055729",
+    "semantic_hash": ""
+  },
+  "flutter-app/test/website_parity_test.dart": {
+    "mtime": 1796737992.9459598,
+    "seen": 1797178302.7306316,
+    "ast_hash": "fe53bfddbbf80429e45bc399795ab20f",
+    "semantic_hash": ""
+  },
+  "flutter-app/test/widget_test.dart": {
+    "mtime": 1796948630.533688,
+    "seen": 1797178302.7306323,
+    "ast_hash": "d16f37f3220c5ba4f6dc3b145c520b65",
+    "semantic_hash": ""
+  },
+  "pages/admin/billing/page.js": {
+    "mtime": 1796517249.9967072,
+    "seen": 1797178302.730633,
+    "ast_hash": "bf28fd434c723a2f078ece433ecc84a8",
+    "semantic_hash": ""
+  },
+  "pages/admin/birds/import-rows.js": {
+    "mtime": 1797047132.155134,
+    "seen": 1797178302.7306335,
+    "ast_hash": "2dffd60c9a4b9dae1dab20cdab2ef290",
+    "semantic_hash": ""
+  },
+  "pages/admin/birds/import.js": {
+    "mtime": 1796517249.9968166,
+    "seen": 1797178302.7306342,
+    "ast_hash": "322b948b7304b274b4433305e0090df6",
+    "semantic_hash": ""
+  },
+  "pages/admin/birds/page.js": {
+    "mtime": 1797047123.6382542,
+    "seen": 1797178302.730635,
+    "ast_hash": "2d924971e6540a670cae433433ceb67c",
+    "semantic_hash": ""
+  },
+  "pages/admin/birds/photos.js": {
+    "mtime": 1796517249.9968166,
+    "seen": 1797178302.7306354,
+    "ast_hash": "110dd21cdbdb5e5863a33b70fce7aca6",
+    "semantic_hash": ""
+  },
+  "pages/admin/check-sticker/page.js": {
+    "mtime": 1796648446.4327345,
+    "seen": 1797178302.7306364,
+    "ast_hash": "c6a103a7d0be4213d876c3249513f13a",
+    "semantic_hash": ""
+  },
+  "pages/admin/clocking/page.js": {
+    "mtime": 1796949672.627205,
+    "seen": 1797178302.7306373,
+    "ast_hash": "00de853b98d3eb3a7f929b0f9428dd13",
+    "semantic_hash": ""
+  },
+  "pages/admin/crud.js": {
+    "mtime": 1797162631.5647047,
+    "seen": 1797178302.7306378,
+    "ast_hash": "f334f9591aa7e19ccd1e0cd886a258bf",
+    "semantic_hash": ""
+  },
+  "pages/admin/dashboard/page.js": {
+    "mtime": 1796517405.3512247,
+    "seen": 1797178302.7306385,
+    "ast_hash": "c95138be4f0df9597cc784af7e62ebe6",
+    "semantic_hash": ""
+  },
+  "pages/admin/entries/also-join.js": {
+    "mtime": 1796915688.2197692,
+    "seen": 1797178302.7306395,
+    "ast_hash": "eb262790a0b68b3d5e197a09f221266a",
+    "semantic_hash": ""
+  },
+  "pages/admin/entries/basketing-sheet.js": {
+    "mtime": 1796517249.9974992,
+    "seen": 1797178302.73064,
+    "ast_hash": "c847c1e687e0f8092f6292ebbef3d2e0",
+    "semantic_hash": ""
+  },
+  "pages/admin/entries/digit-model.js": {
+    "mtime": 1796517249.9976144,
+    "seen": 1797178302.7306406,
+    "ast_hash": "8dc0e72086175b7583d05ca7b27bba56",
+    "semantic_hash": ""
+  },
+  "pages/admin/entries/digit-reader.js": {
+    "mtime": 1796519519.8909361,
+    "seen": 1797178302.730645,
+    "ast_hash": "a434b98ef00879ae8f5eaffb332653e2",
+    "semantic_hash": ""
+  },
+  "pages/admin/entries/entry-helpers.js": {
+    "mtime": 1796517249.9976144,
+    "seen": 1797178302.7306457,
+    "ast_hash": "2fc1fee1629ed2a216732579a54ef5d3",
+    "semantic_hash": ""
+  },
+  "pages/admin/entries/excel-import.js": {
+    "mtime": 1797162665.744387,
+    "seen": 1797178302.7306468,
+    "ast_hash": "09a44e29f327a4fa0a75e0eb25aba0b9",
+    "semantic_hash": ""
+  },
+  "pages/admin/entries/form-match.js": {
+    "mtime": 1796519712.6813953,
+    "seen": 1797178302.7306473,
+    "ast_hash": "c577083cce480ef05b55fd2bfc182fc4",
+    "semantic_hash": ""
+  },
+  "pages/admin/entries/handwriting-samples.js": {
+    "mtime": 1796519534.0802455,
+    "seen": 1797178302.730648,
+    "ast_hash": "963cccf39609a2736ff3ce1fbde4d0d0",
+    "semantic_hash": ""
+  },
+  "pages/admin/entries/loading-form.js": {
+    "mtime": 1796519957.59724,
+    "seen": 1797178302.7306488,
+    "ast_hash": "ecd3e7db055a76f83c9443fe2c542f16",
+    "semantic_hash": ""
+  },
+  "pages/admin/entries/page.js": {
+    "mtime": 1796949672.6279845,
+    "seen": 1797178302.7306497,
+    "ast_hash": "e9fbdb842cec128629a49ead5431c170",
+    "semantic_hash": ""
+  },
+  "pages/admin/entries/sheet-check.js": {
+    "mtime": 1796517249.9976144,
+    "seen": 1797178302.7306504,
+    "ast_hash": "c64dfef6cc96680340e4256ec2ad4efa",
+    "semantic_hash": ""
+  },
+  "pages/admin/entries/sheet-import.js": {
+    "mtime": 1797162660.400461,
+    "seen": 1797178302.7306511,
+    "ast_hash": "18842fb8d30b5b33eab12b2e433de6a1",
+    "semantic_hash": ""
+  },
+  "pages/admin/entries/sheet-parse.js": {
+    "mtime": 1797162660.3743215,
+    "seen": 1797178302.7306519,
+    "ast_hash": "dde56029071e444307f2093b60661e9e",
+    "semantic_hash": ""
+  },
+  "pages/admin/entries/sheet-reader.js": {
+    "mtime": 1796519534.0951016,
+    "seen": 1797178302.7306528,
+    "ast_hash": "221386c6be3976a65778d404c805227b",
+    "semantic_hash": ""
+  },
+  "pages/admin/history/page.js": {
+    "mtime": 1796517405.3512247,
+    "seen": 1797178302.7306535,
+    "ast_hash": "70ef2e2c7c15f01ff2c49c009fe7a5e7",
+    "semantic_hash": ""
+  },
+  "pages/admin/members/join-requests.js": {
+    "mtime": 1796517405.3512247,
+    "seen": 1797178302.7306557,
+    "ast_hash": "9987ca2b7c9489dc57fc7cdd5e164d85",
+    "semantic_hash": ""
+  },
+  "pages/admin/members/page.js": {
+    "mtime": 1796517249.9990697,
+    "seen": 1797178302.7306566,
+    "ast_hash": "3afd0a97e3421f635028a22b709734cf",
+    "semantic_hash": ""
+  },
+  "pages/admin/overall/page.js": {
+    "mtime": 1797049550.1544755,
+    "seen": 1797178302.7306573,
+    "ast_hash": "7acf9caedccdae3257c09f47aac54bda",
+    "semantic_hash": ""
+  },
+  "pages/admin/race-points/page.js": {
+    "mtime": 1796517249.9991553,
+    "seen": 1797178302.7306578,
+    "ast_hash": "e09fbce4d1a590945fc42d9d9b193f57",
+    "semantic_hash": ""
+  },
+  "pages/admin/raceday/page.js": {
+    "mtime": 1797162677.7915301,
+    "seen": 1797178302.7306585,
+    "ast_hash": "04f4e415fe868957cfb6d0a9d9383d2e",
+    "semantic_hash": ""
+  },
+  "pages/admin/races/page.js": {
+    "mtime": 1796517405.3550103,
+    "seen": 1797178302.7306592,
+    "ast_hash": "8d9dc46f39ef265e95fd8e818f9c325c",
+    "semantic_hash": ""
+  },
+  "pages/admin/readers/page.js": {
+    "mtime": 1796517249.9995146,
+    "seen": 1797178302.7306602,
+    "ast_hash": "a4a18ada89fe32ff6197f1eefcd7c3a3",
+    "semantic_hash": ""
+  },
+  "pages/admin/remarks/page.js": {
+    "mtime": 1796651594.697325,
+    "seen": 1797178302.730661,
+    "ast_hash": "b5383b2f74be162cb76d559d1fa2302d",
+    "semantic_hash": ""
+  },
+  "pages/admin/results/page.js": {
+    "mtime": 1797162677.7921662,
+    "seen": 1797178302.7306628,
+    "ast_hash": "e903e13b040bed57c628d209ffaedcae",
+    "semantic_hash": ""
+  },
+  "pages/admin/results/review.js": {
+    "mtime": 1796517249.9996495,
+    "seen": 1797178302.7306638,
+    "ast_hash": "c046ab51d12ea533c353e698a4837b80",
+    "semantic_hash": ""
+  },
+  "pages/admin/settings/page.js": {
+    "mtime": 1796829854.913709,
+    "seen": 1797178302.7306643,
+    "ast_hash": "a5bef6cc1eb1695ff53f31269b996137",
+    "semantic_hash": ""
+  },
+  "pages/admin/shared-entries/page.js": {
+    "mtime": 1796918513.9748461,
+    "seen": 1797178302.730665,
+    "ast_hash": "918d4393f0111851a7dc1029e1ed9c42",
+    "semantic_hash": ""
+  },
+  "pages/admin/showup/page.js": {
+    "mtime": 1796949672.6274135,
+    "seen": 1797178302.7306657,
+    "ast_hash": "eea545f82d5f2b75400ad6adfb6d70ce",
+    "semantic_hash": ""
+  },
+  "pages/admin/users/page.js": {
+    "mtime": 1796517249.9999318,
+    "seen": 1797178302.7306664,
+    "ast_hash": "78ea60571ab33dbc4b308ebf0524a48c",
+    "semantic_hash": ""
+  },
+  "pages/login/page.js": {
+    "mtime": 1797177187.2106152,
+    "seen": 1797178302.7306674,
+    "ast_hash": "7c30e65311e74923e147533a428f8754",
+    "semantic_hash": ""
+  },
+  "pages/member/clocking/page.js": {
+    "mtime": 1797177465.5663865,
+    "seen": 1797178302.7306678,
+    "ast_hash": "5f98301c9822739e9d3c12cfeeeb6e30",
+    "semantic_hash": ""
+  },
+  "pages/member/dashboard/page.js": {
+    "mtime": 1796517405.3552248,
+    "seen": 1797178302.7306685,
+    "ast_hash": "b3983bc9d624e2460e0ae49ba216cf1c",
+    "semantic_hash": ""
+  },
+  "pages/member/history/page.js": {
+    "mtime": 1796517250.000422,
+    "seen": 1797178302.7306693,
+    "ast_hash": "224670cf2a26bc01ff1276e8e9660199",
+    "semantic_hash": ""
+  },
+  "pages/member/overall/page.js": {
+    "mtime": 1797049439.311736,
+    "seen": 1797178302.73067,
+    "ast_hash": "bab8d4b640ba64e998a8b8ae001c6de6",
+    "semantic_hash": ""
+  },
+  "pages/member/pigeons/page.js": {
+    "mtime": 1797047137.939745,
+    "seen": 1797178302.730671,
+    "ast_hash": "9b92520d7e1e1beaa0ad105e04c4b0a3",
+    "semantic_hash": ""
+  },
+  "pages/member/results/page.js": {
+    "mtime": 1796829272.5028603,
+    "seen": 1797178302.7306716,
+    "ast_hash": "e79595fb98efdbc9f0e1a3074f67f13f",
+    "semantic_hash": ""
+  },
+  "pages/member/settings/my-clubs.js": {
+    "mtime": 1796517405.3552248,
+    "seen": 1797178302.7306724,
+    "ast_hash": "ec11cbde7857a860a204ab2ae2d1f81f",
+    "semantic_hash": ""
+  },
+  "pages/member/settings/page.js": {
+    "mtime": 1796517405.3552248,
+    "seen": 1797178302.730673,
+    "ast_hash": "3adf84d57fab9fb33d29bdedf48eee7f",
+    "semantic_hash": ""
+  },
+  "pages/member/settings/telegram.js": {
+    "mtime": 1796517250.0006802,
+    "seen": 1797178302.7306736,
+    "ast_hash": "204fab3e90547c518805dc15492f7c6a",
+    "semantic_hash": ""
+  },
+  "pages/reset-password/page.js": {
+    "mtime": 1796517250.0008388,
+    "seen": 1797178302.7306745,
+    "ast_hash": "8b80382bf040200180fae21c3cd53d89",
+    "semantic_hash": ""
+  },
+  "pages/results/public.js": {
+    "mtime": 1797177950.9235854,
+    "seen": 1797178302.7306752,
+    "ast_hash": "d9a5e3702b112bb601f67cf6d0f54d42",
+    "semantic_hash": ""
+  },
+  "pages/superadmin/billing/page.js": {
+    "mtime": 1796517250.0010262,
+    "seen": 1797178302.730676,
+    "ast_hash": "b2f32149f401d4bfd84ba88f1c57206a",
+    "semantic_hash": ""
+  },
+  "pages/superadmin/clubs/page.js": {
+    "mtime": 1796517250.0011623,
+    "seen": 1797178302.7306767,
+    "ast_hash": "2472b2fee6b0351c7924d858c6baaa95",
+    "semantic_hash": ""
+  },
+  "pages/superadmin/nfc/page.js": {
+    "mtime": 1796949763.0696359,
+    "seen": 1797178302.7306774,
+    "ast_hash": "3c2878419c23933850b791493f597cd3",
+    "semantic_hash": ""
+  },
+  "pages/superadmin/readers/page.js": {
+    "mtime": 1796517250.0013058,
+    "seen": 1797178302.730678,
+    "ast_hash": "98b641330c39d1df2615a1eae2896039",
+    "semantic_hash": ""
+  },
+  "pages/superadmin/setup/handwriting.js": {
+    "mtime": 1796519556.7013757,
+    "seen": 1797178302.7306788,
+    "ast_hash": "2c443cd54b1a3efa32891b4b3186fd6f",
+    "semantic_hash": ""
+  },
+  "pages/superadmin/setup/page.js": {
+    "mtime": 1796519551.552207,
+    "seen": 1797178302.7306793,
+    "ast_hash": "c82623cde50d9df7c6e06d9183b52f88",
+    "semantic_hash": ""
+  },
+  "pages/superadmin/setup/server-checks.js": {
+    "mtime": 1796517250.0014007,
+    "seen": 1797178302.73068,
+    "ast_hash": "c62c07c4b13dd36f819b440034a571ce",
+    "semantic_hash": ""
+  },
+  "pages/superadmin/setup/telegram.js": {
+    "mtime": 1796517250.0014007,
+    "seen": 1797178302.730681,
+    "ast_hash": "d04c86c9ae0865ea382918944bf28fdc",
+    "semantic_hash": ""
+  },
+  "pages/superadmin/stickers/generate/page.js": {
+    "mtime": 1796715666.6913357,
+    "seen": 1797178302.7306817,
+    "ast_hash": "43eb2babb9ec0de0aeab25d00dec98d6",
+    "semantic_hash": ""
+  },
+  "pages/superadmin/stickers/register/page.js": {
+    "mtime": 1796517250.0016844,
+    "seen": 1797178302.7306824,
+    "ast_hash": "c23461dd17b8a795f225c420f8ebaea3",
+    "semantic_hash": ""
+  },
+  "pages/superadmin/stickers/shared.js": {
+    "mtime": 1797002780.6630156,
+    "seen": 1797178302.730683,
+    "ast_hash": "1ba68262d511e2c187e0b227b33ca4a2",
+    "semantic_hash": ""
+  },
+  "sw.js": {
+    "mtime": 1796829373.7725127,
+    "seen": 1797178302.7306836,
+    "ast_hash": "1628ebe461e0a45fef9064602e21c1a9",
+    "semantic_hash": ""
+  },
+  "tests/api.cjs": {
+    "mtime": 1797049469.6223884,
+    "seen": 1797178302.7306845,
+    "ast_hash": "7bfcdf23074abd4c2109ac2b01e12e19",
+    "semantic_hash": ""
+  },
+  "tests/member-races.cjs": {
+    "mtime": 1796517405.3592248,
+    "seen": 1797178302.7306852,
+    "ast_hash": "f1aa2c588a65b7d3bdfd6af656d1c584",
+    "semantic_hash": ""
+  },
+  "tests/run.sh": {
+    "mtime": 1796517405.3592248,
+    "seen": 1797178302.7306874,
+    "ast_hash": "3d8b52f75d2d769ba54b48d8863bebd3",
+    "semantic_hash": ""
+  },
+  "tests/smoke.cjs": {
+    "mtime": 1797178106.2607868,
+    "seen": 1797178302.7306883,
+    "ast_hash": "f9cf700cb3d8d00804fc2b4e5f3a037e",
+    "semantic_hash": ""
+  },
+  "tools/cron.php": {
+    "mtime": 1796517405.3592248,
+    "seen": 1797178302.730689,
+    "ast_hash": "84606fe3def881545cb2c9fdf7b5838c",
+    "semantic_hash": ""
+  },
+  "tools/digit-model/export.py": {
+    "mtime": 1796517250.0023339,
+    "seen": 1797178302.7306898,
+    "ast_hash": "2841ef443478047e641e1dfe44dc74c7",
+    "semantic_hash": ""
+  },
+  "tools/digit-model/get-data.sh": {
+    "mtime": 1796519609.2948294,
+    "seen": 1797178302.7306902,
+    "ast_hash": "d1cd1c9bd82cd43567886ca947abbd4b",
+    "semantic_hash": ""
+  },
+  "tools/digit-model/make_photo_train.py": {
+    "mtime": 1796517250.0023339,
+    "seen": 1797178302.730691,
+    "ast_hash": "6bcabe86174584629989059fa26a5044",
+    "semantic_hash": ""
+  },
+  "tools/digit-model/package.json": {
+    "mtime": 1796517250.0023339,
+    "seen": 1797178302.730692,
+    "ast_hash": "f36e62dc89207d43b304c8655664654f",
+    "semantic_hash": ""
+  },
+  "tools/digit-model/photo_sim.py": {
+    "mtime": 1796517250.0023339,
+    "seen": 1797178302.7306926,
+    "ast_hash": "488d0846ec6702650f044ad09cd14263",
+    "semantic_hash": ""
+  },
+  "tools/digit-model/prep.py": {
+    "mtime": 1796517250.0023339,
+    "seen": 1797178302.7306933,
+    "ast_hash": "be32cf40e9837b80ab1152827a9bea5e",
+    "semantic_hash": ""
+  },
+  "tools/digit-model/samples_to_npy.py": {
+    "mtime": 1796519602.398833,
+    "seen": 1797178302.7306938,
+    "ast_hash": "6d0aa11722b713c3c8ff3e2a480e1245",
+    "semantic_hash": ""
+  },
+  "tools/digit-model/score.py": {
+    "mtime": 1796519602.419653,
+    "seen": 1797178302.7306948,
+    "ast_hash": "1dee1f433942984e09de35b428a5e67c",
+    "semantic_hash": ""
+  },
+  "tools/digit-model/train.py": {
+    "mtime": 1796519602.4186156,
+    "seen": 1797178302.7306955,
+    "ast_hash": "a781c3e09053e7031cf4638ff8171fad",
+    "semantic_hash": ""
+  },
+  "tools/form-accuracy/harness.js": {
+    "mtime": 1796519875.1948059,
+    "seen": 1797178302.7306962,
+    "ast_hash": "20680b10be0c985c0205a29d500e3263",
+    "semantic_hash": ""
+  },
+  "tools/form-accuracy/run.mjs": {
+    "mtime": 1796519911.8628473,
+    "seen": 1797178302.730697,
+    "ast_hash": "61cf382826c83b4f11784df64b7c6ee6",
+    "semantic_hash": ""
+  },
+  ".claude/CLAUDE.md": {
+    "mtime": 1797178291.40019,
+    "seen": 1797178302.7306976,
+    "ast_hash": "9b31786b637be3c13978bec4c2330752",
+    "semantic_hash": ""
+  },
+  "CLAUDE.md": {
+    "mtime": 1797178291.3978932,
+    "seen": 1797178302.7306986,
+    "ast_hash": "83002ea5db332b40a385c8bc35c52169",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1796517405.3232248,
+    "seen": 1797178302.7306993,
+    "ast_hash": "d79a495560751a2e3c9800b4f5e4dc22",
+    "semantic_hash": ""
+  },
+  "assets/fonts/OFL-plus-jakarta-sans.txt": {
+    "mtime": 1796517405.3352249,
+    "seen": 1797178302.7307,
+    "ast_hash": "0054ec13157fe87fa988776b691f7aeb",
+    "semantic_hash": ""
+  },
+  "docs/ARCHITECTURE-PHP.md": {
+    "mtime": 1796517405.3392248,
+    "seen": 1797178302.7307005,
+    "ast_hash": "6cdbd925f048a7bad3b209fe4a6b09e7",
+    "semantic_hash": ""
+  },
+  "docs/BACKUP.md": {
+    "mtime": 1796517249.9888542,
+    "seen": 1797178302.7307012,
+    "ast_hash": "b143c1a187aebdda2a07066305d1d54b",
+    "semantic_hash": ""
+  },
+  "docs/HOSTING.md": {
+    "mtime": 1796517405.3392248,
+    "seen": 1797178302.7307022,
+    "ast_hash": "766490f96c517609f74c0bbd0b9a8282",
+    "semantic_hash": ""
+  },
+  "docs/INSTALL-XAMPP.md": {
+    "mtime": 1796517249.9888542,
+    "seen": 1797178302.730703,
+    "ast_hash": "fa73233f816d86f67ab6f403437529a6",
+    "semantic_hash": ""
+  },
+  "docs/PUSH.md": {
+    "mtime": 1796517249.9888542,
+    "seen": 1797178302.7307038,
+    "ast_hash": "618c21000fc801c8021275a23f17561f",
+    "semantic_hash": ""
+  },
+  "docs/RFID-READER.md": {
+    "mtime": 1796517249.9888542,
+    "seen": 1797178302.7307045,
+    "ast_hash": "316858c86ddcd8b8166c29db26951387",
+    "semantic_hash": ""
+  },
+  "docs/SYNC-FROM-MAYMA.md": {
+    "mtime": 1796517249.9888542,
+    "seen": 1797178302.7307053,
+    "ast_hash": "fc77398c0a7c146e4d8aef15388a3c5f",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/plans/2026-12-04-member-claims-and-multi-club-races.md": {
+    "mtime": 1796517405.3434181,
+    "seen": 1797178302.730706,
+    "ast_hash": "2af56582daa82bb001e72c7f8b7a1410",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/plans/2026-12-04-one-reply-results-per-club.md": {
+    "mtime": 1796517405.3437498,
+    "seen": 1797178302.7307067,
+    "ast_hash": "e7a02d7a980a89691358181bff343a14",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/plans/2026-12-04-one-sticker-several-clubs.md": {
+    "mtime": 1796517405.3437498,
+    "seen": 1797178302.7307074,
+    "ast_hash": "23c3aad5b4a4b85c14f0a9ee25d97c7c",
+    "semantic_hash": ""
+  },
+  "flutter-app/README.md": {
+    "mtime": 1796517405.3437498,
+    "seen": 1797178302.7307081,
+    "ast_hash": "8bdd394833331f17ae830277535bfba6",
+    "semantic_hash": ""
+  },
+  "flutter-app/assets/fonts/OFL-plus-jakarta-sans.txt": {
+    "mtime": 1797053706.1992815,
+    "seen": 1797178302.730709,
+    "ast_hash": "0054ec13157fe87fa988776b691f7aeb",
+    "semantic_hash": ""
+  },
+  "index.html": {
+    "mtime": 1796916050.8718338,
+    "seen": 1797178302.7307096,
+    "ast_hash": "20f404ca8812df114e7445eb970f7b0c",
+    "semantic_hash": ""
+  },
+  "offline.html": {
+    "mtime": 1796517249.9964023,
+    "seen": 1797178302.7307103,
+    "ast_hash": "1ffe857b78be13765830f4e40c8a887e",
+    "semantic_hash": ""
+  },
+  "pages/admin/billing/index.html": {
+    "mtime": 1796517405.3512247,
+    "seen": 1797178302.7307112,
+    "ast_hash": "1f8996f2a386110546dc0af6fc3d2425",
+    "semantic_hash": ""
+  },
+  "pages/admin/birds/index.html": {
+    "mtime": 1796517405.3512247,
+    "seen": 1797178302.7307122,
+    "ast_hash": "15e19c2517b3c744bf03468b71073c7c",
+    "semantic_hash": ""
+  },
+  "pages/admin/check-sticker/index.html": {
+    "mtime": 1796648389.8149157,
+    "seen": 1797178302.730713,
+    "ast_hash": "0259bf20610c7a45d7b5dcf7ca21f6ce",
+    "semantic_hash": ""
+  },
+  "pages/admin/clocking/index.html": {
+    "mtime": 1796517405.3512247,
+    "seen": 1797178302.7307136,
+    "ast_hash": "e1b3047dd069bd4f8edc7e585e6b9b9b",
+    "semantic_hash": ""
+  },
+  "pages/admin/coordinates/index.html": {
+    "mtime": 1796517405.3512247,
+    "seen": 1797178302.7307143,
+    "ast_hash": "609f8c24eb1221056ca46b7058c689b4",
+    "semantic_hash": ""
+  },
+  "pages/admin/dashboard/index.html": {
+    "mtime": 1796517405.3512247,
+    "seen": 1797178302.7307153,
+    "ast_hash": "e824032ecfc96a5a2be1654cb3708dee",
+    "semantic_hash": ""
+  },
+  "pages/admin/entries/index.html": {
+    "mtime": 1796517405.3512247,
+    "seen": 1797178302.730716,
+    "ast_hash": "db12f83ce869debe893f7b69cdcf5f9b",
+    "semantic_hash": ""
+  },
+  "pages/admin/history/index.html": {
+    "mtime": 1796517405.3512247,
+    "seen": 1797178302.7307167,
+    "ast_hash": "aeb53dc656b76943d83c71d551538471",
+    "semantic_hash": ""
+  },
+  "pages/admin/members/index.html": {
+    "mtime": 1796517405.3512247,
+    "seen": 1797178302.7307174,
+    "ast_hash": "6ce7b4758d2e72dd8888ff4b93745c90",
+    "semantic_hash": ""
+  },
+  "pages/admin/overall/index.html": {
+    "mtime": 1796517405.3512247,
+    "seen": 1797178302.7307181,
+    "ast_hash": "703d455fd68a53c106585b7e8e2c5945",
+    "semantic_hash": ""
+  },
+  "pages/admin/race-points/index.html": {
+    "mtime": 1796517405.3550103,
+    "seen": 1797178302.730719,
+    "ast_hash": "94e87dd7124d8c51dc6c27cd6daa63d3",
+    "semantic_hash": ""
+  },
+  "pages/admin/raceday/index.html": {
+    "mtime": 1796517405.3550103,
+    "seen": 1797178302.7307198,
+    "ast_hash": "43d031b1a25b5128e1f97f279a92ab44",
+    "semantic_hash": ""
+  },
+  "pages/admin/races/index.html": {
+    "mtime": 1796517405.3550103,
+    "seen": 1797178302.7307205,
+    "ast_hash": "5e4555100903686a225b408b8e592841",
+    "semantic_hash": ""
+  },
+  "pages/admin/readers/index.html": {
+    "mtime": 1796517405.3550103,
+    "seen": 1797178302.7307212,
+    "ast_hash": "b75d0dfefeac45b6d4e83843c04c33db",
+    "semantic_hash": ""
+  },
+  "pages/admin/remarks/index.html": {
+    "mtime": 1796517405.3550103,
+    "seen": 1797178302.730722,
+    "ast_hash": "2d90cf06ec29c8d31e129820497da131",
+    "semantic_hash": ""
+  },
+  "pages/admin/results/index.html": {
+    "mtime": 1796517405.3550103,
+    "seen": 1797178302.730723,
+    "ast_hash": "0d41f7657db67a1c0943365f894f5e7c",
+    "semantic_hash": ""
+  },
+  "pages/admin/settings/index.html": {
+    "mtime": 1796517405.3552248,
+    "seen": 1797178302.7307236,
+    "ast_hash": "ade9c985f7c65e1c970cab74f2ac60ce",
+    "semantic_hash": ""
+  },
+  "pages/admin/shared-entries/index.html": {
+    "mtime": 1796915547.5870395,
+    "seen": 1797178302.730724,
+    "ast_hash": "06965d1ac436dce94508d2994aa65ae7",
+    "semantic_hash": ""
+  },
+  "pages/admin/showup/index.html": {
+    "mtime": 1796517405.3552248,
+    "seen": 1797178302.7307248,
+    "ast_hash": "c25ada57590549377465df6f7d3af060",
+    "semantic_hash": ""
+  },
+  "pages/admin/users/index.html": {
+    "mtime": 1796517405.3552248,
+    "seen": 1797178302.7307255,
+    "ast_hash": "b427b29c8fc016a01600201d1089bb05",
+    "semantic_hash": ""
+  },
+  "pages/login/index.html": {
+    "mtime": 1796601942.1996465,
+    "seen": 1797178302.7307265,
+    "ast_hash": "e19348c4dfb9eec430858b0039cff03b",
+    "semantic_hash": ""
+  },
+  "pages/member/clocking/index.html": {
+    "mtime": 1796517405.3552248,
+    "seen": 1797178302.7307272,
+    "ast_hash": "e12d82484da09be7d701c6b85d120739",
+    "semantic_hash": ""
+  },
+  "pages/member/coordinates/index.html": {
+    "mtime": 1796517405.3552248,
+    "seen": 1797178302.730728,
+    "ast_hash": "af9cfd61d45777e2dcdf941a3e77e6d0",
+    "semantic_hash": ""
+  },
+  "pages/member/dashboard/index.html": {
+    "mtime": 1796517405.3552248,
+    "seen": 1797178302.7307286,
+    "ast_hash": "3f44f8271a55860981397f5f91202070",
+    "semantic_hash": ""
+  },
+  "pages/member/history/index.html": {
+    "mtime": 1796517405.3552248,
+    "seen": 1797178302.7307296,
+    "ast_hash": "6fb3beda8c2e011a0a85dad7cdfb99ab",
+    "semantic_hash": ""
+  },
+  "pages/member/overall/index.html": {
+    "mtime": 1796636907.3628154,
+    "seen": 1797178302.7307303,
+    "ast_hash": "df499503bf5f60e485320c2765b4da85",
+    "semantic_hash": ""
+  },
+  "pages/member/pigeons/index.html": {
+    "mtime": 1796517405.3552248,
+    "seen": 1797178302.730731,
+    "ast_hash": "b5e864987b37f295c779bca438b60599",
+    "semantic_hash": ""
+  },
+  "pages/member/results/index.html": {
+    "mtime": 1796517405.3552248,
+    "seen": 1797178302.7307317,
+    "ast_hash": "9f1af431cbd7d8bb9410380b45b330c3",
+    "semantic_hash": ""
+  },
+  "pages/member/settings/index.html": {
+    "mtime": 1796517405.3552248,
+    "seen": 1797178302.7307324,
+    "ast_hash": "bf6c5af050449e2c027215b586db42ba",
+    "semantic_hash": ""
+  },
+  "pages/reset-password/index.html": {
+    "mtime": 1796553082.7953496,
+    "seen": 1797178302.7307334,
+    "ast_hash": "e00ddb96d33916bf83ddd3600df2a60a",
+    "semantic_hash": ""
+  },
+  "pages/superadmin/billing/index.html": {
+    "mtime": 1796517405.3552248,
+    "seen": 1797178302.730734,
+    "ast_hash": "1347591b55fccc1109124aaa3a73bcca",
+    "semantic_hash": ""
+  },
+  "pages/superadmin/clubs/index.html": {
+    "mtime": 1796517405.3552248,
+    "seen": 1797178302.7307346,
+    "ast_hash": "38e30df8d9b5a305806b6ca45e1c08e5",
+    "semantic_hash": ""
+  },
+  "pages/superadmin/nfc/index.html": {
+    "mtime": 1796517405.3552248,
+    "seen": 1797178302.7307353,
+    "ast_hash": "cd9c8a2a9b5a82195a38cb43685ad66f",
+    "semantic_hash": ""
+  },
+  "pages/superadmin/readers/index.html": {
+    "mtime": 1796517405.3552248,
+    "seen": 1797178302.730736,
+    "ast_hash": "e3cf656693aab182888de94de39e6363",
+    "semantic_hash": ""
+  },
+  "pages/superadmin/setup/index.html": {
+    "mtime": 1796517405.3552248,
+    "seen": 1797178302.730737,
+    "ast_hash": "c6787cbd95bb6e683a2d96012027f8b2",
+    "semantic_hash": ""
+  },
+  "pages/superadmin/stickers/generate/index.html": {
+    "mtime": 1796517405.3552248,
+    "seen": 1797178302.7307377,
+    "ast_hash": "9e093172cb562b61cdf8f068fc305760",
+    "semantic_hash": ""
+  },
+  "pages/superadmin/stickers/register/index.html": {
+    "mtime": 1796517405.3552248,
+    "seen": 1797178302.7307384,
+    "ast_hash": "c95f5c78351a3608733ee385ea237753",
+    "semantic_hash": ""
+  },
+  "tools/digit-model/README.md": {
+    "mtime": 1796519990.6466548,
+    "seen": 1797178302.730739,
+    "ast_hash": "36101287f07222f520243833d26edab7",
+    "semantic_hash": ""
+  },
+  "tools/form-accuracy/harness.html": {
+    "mtime": 1796519875.1926231,
+    "seen": 1797178302.7307396,
+    "ast_hash": "823e7dc6dcb45faa57ccab3779bb0401",
+    "semantic_hash": ""
+  },
+  "uploads/README.md": {
+    "mtime": 1796517250.00327,
+    "seen": 1797178302.7307405,
+    "ast_hash": "a27429a20960696a242e90be93e72dfc",
+    "semantic_hash": ""
+  },
+  "assets/images/app-icon-192.png": {
+    "mtime": 1796517249.9759617,
+    "seen": 1797178302.7307413,
+    "ast_hash": "cc0058a24c149a31800de50459542223",
+    "semantic_hash": ""
+  },
+  "assets/images/app-icon-512.png": {
+    "mtime": 1796517249.976146,
+    "seen": 1797178302.7307417,
+    "ast_hash": "902fe9ece72a8bbb85e1e502bded0723",
+    "semantic_hash": ""
+  },
+  "assets/images/app-icon-maskable-512.png": {
+    "mtime": 1796517249.976146,
+    "seen": 1797178302.7307427,
+    "ast_hash": "904541038fb79e802085189a4b69ad25",
+    "semantic_hash": ""
+  },
+  "assets/images/clocking-logo.png": {
+    "mtime": 1796517249.976146,
+    "seen": 1797178302.7307436,
+    "ast_hash": "7d72e22f243392e554f83afe5315163f",
+    "semantic_hash": ""
+  },
+  "assets/images/landing/demo-poster.jpg": {
+    "mtime": 1796517249.976146,
+    "seen": 1797178302.7307458,
+    "ast_hash": "2fb74568315f2a94d7ee27712f8979e3",
+    "semantic_hash": ""
+  },
+  "assets/images/landing/entries.webp": {
+    "mtime": 1796517249.9796174,
+    "seen": 1797178302.7307465,
+    "ast_hash": "a676fe2cebcfe624e2450568b7f89237",
+    "semantic_hash": ""
+  },
+  "assets/images/landing/member-clocking.webp": {
+    "mtime": 1796517249.9796174,
+    "seen": 1797178302.7307475,
+    "ast_hash": "bdd16cbf938f9528a4fed4f735a06c49",
+    "semantic_hash": ""
+  },
+  "assets/images/landing/member-dashboard.webp": {
+    "mtime": 1796517249.9796174,
+    "seen": 1797178302.7307482,
+    "ast_hash": "4a51ac8efcdc8aa2d68bd023a55757d5",
+    "semantic_hash": ""
+  },
+  "assets/images/landing/member-results.webp": {
+    "mtime": 1796517249.9796174,
+    "seen": 1797178302.730749,
+    "ast_hash": "6fc473028b06a1f672ef5fe2aab9846d",
+    "semantic_hash": ""
+  },
+  "assets/images/landing/raceday.webp": {
+    "mtime": 1796517249.9796174,
+    "seen": 1797178302.7307494,
+    "ast_hash": "7280c10f977d4923d5f17fd1b32ffe42",
+    "semantic_hash": ""
+  },
+  "assets/images/landing/races.webp": {
+    "mtime": 1796517249.9796174,
+    "seen": 1797178302.7307506,
+    "ast_hash": "7dfeda4c749cb99098bb205544cc57bd",
+    "semantic_hash": ""
+  },
+  "assets/images/landing/results.webp": {
+    "mtime": 1796517249.9796174,
+    "seen": 1797178302.730751,
+    "ast_hash": "5ae1ebc23b1cf39e283dce7fb51291b4",
+    "semantic_hash": ""
+  },
+  "assets/images/landing/showup.webp": {
+    "mtime": 1796517249.9796174,
+    "seen": 1797178302.7307518,
+    "ast_hash": "e63cbf09e431a5665b8d00f4288fb3f9",
+    "semantic_hash": ""
+  },
+  "assets/images/login-hero-pigeon.webp": {
+    "mtime": 1796517405.3389742,
+    "seen": 1797178302.7307525,
+    "ast_hash": "304d59191e9cc3964b7d0f3e06ba9765",
+    "semantic_hash": ""
+  },
+  "assets/images/notify/approved.png": {
+    "mtime": 1796517249.9796174,
+    "seen": 1797178302.7307532,
+    "ast_hash": "7110fb3e19266a95fff11c56bddf5d5c",
+    "semantic_hash": ""
+  },
+  "assets/images/notify/badge.png": {
+    "mtime": 1796517249.9823513,
+    "seen": 1797178302.7307541,
+    "ast_hash": "4ffda219187a938d5c5fc81127d6af66",
+    "semantic_hash": ""
+  },
+  "assets/images/notify/clocked.png": {
+    "mtime": 1796517249.9823513,
+    "seen": 1797178302.7307546,
+    "ast_hash": "58a6416afcbdc937c5bb3c3e00d1b5c4",
+    "semantic_hash": ""
+  },
+  "assets/images/notify/club.png": {
+    "mtime": 1796517249.9823513,
+    "seen": 1797178302.7307553,
+    "ast_hash": "1c031122f5b52c67ef524f7a6988cd40",
+    "semantic_hash": ""
+  },
+  "assets/images/notify/credits.png": {
+    "mtime": 1796517249.9823513,
+    "seen": 1797178302.730756,
+    "ast_hash": "2e40188b2de0346b0c3bd759e3094b73",
+    "semantic_hash": ""
+  },
+  "assets/images/notify/declined.png": {
+    "mtime": 1796517249.9823513,
+    "seen": 1797178302.7307565,
+    "ast_hash": "86756a74ee774dc18bd498ccd5b01373",
+    "semantic_hash": ""
+  },
+  "assets/images/notify/member.png": {
+    "mtime": 1796517249.9823513,
+    "seen": 1797178302.7307575,
+    "ast_hash": "b40037e4e0d1e5d32a1952b590123fc8",
+    "semantic_hash": ""
+  },
+  "assets/images/notify/race.png": {
+    "mtime": 1796517249.9823513,
+    "seen": 1797178302.7307582,
+    "ast_hash": "6f74a46f1dab67489ab5cd013ff2c7ec",
+    "semantic_hash": ""
+  },
+  "assets/images/og-card.png": {
+    "mtime": 1796517249.9823513,
+    "seen": 1797178302.730759,
+    "ast_hash": "59a4cf94a166bab5ec056d6758c2b9fe",
+    "semantic_hash": ""
+  },
+  "assets/images/pigeon-curious.webp": {
+    "mtime": 1796517249.9832156,
+    "seen": 1797178302.7307594,
+    "ast_hash": "b7da62ea2a67b726ee08835239ac616a",
+    "semantic_hash": ""
+  },
+  "assets/images/pigeon-front.webp": {
+    "mtime": 1796517249.9832156,
+    "seen": 1797178302.73076,
+    "ast_hash": "97761888269068245ff554c9c83c4a3a",
+    "semantic_hash": ""
+  },
+  "assets/images/pigeon-side.webp": {
+    "mtime": 1796517249.9832156,
+    "seen": 1797178302.730761,
+    "ast_hash": "8b51933c91a8022605cca776b9de288c",
+    "semantic_hash": ""
+  },
+  "flutter-app/android/app/src/main/res/mipmap-hdpi/ic_launcher.png": {
+    "mtime": 1796517249.9894092,
+    "seen": 1797178302.7307615,
+    "ast_hash": "1902dcaca3153751ef448b1a41eadab6",
+    "semantic_hash": ""
+  },
+  "flutter-app/android/app/src/main/res/mipmap-hdpi/ic_launcher_background.png": {
+    "mtime": 1796517249.9894948,
+    "seen": 1797178302.7307622,
+    "ast_hash": "a44bbca12305dbc0d2d968df586c122f",
+    "semantic_hash": ""
+  },
+  "flutter-app/android/app/src/main/res/mipmap-mdpi/ic_launcher.png": {
+    "mtime": 1796517249.9894948,
+    "seen": 1797178302.730763,
+    "ast_hash": "ae9fb3581646f2432a7edad580bbf2c6",
+    "semantic_hash": ""
+  },
+  "flutter-app/android/app/src/main/res/mipmap-mdpi/ic_launcher_background.png": {
+    "mtime": 1796517249.9895918,
+    "seen": 1797178302.7307637,
+    "ast_hash": "881180903f5bbc681a99820c154f784b",
+    "semantic_hash": ""
+  },
+  "flutter-app/android/app/src/main/res/mipmap-xhdpi/ic_launcher.png": {
+    "mtime": 1796517249.9895918,
+    "seen": 1797178302.7307646,
+    "ast_hash": "2acbdb92f279f839e69cbe592cd735de",
+    "semantic_hash": ""
+  },
+  "flutter-app/android/app/src/main/res/mipmap-xhdpi/ic_launcher_background.png": {
+    "mtime": 1796517249.9896774,
+    "seen": 1797178302.7307653,
+    "ast_hash": "a30397cc75db865969d2fdab2e5cf969",
+    "semantic_hash": ""
+  },
+  "flutter-app/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png": {
+    "mtime": 1796517249.9896774,
+    "seen": 1797178302.730766,
+    "ast_hash": "db1e594d550fc668ea964f15355c79a7",
+    "semantic_hash": ""
+  },
+  "flutter-app/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_background.png": {
+    "mtime": 1796517249.9898026,
+    "seen": 1797178302.7307668,
+    "ast_hash": "88bbca44243ea3a5f710b3dba5683f2e",
+    "semantic_hash": ""
+  },
+  "flutter-app/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png": {
+    "mtime": 1796517249.9898026,
+    "seen": 1797178302.7307677,
+    "ast_hash": "94a2ef63773d6c2cb745bae20553c72f",
+    "semantic_hash": ""
+  },
+  "flutter-app/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_background.png": {
+    "mtime": 1796517249.9899926,
+    "seen": 1797178302.7307684,
+    "ast_hash": "910f8077a289e91eebba86a84233f188",
+    "semantic_hash": ""
+  },
+  "flutter-app/assets/images/app-icon-512.png": {
+    "mtime": 1796517249.990342,
+    "seen": 1797178302.7307692,
+    "ast_hash": "902fe9ece72a8bbb85e1e502bded0723",
+    "semantic_hash": ""
+  },
+  "flutter-app/assets/images/clocking-logo.png": {
+    "mtime": 1796517249.9912155,
+    "seen": 1797178302.7307699,
+    "ast_hash": "7d72e22f243392e554f83afe5315163f",
+    "semantic_hash": ""
+  },
+  "flutter-app/assets/images/pigeon-curious.webp": {
+    "mtime": 1796517249.9912155,
+    "seen": 1797178302.7307708,
+    "ast_hash": "b7da62ea2a67b726ee08835239ac616a",
+    "semantic_hash": ""
+  },
+  "flutter-app/assets/images/pigeon-front.webp": {
+    "mtime": 1796517249.9912155,
+    "seen": 1797178302.7307718,
+    "ast_hash": "97761888269068245ff554c9c83c4a3a",
+    "semantic_hash": ""
+  },
+  "flutter-app/assets/images/pigeon-side.webp": {
+    "mtime": 1796517249.9912155,
+    "seen": 1797178302.7307727,
+    "ast_hash": "8b51933c91a8022605cca776b9de288c",
+    "semantic_hash": ""
+  },
+  "assets/images/landing/demo.mp4": {
+    "mtime": 1796517249.9796174,
+    "seen": 1797178302.7307732,
+    "ast_hash": "1275cccdcf52cfab0bf7c797d67346e1",
+    "semantic_hash": ""
+  },
+  "assets/images/landing/demo.webm": {
+    "mtime": 1796517249.9796174,
+    "seen": 1797178302.730774,
+    "ast_hash": "8b00bc19a1509286fa07e2c58830be74",
+    "semantic_hash": ""
+  }
+}
