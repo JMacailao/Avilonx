@@ -8,8 +8,9 @@ RedirectMatch 404 /\.git(hub)?(/|$)
   Require all denied
 </FilesMatch>
 
-# The app's source code, tests and developer notes are not part of the website.
-RedirectMatch 404 /(flutter-app|tests)(/|$)
+# The app's source code, tests, the code graph (graphify) and developer notes are not part of the website.
+RedirectMatch 404 /(flutter-app|tests|graphify-out)(/|$)
+RedirectMatch 404 /CLAUDE\.md$
 
 # Speed: text files are sent compressed (about 7 times smaller for the style sheet).
 <IfModule mod_deflate.c>

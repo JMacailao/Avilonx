@@ -23,12 +23,12 @@ function racePickHtml(names, offRaces) {
 const showLabel = text => `${SEARCH_ICON}<span>${text}</span>`;
 
 function publicResultsMarkup() {
- return `<div class="public-results-content"><form class="form-grid public-results-filter" data-public-results-form><label class="field"><span>${USERS_ICON}Club</span><select name="club_id" required><option value="">Choose a club</option></select></label><label class="field"><span>${CALENDAR_ICON}Race date (Philippines)</span><input name="race_date" type="date" required></label><div class="form-actions"><button class="button primary public-results-show" type="submit">${showLabel('Show results')}</button></div></form><div class="result-filters-box" data-public-result-filters></div><div class="race-checks-box" data-public-race-checks></div><div class="notice error public-results-error" data-public-results-error role="alert" hidden><span data-error-text></span><button class="text-button" type="button" data-retry-clubs>Try again</button></div><div class="public-results-toolbar" data-public-results-toolbar hidden><label class="result-search">${SEARCH_ICON}<input type="search" data-result-search placeholder="Search loft or ring…" aria-label="Search loft or ring" autocomplete="off"></label><div class="public-results-countrow"><span data-public-results-count></span><label class="public-results-sort">${SORT_ICON}<span class="visually-hidden">Sort</span><select data-public-results-sort aria-label="Sort results"></select></label></div></div><div class="race-summaries" data-public-race-summaries hidden></div><div data-public-results-table><div class="public-results-empty"><svg class="results-podium" viewBox="0 0 120 90" fill="none" aria-hidden="true"><path d="M60 6v8M44 14l4 5M76 14l-4 5M36 26h7M77 26h7" stroke="#8aa0b6" stroke-width="2.4" stroke-linecap="round"/><path d="m60 18 3.6 7.4 8.1 1.2-5.9 5.7 1.4 8.1L60 36.6l-7.2 3.8 1.4-8.1-5.9-5.7 8.1-1.2z" stroke="#f05a00" stroke-width="2.6" stroke-linejoin="round"/><path d="M47 48h26v30H47zM21 60h26v18H21zM73 60h26v18H73z" stroke="#00345f" stroke-width="3" stroke-linejoin="round"/><ellipse cx="60" cy="82" rx="46" ry="4" fill="#e3eaf1"/></svg><p>Choose a club and race date to view results.</p></div></div><dialog class="clock-history-dialog" data-clock-history-dialog aria-label="Clock history"><button class="clock-history-close" type="button" data-close-clock-history aria-label="Close">×</button><section class="clock-history" data-public-clock-history></section></dialog></div>`;
+ return `<div class="public-results-content"><form class="form-grid public-results-filter" data-public-results-form><label class="field public-race-field"><span>${FLAG_ICON}Race</span><select name="race_id" data-public-race required><option value="">Loading races…</option></select></label><input type="hidden" name="club_id"><input type="hidden" name="race_date"><button class="visually-hidden" type="submit" tabindex="-1">Show results</button></form><div class="result-filters-box" data-public-result-filters></div><div class="race-checks-box" data-public-race-checks></div><div class="notice error public-results-error" data-public-results-error role="alert" hidden><span data-error-text></span><button class="text-button" type="button" data-retry-clubs>Try again</button></div><div class="public-results-toolbar" data-public-results-toolbar hidden><label class="result-search">${SEARCH_ICON}<input type="search" data-result-search placeholder="Search loft or ring…" aria-label="Search loft or ring" autocomplete="off"></label><div class="public-results-countrow"><span data-public-results-count></span><label class="public-results-sort">${SORT_ICON}<span class="visually-hidden">Sort</span><select data-public-results-sort aria-label="Sort results"></select></label></div></div><div class="race-summaries" data-public-race-summaries hidden></div><div data-public-results-table><div class="public-results-empty"><svg class="results-podium" viewBox="0 0 120 90" fill="none" aria-hidden="true"><path d="M60 6v8M44 14l4 5M76 14l-4 5M36 26h7M77 26h7" stroke="#8aa0b6" stroke-width="2.4" stroke-linecap="round"/><path d="m60 18 3.6 7.4 8.1 1.2-5.9 5.7 1.4 8.1L60 36.6l-7.2 3.8 1.4-8.1-5.9-5.7 8.1-1.2z" stroke="#f05a00" stroke-width="2.6" stroke-linejoin="round"/><path d="M47 48h26v30H47zM21 60h26v18H21zM73 60h26v18H73z" stroke="#00345f" stroke-width="3" stroke-linejoin="round"/><ellipse cx="60" cy="82" rx="46" ry="4" fill="#e3eaf1"/></svg><p>Choose a race to view its results.</p></div></div><dialog class="clock-history-dialog" data-clock-history-dialog aria-label="Clock history"><button class="clock-history-close" type="button" data-close-clock-history aria-label="Close">×</button><section class="clock-history" data-public-clock-history></section></dialog></div>`;
 }
 // options.clubId / options.date: open on that club and day, already shown (member's Results).
 async function mountPublicResults(panel,options={}) {
  panel.innerHTML=publicResultsMarkup();
- const form=panel.querySelector('[data-public-results-form]'),clubSelect=form.elements.club_id,errorBox=panel.querySelector('[data-public-results-error]'),errorText=panel.querySelector('[data-error-text]'),retryButton=panel.querySelector('[data-retry-clubs]'),toolbar=panel.querySelector('[data-public-results-toolbar]'),count=panel.querySelector('[data-public-results-count]'),table=panel.querySelector('[data-public-results-table]');
+ const form=panel.querySelector('[data-public-results-form]'),clubSelect=form.elements.club_id,raceSelect=form.elements.race_id,errorBox=panel.querySelector('[data-public-results-error]'),errorText=panel.querySelector('[data-error-text]'),retryButton=panel.querySelector('[data-retry-clubs]'),toolbar=panel.querySelector('[data-public-results-toolbar]'),count=panel.querySelector('[data-public-results-count]'),table=panel.querySelector('[data-public-results-table]');
  let rows=[],refused=[];
  const setError=text=>{errorText.textContent=text;errorBox.hidden=!text;};
  // Sorting: click a column heading (again to reverse). Default: fastest first,
@@ -43,13 +43,13 @@ async function mountPublicResults(panel,options={}) {
   const n=typeof av==='number'||(!Number.isNaN(Number(av))&&!Number.isNaN(Number(bv))&&key!=='pigeon_ring'&&key!=='barcode'&&key!=='loft_name'&&key!=='race_name'&&key!=='arrival_at_utc');
   return (n?Number(av)-Number(bv):String(av).localeCompare(String(bv),undefined,{numeric:true,sensitivity:'base'}))*sortDir;
  };
- let offRaces=new Set(),summaryNames=[],shownDay='';
+ let offRaces=new Set(),summaryNames=[],shownDay='',focusRace='';
  const draw=()=>{
   // Several races that day: only the races ticked show.
   const checksBox=panel.querySelector('[data-public-race-checks]');
   // Every race of the day: those with a header (summaries) and those with results.
   const names=[...new Set([...summaryNames,...rows.map(r=>r.race_name)])];
-  checksBox.innerHTML=racePickHtml(names,offRaces);
+  checksBox.innerHTML=focusRace?'':racePickHtml(names,offRaces);
   // Every screen size: one dropdown (all races, or one).
   const pick=checksBox.querySelector('[data-race-pick] select');
   if(pick)pick.onchange=()=>{if(pick.value==='__some')return;offRaces=new Set(pick.value?names.filter(n=>n!==pick.value):[]);draw();};
@@ -79,7 +79,7 @@ async function mountPublicResults(panel,options={}) {
   sortSelect.onchange=()=>{const [k,d]=sortSelect.value.split(':');sortKey=k;sortDir=Number(d)||1;draw();};
   const search=panel.querySelector('[data-result-search]');if(search&&!search.oninput)search.oninput=()=>draw();
   // Laptops: the table. Phones (up to 720px): compact cards instead (assets/js/result-cards.js).
-  const empty=term?'No bird matches that search.':'No results were found for that club and date.';
+  const empty=term?'No bird matches that search.':'No results yet for this race.';
   table.classList.add('has-result-cards');
   table.innerHTML=scrollX(tableRows(shown,columns,empty,false))+resultCardsHtml(shown.map(r=>({
    rank:r.disqualified?'DQ':r.rank||null,title:r.loft_name,ring:r.pigeon_ring,
@@ -101,16 +101,24 @@ async function mountPublicResults(panel,options={}) {
   });
   }finally{rows=allRows;}
  };
- const loadClubs=async()=>{
-  retryButton.disabled=true;setError('');clubSelect.disabled=true;clubSelect.innerHTML='<option value="">Loading clubs…</option>';
-  const {data,error}=await supabase.rpc('public_result_clubs');
-  if(error){clubSelect.innerHTML='<option value="">Clubs unavailable</option>';setError('Public results are not configured yet. Ask the administrator to run public-results.sql in Supabase.');console.error('Could not load public result clubs:',error);retryButton.disabled=false;return;}
-  clubSelect.innerHTML='<option value="">Choose a club</option>';
-  (data||[]).forEach(club=>{const option=document.createElement('option');option.value=club.club_id;option.textContent=club.club_name;clubSelect.append(option);});
-  clubSelect.disabled=false;retryButton.disabled=false;
-  if(!data?.length)setError('No clubs are available yet.');
+ // The latest races of every club, newest first. Same name on the same day in two clubs: the club is added.
+ let races=[];
+ const dayText=d=>{const t=new Date(`${d}T00:00:00Z`);return Number.isNaN(t.getTime())?d:t.toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'});};
+ const loadRaces=async()=>{
+  retryButton.disabled=true;setError('');raceSelect.disabled=true;raceSelect.innerHTML='<option value="">Loading races…</option>';
+  const {data,error}=await supabase.rpc('public_latest_races');
+  retryButton.disabled=false;
+  if(error){raceSelect.innerHTML='<option value="">Races unavailable</option>';setError('Could not load the races. Check your connection and try again.');console.error('Could not load public races:',error);return;}
+  races=data||[];
+  const same=new Map();races.forEach(r=>{const k=`${r.race_name}|${r.race_date}`;same.set(k,(same.get(k)||0)+1);});
+  raceSelect.innerHTML=races.length?'':'<option value="">No races yet</option>';
+  races.forEach(r=>{const o=document.createElement('option');o.value=r.race_id;o.textContent=`${r.race_name}${same.get(`${r.race_name}|${r.race_date}`)>1?` · ${r.club_name}`:''} · ${dayText(r.race_date)}`;raceSelect.append(o);});
+  raceSelect.disabled=!races.length;
  };
- retryButton.onclick=loadClubs;
+ // Show one race: its club and day load, and only that race shows.
+ const showRace=id=>{const r=races.find(x=>String(x.race_id)===String(id));if(!r)return false;raceSelect.value=String(r.race_id);focusRace=r.race_name;clubSelect.value=r.club_id;form.elements.race_date.value=r.race_date;shownDay='';form.requestSubmit();return true;};
+ raceSelect.addEventListener('change',()=>showRace(raceSelect.value));
+ retryButton.onclick=async()=>{await loadRaces();if(races.length&&!raceSelect.dataset.shown)showRace(races[0].race_id);};
  // Clock history opens in a pop-up.
  const historyDialog=panel.querySelector('[data-clock-history-dialog]');
  // Each race card has a Clock history link: the pop-up shows that race only. (Inside the card's
@@ -124,10 +132,10 @@ async function mountPublicResults(panel,options={}) {
  panel.querySelector('[data-close-clock-history]').onclick=()=>historyDialog.close();
  historyDialog.addEventListener('click',event=>{if(event.target===historyDialog)historyDialog.close();});
  form.onsubmit=async event=>{
-  event.preventDefault();const ticket=++submits;const button=form.querySelector('[type="submit"]');button.disabled=true;button.innerHTML=showLabel('Loading results…');setError('');rows=[];toolbar.hidden=true;table.innerHTML='<p class="public-results-empty">Loading results…</p>';
+  event.preventDefault();const ticket=++submits;setError('');rows=[];toolbar.hidden=true;table.innerHTML='<p class="public-results-empty">Loading results…</p>';
   const args={p_club_id:Number(clubSelect.value),p_race_date:form.elements.race_date.value};
   // Another club or day: all its races show again (a race picked before was for that day).
-  const dayKey=`${args.p_club_id}|${args.p_race_date}`;if(dayKey!==shownDay){shownDay=dayKey;offRaces=new Set();}
+  const dayKey=`${args.p_club_id}|${args.p_race_date}`;if(dayKey!==shownDay){shownDay=dayKey;offRaces=new Set();}raceSelect.dataset.shown='1';
   // Category, race type, pooling and remark: the ranks start again at 1 within the filter.
   const filterBox=panel.querySelector('[data-public-result-filters]'),chosen=readResultFilters(filterBox);
   const choices=await Promise.resolve(supabase.rpc('public_result_filters',args)).then(r=>r.error?null:r.data).catch(()=>null);
@@ -138,28 +146,23 @@ async function mountPublicResults(panel,options={}) {
   if(ticket!==submits)return;   // a newer search is loading; its results win
   refused=refusedResult?.error?[]:(refusedResult?.data||[]);
   // Race headers need public_race_summaries (entry-remarks.sql); without it the results still show.
-  const summaryBox=panel.querySelector('[data-public-race-summaries]'),races=error?[]:(summaries?.data||[]);
-  summaryNames=races.map(race=>race.race_name);summaryBox.innerHTML=races.map(race=>`<div data-race-summary="${escapeHTML(race.race_name)}"${offRaces.has(race.race_name)?' hidden':''}>`+raceSummaryHtml({lineExtra:`<span class="race-summary-sep"> · </span><a class="race-history-link" href="#clock-history" data-race-history="${escapeHTML(race.race_name)}">${CLOCK_ICON}Clock history</a>`,name:race.race_name,lap:race.lap,location:race.release_location,latitude:race.release_latitude,longitude:race.release_longitude,release_at_utc:race.release_at_utc,status:race.race_status,entered:race.birds_entered,clocked:race.birds_clocked})+'</div>').join('');summaryBox.hidden=!races.length;
-  button.disabled=false;button.innerHTML=showLabel('Show results');
+  const summaryBox=panel.querySelector('[data-public-race-summaries]'),dayRaces=error?[]:(summaries?.data||[]);
+  summaryNames=dayRaces.map(race=>race.race_name);if(focusRace)offRaces=new Set([...new Set([...summaryNames,...(data||[]).map(r=>r.race_name)])].filter(n=>n!==focusRace));summaryBox.innerHTML=dayRaces.map(race=>`<div data-race-summary="${escapeHTML(race.race_name)}"${offRaces.has(race.race_name)?' hidden':''}>`+raceSummaryHtml({lineExtra:`<span class="race-summary-sep"> · </span><a class="race-history-link" href="#clock-history" data-race-history="${escapeHTML(race.race_name)}">${CLOCK_ICON}Clock history</a>`,name:race.race_name,lap:race.lap,location:race.release_location,latitude:race.release_latitude,longitude:race.release_longitude,release_at_utc:race.release_at_utc,status:race.race_status,entered:race.birds_entered,clocked:race.birds_clocked})+'</div>').join('');summaryBox.hidden=!dayRaces.length;
   if(error){setError('Could not load these results. Check your connection and try again.');table.innerHTML='';toolbar.hidden=true;console.error('Could not load public race results:',error);return;}
   rows=(data||[]).map(row=>({...row,speed_m_per_min:row.speed_m_per_min==null?null:Number(row.speed_m_per_min)}));sortKey='speed_m_per_min';sortDir=-1;toolbar.hidden=false;draw();
  };
- // Choosing a club opens its latest race day at once (another date can still be picked).
- let submits=0,submitsAtChange=0;
- const openLatest=async()=>{
-  submitsAtChange=submits;
-  const club=clubSelect.value,typed=form.elements.race_date.value;if(!club)return;
-  const {data}=await supabase.rpc('public_latest_race_date',{p_club_id:Number(club)});
-  // Another club was chosen meanwhile, or a date was typed or shown by hand: leave it.
-  if(clubSelect.value!==club||form.elements.race_date.value!==typed||submits!==submitsAtChange)return;
-  if(data){form.elements.race_date.value=data;form.requestSubmit();}
- };
- clubSelect.addEventListener('change',openLatest);
- await loadClubs();
- // A link with ?results=<club id>&date=<YYYY-MM-DD> (the QR on the basketing sheet) opens those results.
+ let submits=0;
+ await loadRaces();
+ // A link with ?results=<club id>&date=<YYYY-MM-DD> (the QR on the basketing sheet) opens that club's race of that day.
  const params=new URLSearchParams(location.search),club=params.get('results'),date=params.get('date');
- if(club&&/^\d+$/.test(club)&&/^\d{4}-\d{2}-\d{2}$/.test(date||'')&&[...clubSelect.options].some(o=>o.value===club)){clubSelect.value=club;form.elements.race_date.value=date;form.requestSubmit();}
- else if(options.clubId&&[...clubSelect.options].some(o=>o.value===String(options.clubId))){clubSelect.value=String(options.clubId);if(options.date){form.elements.race_date.value=options.date;form.requestSubmit();}else await openLatest();}
+ if(club&&/^\d+$/.test(club)&&/^\d{4}-\d{2}-\d{2}$/.test(date||'')){
+  const hit=races.find(r=>String(r.club_id)===club&&r.race_date===date);
+  if(hit)showRace(hit.race_id);else{focusRace='';raceSelect.value='';clubSelect.value=club;form.elements.race_date.value=date;form.requestSubmit();}
+  return;
+ }
+ // Opens on the latest race (a member: the latest race of their club).
+ const mine=options.clubId?races.find(r=>String(r.club_id)===String(options.clubId)):null;
+ if(mine||races[0])showRace((mine||races[0]).race_id);
 }
 // Phones only (CSS swaps them for the table): one compact card per bird.
 // Clock history: every clock-in of each race, in the order they came in.

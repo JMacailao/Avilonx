@@ -1,4 +1,4 @@
-// Results: the public race results of a club on a day (same as the website).
+// Results: the public race results of one race, picked from the latest races (same as the website).
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
@@ -19,9 +19,11 @@ class ResultsScreen extends StatefulWidget {
 }
 
 class _ResultsScreenState extends State<ResultsScreen> {
-  List<Map<String, dynamic>> _clubs = [];
+  List<Map<String, dynamic>> _races = [];
+  int? _raceId;
   int? _clubId;
   String _date = phToday();
+  String? _raceName;
   Future<List<Map<String, dynamic>>>? _rows;
   String? _error;
   Map<String, dynamic> _choices = const {};
@@ -31,22 +33,38 @@ class _ResultsScreenState extends State<ResultsScreen> {
   @override
   void initState() {
     super.initState();
-    _clubId = widget.clubId;
-    _loadClubs();
+    _loadRaces();
   }
 
-  Future<void> _loadClubs() async {
+  // Opens on the latest race (of my club when I have one).
+  Future<void> _loadRaces() async {
     try {
-      final clubs = await Api.resultClubs();
+      final races = await Api.latestRaces();
       if (!mounted) return;
-      setState(() {
-        _clubs = clubs;
-        if (!clubs.any((c) => c['club_id'] == _clubId)) _clubId = clubs.isEmpty ? null : (clubs.first['club_id'] as num).toInt();
-      });
-      _show();
+      setState(() => _races = races);
+      final mine = races.where((r) => (r['club_id'] as num?)?.toInt() == widget.clubId);
+      if (races.isNotEmpty) _pick((mine.isNotEmpty ? mine.first : races.first)['race_id']);
     } catch (error) {
       if (mounted) setState(() => _error = errorText(error));
     }
+  }
+
+  // One race: its club and day load, and only that race shows.
+  void _pick(Object? id) {
+    final race = _races.firstWhere((r) => '${r['race_id']}' == '$id', orElse: () => const {});
+    if (race.isEmpty) return;
+    _raceId = (race['race_id'] as num).toInt();
+    _clubId = (race['club_id'] as num).toInt();
+    _date = '${race['race_date']}';
+    _raceName = '${race['race_name']}';
+    _offRaces = {};
+    _show();
+  }
+
+  // "Cat Race · Dec 14, 2026"; the club is added when two clubs have a race of that name that day.
+  String _label(Map<String, dynamic> r) {
+    final twin = _races.where((x) => x['race_name'] == r['race_name'] && x['race_date'] == r['race_date']).length > 1;
+    return '${r['race_name']}${twin ? ' · ${r['club_name']}' : ''} · ${dayLabel('${r['race_date']}')}';
   }
 
   void _show() {
@@ -57,7 +75,8 @@ class _ResultsScreenState extends State<ResultsScreen> {
     }).catchError((_) {
       if (mounted) setState(() => _choices = const {});
     });
-    final rows = Api.results(_clubId!, _date, filterParams(_filters)).then((rows) {
+    final rows = Api.results(_clubId!, _date, filterParams(_filters)).then((all) {
+      final rows = [for (final r in all) if (_raceName == null || r['race_name'] == _raceName) r];
       rows.sort((a, b) {
         if ((a['disqualified'] == true) != (b['disqualified'] == true)) return a['disqualified'] == true ? 1 : -1;
         final sa = (a['speed_m_per_min'] as num?)?.toDouble() ?? -1, sb = (b['speed_m_per_min'] as num?)?.toDouble() ?? -1;
@@ -68,14 +87,6 @@ class _ResultsScreenState extends State<ResultsScreen> {
     setState(() {
       _rows = rows;
     });
-  }
-
-  Future<void> _pickDate() async {
-    final now = toPh(DateTime.now().toUtc());
-    final picked = await showDatePicker(context: context, initialDate: DateTime.parse(_date), firstDate: DateTime(2020), lastDate: DateTime(now.year + 1));
-    if (picked == null) return;
-    _date = '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
-    _show();
   }
 
   @override
@@ -93,19 +104,16 @@ class _ResultsScreenState extends State<ResultsScreen> {
               SectionCard(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   DropdownButtonFormField<int>(
-                    initialValue: _clubId,
+                    key: ValueKey('race-$_raceId-${_races.length}'),
+                    initialValue: _raceId,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Club', prefixIcon: Icon(Icons.groups_outlined)),
+                    decoration: const InputDecoration(labelText: 'Race', prefixIcon: Icon(Icons.flag_outlined)),
+                    hint: Text(_races.isEmpty && _error == null ? 'Loading races…' : 'Choose a race'),
                     items: [
-                      for (final c in _clubs) DropdownMenuItem(value: (c['club_id'] as num).toInt(), child: Text('${c['club_name']}', overflow: TextOverflow.ellipsis)),
+                      for (final r in _races) DropdownMenuItem(value: (r['race_id'] as num).toInt(), child: Text(_label(r), overflow: TextOverflow.ellipsis)),
                     ],
-                    onChanged: (v) {
-                      _clubId = v;
-                      _show();
-                    },
+                    onChanged: _pick,
                   ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(onPressed: _pickDate, icon: const Icon(Icons.calendar_today_outlined), label: Text('Race date: $_date')),
                   if (_choices.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     ResultFilters(
@@ -127,7 +135,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                     if (snap.connectionState != ConnectionState.done) return const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()));
                     if (snap.hasError) return Note(errorText(snap.error!), kind: NoteKind.bad);
                     final rows = snap.data!;
-                    if (rows.isEmpty) return const Note('No results for this club on this date.');
+                    if (rows.isEmpty) return const Note('No results yet for this race.');
                     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       OutlinedButton.icon(
                         key: const Key('share-results-open'),
@@ -147,9 +155,6 @@ class _ResultsScreenState extends State<ResultsScreen> {
                         label: const Text('Share as a picture'),
                       ),
                       const SizedBox(height: 10),
-                      // Several races that day: only the races ticked show.
-                      RaceChecks(names: raceNames(rows), off: _offRaces, onChanged: (v) => setState(() => _offRaces = v)),
-                      const SizedBox(height: 8),
                       // A table that scrolls left to right on a phone.
                       Card(child: ResultsTable(rows: shownRows(rows, _offRaces))),
                     ]);

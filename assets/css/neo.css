@@ -300,11 +300,14 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
   .login-results .login-card-head h1,.public-results-head h3{margin:0!important;font:800 24px/1.15 var(--font)!important;font-style:italic!important;letter-spacing:-.02em;color:#0b1533}
   .login-results .login-card-head p,.public-results-head p{margin:3px 0 0!important;color:#5b6b85!important;font-size:13px!important;font-weight:500!important}
 
-  /* Club and race date: one soft box, side by side; then the orange button. */
+  /* The Race picker: one soft box. */
   .public-results-content .public-results-filter{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:0!important}
   .public-results-content .public-results-filter::before{content:"";grid-row:1;grid-column:1/-1;border:1px solid #e1e8f2;border-radius:16px;background:#fff;box-shadow:0 4px 14px -8px rgba(20,45,100,.2)}
   .public-results-content .public-results-filter>.field{grid-row:1;grid-column:1;position:relative;gap:8px;min-width:0;padding:12px}
   .public-results-content .public-results-filter>.field+.field{grid-column:2}
+  /* One Race picker: the whole width. */
+  .public-results-content .public-results-filter>.public-race-field{grid-column:1/-1}
+  .public-results-content .public-race-field select{width:100%}
   .public-results-content .public-results-filter>.field+.field::before{content:"";position:absolute;left:0;top:14px;bottom:14px;border-left:1px solid #e6ecf4}
   .public-results-content .public-results-filter>.field>span{color:#0b1533;font-size:14px;font-weight:700;line-height:1.2}
   .public-results-content .public-results-filter>.field>span svg{width:19px;height:19px;color:#1e3a8a}

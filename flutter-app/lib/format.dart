@@ -67,3 +67,9 @@ String uidFromBytes(List<int> bytes) =>
 /// "04A2B3C4" → "04:A2:B3:C4"
 String formatNfcUid(String uid) =>
     RegExp(r'.{1,2}').allMatches(uid).map((m) => m.group(0)).join(':');
+
+/// "Dec 14, 2026" from "2026-12-14" (a race day).
+String dayLabel(String ymd) {
+  final d = DateTime.tryParse(ymd);
+  return d == null ? ymd : DateFormat('MMM d, y').format(d);
+}

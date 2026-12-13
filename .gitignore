@@ -22,3 +22,6 @@ backups/
 
 # Design skill working state (local only)
 .taste-skill/
+
+# graphify: the cache is rebuilt locally (graph.json, graph.html and GRAPH_REPORT.md are kept)
+graphify-out/cache/
