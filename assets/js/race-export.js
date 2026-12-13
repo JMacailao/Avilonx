@@ -1,6 +1,6 @@
 // Race results and entries: ranking shared by Race day and Results, and the
 // one-click Excel export.
-import { loadSpreadsheetParser, ringLabel, formatDateSeconds } from './shared.js';
+import { supabase, loadSpreadsheetParser, formatDateSeconds } from './shared.js';
 
 const asUtc=value=>value?new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(String(value))?String(value).replace(' ','T'):`${String(value).replace(' ','T')}Z`):null;
 export const flightText=seconds=>{if(!(seconds>0))return '';const s=Math.round(seconds),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;};
@@ -33,25 +33,39 @@ export function raceRows(race,entries,clocks,members,birds=[]){
 
 const SHOW_LABEL={verified:'Verified',waiting:'Waiting',disqualified:'Disqualified',rejected:'Rejected',not_needed:'Not needed',none:''};
 
+const yesNo=value=>value===true||value===1||value==='1'?'Yes':'No';
+const sexLabel=sex=>sex==='cock'?'Cock':sex==='hen'?'Hen':'';
+
 export async function exportRaceToExcel(race,rows){
   const XLSX=await loadSpreadsheetParser();
+  // Birds saved with Check sticker that the club has not checked yet.
+  let waitingChecks=new Set();
+  try{const {data}=await supabase.from('sticker_checks').select('race_entry_id').eq('status','waiting');waitingChecks=new Set((data||[]).map(x=>x.race_entry_id));}catch{/* check-sticker not set up */}
   const results=rows.map(row=>({
     Rank:row.rank||'',
-    Ring:ringLabel(row.entry.pigeon_ring,row.entry.remarks),
+    Ring:row.entry.pigeon_ring||'',
     Bird:row.bird?`${row.bird.bird_name} (${row.bird.color})`:'',
+    Sex:sexLabel(row.bird?.sex),
+    'YB/OB':row.bird?.age_class||'',
     'Member no.':row.member?.member_no||'',
     Member:row.member?.full_name||'',
     Loft:row.member?.loft_name||'',
+    Category:row.entry.category||'',
+    'Race type':row.entry.race_type||'',
+    Pooling:yesNo(row.entry.pooling),
+    Remarks:(Array.isArray(row.entry.remarks)?row.entry.remarks:[]).join('/'),
     'Distance (km)':row.entry.distance_m==null?'':Math.round(Number(row.entry.distance_m)/10)/100,
     'Arrival (PH time)':row.clock?formatDateSeconds(row.clock.received_at_utc):'Not clocked',
     'Flight time':flightText(row.seconds),
     'Speed (m/min)':row.speed?Math.round(row.speed*1000)/1000:'',
     'Clocked with':clockedWith(row.clock),
+    Offline:row.clock?.time_source==='phone'?'Yes (scanned with no signal, sent later)':'',
+    'Check sticker':row.clock&&waitingChecks.has(row.entry.id)?'Waiting for the club':'',
     'Show up':SHOW_LABEL[row.show]||'',
     Sticker:row.entry.barcode||'',
     'RFID tag':row.entry.nfc_tag||''
   }));
-  const info=[['Race',race.name],['Release point',race.release_location||''],['Release (PH time)',race.release_at_utc?formatDateSeconds(race.release_at_utc):'Not set'],['Status',race.status],['Practice race',race.is_practice?'Yes':'No'],['Entries',rows.length],['Clocked',rows.filter(row=>row.clock).length],['Exported',formatDateSeconds(new Date())]];
+  const info=[['Race',race.name],['Release point',race.release_location||''],['Release (PH time)',race.release_at_utc?formatDateSeconds(race.release_at_utc):'Not set'],['Lap',race.lap??''],['Status',race.status],['Practice race',race.is_practice?'Yes':'No'],['Show up needed',race.requires_show_up===false?'No':'Yes'],['Entries',rows.length],['Clocked',rows.filter(row=>row.clock).length],['Exported',formatDateSeconds(new Date())]];
   const book=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book,XLSX.utils.json_to_sheet(results.length?results:[{Rank:'',Ring:'No entries'}]),'Results');
   XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(info),'Race');

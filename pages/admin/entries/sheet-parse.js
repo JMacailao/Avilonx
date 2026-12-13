@@ -28,3 +28,23 @@ export function sheetBird(birds,memberId,ring){
   const hits=mine.filter(bird=>{const own=compactCode(bird.ring_number),ownDigits=own.replace(/\D/g,'');return own.endsWith(wanted)||wanted.endsWith(own)||ownDigits===digits||ownDigits.endsWith(digits);});
   return hits.length===1?hits[0]:null;
 }
+
+// Category, race type and pooling from the Excel template (blank: the defaults
+// of the Race entries form). Returns {value} or {error}.
+export const ENTRY_CATEGORIES=['Open Category','Young Bird','Old Bird','Special Category'];
+export const ENTRY_RACE_TYPES=['Regular Race/Set','Training Toss','Special Race'];
+const pick=(list,text,shortcuts,label)=>{
+  const raw=String(text||'').trim(),key=raw.toLowerCase().replace(/[^a-z]/g,'');
+  if(!key)return {value:list[0]};
+  const exact=list.find(item=>item.toLowerCase().replace(/[^a-z]/g,'')===key);if(exact)return {value:exact};
+  const short=Object.entries(shortcuts).find(([, words])=>words.includes(key));if(short)return {value:short[0]};
+  return {error:`${label} "${raw}" should be one of: ${list.join(', ')}.`};
+};
+export const sheetCategory=text=>pick(ENTRY_CATEGORIES,text,{'Open Category':['open','opencat'],'Young Bird':['yb','young','youngbirds'],'Old Bird':['ob','old','oldbirds'],'Special Category':['special','specialcat']},'Category');
+export const sheetRaceType=text=>pick(ENTRY_RACE_TYPES,text,{'Regular Race/Set':['regular','regularrace','set','race'],'Training Toss':['training','toss','train'],'Special Race':['special']},'Race type');
+export function sheetPooling(text){
+  const key=String(text||'').trim().toLowerCase();
+  if(['','no','n','0','false','none','not pooled'].includes(key))return {value:0};
+  if(['yes','y','1','true','pooling','pooled','pool'].includes(key))return {value:1};
+  return {error:`Pooling "${String(text).trim()}" should be Yes or No.`};
+}

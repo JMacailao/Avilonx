@@ -94,7 +94,7 @@ async function load(){
   // Recent races only (the last 60 days): this page reloads every few seconds.
   const {races,allRaces,entries,clocks,members}=await loadRaceData();
   let birds=[],readers=[];
-  try{const {data,error}=await supabase.from('pigeons').select('id,bird_name,color');if(!error)birds=data||[];}catch{/* bird-bonding.sql not run */}
+  try{const {data,error}=await supabase.from('pigeons').select('id,bird_name,color,sex,age_class');if(!error)birds=data||[];}catch{/* bird-bonding.sql not run */}
   try{const {data,error}=await supabase.rpc('admin_list_rfid_devices');if(!error)readers=data||[];}catch{/* rfid-devices.sql not run */}
   return {races:races||[],allRaces,entries:entries||[],clocks:clocks||[],members:members||[],birds,readers};
 }
