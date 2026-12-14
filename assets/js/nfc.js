@@ -165,13 +165,15 @@ function pollLocalHelper(onUid,isWanted,onState){
   return()=>{stopped=true;clearTimeout(timer);control.abort();};
 }
 
-export function listenForReaderKeys(onTag,{maxGapMs=100,takeFromTextFields=false,onBurst=null,helper=null}={}){
+// skip(raw, start element): true when the burst is not a tag (for example a sticker from a USB barcode scanner).
+export function listenForReaderKeys(onTag,{maxGapMs=100,takeFromTextFields=false,onBurst=null,helper=null,skip=null}={}){
   let buffer='',last=0,start=null,idleTimer=null;
   const TEXT_TYPES=/^(text|search|number|email|tel|url|password)$/i;
   const isTextField=el=>Boolean(el)&&(el.isContentEditable||el.tagName==='TEXTAREA'||(el.tagName==='INPUT'&&TEXT_TYPES.test(el.type||'text')&&!el.readOnly));
   const finish=(event,ended)=>{
     clearTimeout(idleTimer);
     const raw=buffer,from=start;buffer='';start=null;
+    if(skip?.(raw,from?.el))return;
     // A burst of only digits typed into a text field is a number for that field
     // (for example a sticker from a USB barcode scanner), not an RFID tag.
     if(from&&isTextField(from.el)&&/^\d+$/.test(raw.replace(/[\s:-]/g,'')))return;

@@ -293,6 +293,21 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         if (!(await page.locator('a.nav-link[href*="shared-entries"]').count())) failures.push(`${name}: not in the menu`);
       }
       if (name === 'admin/entries') {
+        // USB barcode scanner (a fast burst + Enter, like a keyboard): the sticker field gets it
+        // from anywhere on the form, the ring field keeps its text, and the Enter saves nothing yet.
+        {
+          const tab = page.locator('[data-entry-tab="sticker"]');
+          if (await tab.count()) await tab.click().catch(() => {});
+          await page.fill('[name=pigeon_ring]', 'PH-SCAN-1').catch(() => {});
+          await page.focus('[name=pigeon_ring]').catch(() => {});
+          let saved = 0; const count = r => { if (r.method() === 'POST' && /race_entries/.test(r.postData() || '') && /"insert"/.test(r.postData() || '')) saved++; };
+          page.on('request', count);
+          await page.keyboard.type('00000977', { delay: 4 }); await page.keyboard.press('Enter'); await page.waitForTimeout(500);
+          page.off('request', count);
+          const got = await page.evaluate(() => { const f = document.querySelector('[name=barcode]')?.form; return f ? { sticker: f.barcode.value, ring: f.pigeon_ring.value } : null; });
+          if (!got || got.sticker !== '00000977' || got.ring !== 'PH-SCAN-1' || saved) failures.push(`${name}: USB barcode scanner (${JSON.stringify(got)}, ${saved} saved)`);
+          await page.fill('[name=pigeon_ring]', '').catch(() => {}); await page.fill('[name=barcode]', '').catch(() => {});
+        }
         // The sends of Share Race A, in the Also join column; the Also join box for Ana.
         const shareRace = await page.$eval('#entry-race', sel => [...sel.options].find(o => /Share Race A/.test(o.textContent))?.value).catch(() => null);
         if (shareRace) {
