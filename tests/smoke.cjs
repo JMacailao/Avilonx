@@ -404,6 +404,11 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         const live1 = await liveOf(); await page.waitForTimeout(1300); const live2 = await liveOf();
         if (!live1 || !/^\d{2}:\d{2}:\d{2}$/.test(live1.flight) || live1.flight === live2?.flight || !/^\d+\.\d{3}$/.test(live1.speed) || !/km$/.test(live1.km)) failures.push(`${name}: the live race display (${JSON.stringify([live1, live2])})`);
         if (!(await page.locator('.nfc-clock-panel [data-race-live]').count())) failures.push(`${name}: no live race display on the Eclock tab`);
+        // No Club picker: the races of all my clubs are in the Race list.
+        if (await page.locator('[data-sticker-club], [data-nfc-club]').count()) failures.push(`${name}: a Club picker still shows`);
+        // With no race to show, the live display is hidden (the [hidden] rule beats its layout).
+        const hides = await page.evaluate(() => { const b = document.querySelector('[data-scan-box] [data-race-live]'); const was = b.hidden; b.hidden = true; const gone = getComputedStyle(b).display === 'none'; b.hidden = was; return gone; });
+        if (!hides) failures.push(`${name}: the live race display shows when hidden`);
         // Both dropdowns start on the latest race (not on "Any open race").
         const picked = await page.evaluate(() => [...document.querySelectorAll('[data-sticker-race],[data-nfc-race]')].map(s => s.value));
         if (openRaces && !(picked.length === 2 && picked[0] && picked[0] === picked[1])) failures.push(`${name}: race dropdowns do not start on the latest race (${JSON.stringify(picked)})`);

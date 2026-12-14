@@ -1,7 +1,7 @@
 # Graph Report - Avilonx  (2026-12-13)
 
 ## Corpus Check
-- 245 files · ~238,197 words
+- 245 files · ~238,233 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 35 file(s) not represented in the graph (top: (none) 12, .xml 8, .ttf 7)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `63365842`
+- Built from commit: `ab8da24b`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -154,16 +154,16 @@
 10. `supabase` - 62 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Task 4: Website lines` --references--> `showScanResult()`  [INFERRED]
-  docs/superpowers/plans/2026-12-04-one-sticker-several-clubs.md → assets/js/sticker-scan-box.js
-- `Task 1: The same sticker in another club only for the same person` --references--> `before_write()`  [INFERRED]
-  docs/superpowers/plans/2026-12-04-one-sticker-several-clubs.md → api/lib/hooks.php
-- `Every-minute job and nightly backups` --references--> `backup_dir()`  [INFERRED]
-  docs/HOSTING.md → api/lib/ops.php
 - `Task 2: My results, one section per club` --references--> `member_results_all()`  [INFERRED]
   docs/superpowers/plans/2026-12-04-one-reply-results-per-club.md → api/lib/member_clubs.php
 - `Task 3: Every results page stays per club (regression checks)` --references--> `season_standings()`  [INFERRED]
   docs/superpowers/plans/2026-12-04-one-reply-results-per-club.md → api/lib/rpc_extra.php
+- `Every-minute job and nightly backups` --references--> `backup_dir()`  [INFERRED]
+  docs/HOSTING.md → api/lib/ops.php
+- `Task 1: The same sticker in another club only for the same person` --references--> `before_write()`  [INFERRED]
+  docs/superpowers/plans/2026-12-04-one-sticker-several-clubs.md → api/lib/hooks.php
+- `Task 4: Website lines` --references--> `showScanResult()`  [INFERRED]
+  docs/superpowers/plans/2026-12-04-one-sticker-several-clubs.md → assets/js/sticker-scan-box.js
 
 ## Import Cycles
 - None detected.
@@ -599,7 +599,7 @@ Cohesion: 0.50
 Nodes (3): How it works, Push notifications (PHP version), Setup
 
 ## Knowledge Gaps
-- **1182 isolated node(s):** `ScanState`, `profile`, `club`, `_eclock`, `_code` (+1177 more)
+- **1182 isolated node(s):** `addEntry`, `addRemark`, `adminRecordClock`, `allBirds`, `allClubs` (+1177 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1694 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **25 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -607,15 +607,15 @@ Nodes (3): How it works, Push notifications (PHP version), Setup
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `ApiError` connect `q` to `Exception`, `fail`?**
-  _High betweenness centrality (0.430) - this node is a cross-community bridge._
+  _High betweenness centrality (0.440) - this node is a cross-community bridge._
 - **Are the 119 inferred relationships involving `fail()` (e.g. with `login()` and `billing_date()`) actually correct?**
   _`fail()` has 119 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `ScanState`, `profile`, `club` to the rest of the system?**
+- **What connects `addEntry`, `addRemark`, `adminRecordClock` to the rest of the system?**
   _1182 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `api.dart` be split into smaller, more focused modules?**
   _Cohesion score 0.012738853503184714 - nodes in this community are weakly interconnected._
 - **Why does `ApiException` connect `Exception` to `api.dart`?**
-  _High betweenness centrality (0.430) - this node is a cross-community bridge._
+  _High betweenness centrality (0.440) - this node is a cross-community bridge._
 - **Are the 108 inferred relationships involving `q()` (e.g. with `login()` and `billing_count_entry()`) actually correct?**
   _`q()` has 108 INFERRED edges - model-reasoned connections that need verification._
 - **Should `row` be split into smaller, more focused modules?**
