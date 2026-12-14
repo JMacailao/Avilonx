@@ -16,26 +16,13 @@ class MemberRacesList extends StatefulWidget {
 }
 
 class _MemberRacesListState extends State<MemberRacesList> {
-  int? _club;
-
   @override
   Widget build(BuildContext context) {
-    final clubs = List<Map<String, dynamic>>.from(widget.data['clubs'] as List? ?? const []);
     final days = List<Map<String, dynamic>>.from(widget.data['same_day'] as List? ?? const []);
-    final races = filterRaces(List<Map<String, dynamic>>.from(widget.data['races'] as List? ?? const []), _club);
+    // No club picker: every race of all my clubs (the club is in each line).
+    final races = List<Map<String, dynamic>>.from(widget.data['races'] as List? ?? const []);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (final (i, d) in days.indexed) Padding(padding: const EdgeInsets.only(bottom: 8), child: Note(sameDayText(d), kind: NoteKind.warn, key: Key('same-day-$i'))),
-      if (clubs.length > 1)
-        DropdownButton<int?>(
-          key: const Key('race-club-filter'),
-          value: _club,
-          isExpanded: true,
-          items: [
-            const DropdownMenuItem<int?>(value: null, child: Text('All clubs')),
-            for (final c in clubs) DropdownMenuItem<int?>(value: (c['club_id'] as num).toInt(), child: Text('${c['club_name']}${c['is_on'] == false ? ' (Off)' : ''}')),
-          ],
-          onChanged: (v) => setState(() => _club = v),
-        ),
       if (races.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('No races in your clubs right now.', style: TextStyle(color: AvColors.muted))),
       for (final r in races)
         ExpansionTile(

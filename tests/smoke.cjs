@@ -49,7 +49,7 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
     const rows = await page.locator('[data-login-results] .table-scroll tbody tr').count();
     // Clock history: a link on each race card, opening that race only (no separate button).
     if (await page.locator('[data-open-clock-history]').count()) failures.push('login: the old Clock history button is still there');
-    const historyLink = page.locator('[data-login-results] .race-history-link').first();
+    const historyLink = page.locator('[data-login-results] .race-history-link:visible').first();
     if (await historyLink.count()) {
       const raceName = await historyLink.getAttribute('data-race-history');
       await historyLink.click();
@@ -195,12 +195,10 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         if (!/ · Open$/.test(summary.trim())) failures.push(`${name}: race line wrong (${summary})`);
         const body = await sundayCard.evaluate(d => d.textContent.replace(/\s+/g, ' ')).catch(() => '');
         if (!/Also in: Other Club · Lipa Derby/.test(body) || !/Clocked/.test(body) || !/00000901/.test(body)) failures.push(`${name}: my birds in the race (${body})`);
-        const filter = page.locator('[data-race-club]');
-        if (await filter.count()) {
-          await filter.selectOption({ label: 'Other Club' });
-          const shown = await page.locator('[data-race]:visible').allInnerTexts().catch(() => []);
-          if (!shown.length || shown.some(t => !/Other Club/.test(t))) failures.push(`${name}: club filter (${shown.length})`);
-        } else failures.push(`${name}: club filter missing`);
+        // No club picker: the races of all my clubs show, each with its club.
+        if (await page.locator('[data-race-club]').count()) failures.push(`${name}: the My races club picker still shows`);
+        const lines = await page.locator('[data-race] summary').allInnerTexts().catch(() => []);
+        if (!lines.some(t => /Mayma Club/.test(t)) || !lines.some(t => /Other Club/.test(t))) failures.push(`${name}: My races should list the races of all my clubs (${lines.length})`);
       }
       // Results: my results, one section per club (never two clubs in one table).
       // Clocking history: Check sticker sends with the club's decision (tests/api.cjs).

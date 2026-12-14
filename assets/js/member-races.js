@@ -32,16 +32,16 @@ function birdsHtml(race) {
 }
 
 export function mountMemberRaces(panel, data) {
-  const clubs = data?.clubs || [], races = data?.races || [], days = data?.same_day || [];
-  panel.innerHTML = `<div class="panel-heading"><h2>My races in all clubs</h2>${clubs.length > 1 ? `<select class="member-race-club" data-race-club aria-label="Club"><option value="">All clubs</option>${clubs.map(c => `<option value="${Number(c.club_id)}">${esc(c.club_name)}${c.is_on ? '' : ' (Off)'}</option>`).join('')}</select>` : ''}</div>
+  const races = data?.races || [], days = data?.same_day || [];
+  panel.innerHTML = `<div class="panel-heading"><h2>My races in all clubs</h2></div>
     ${days.map(d => `<p class="member-same-day" data-same-day role="note">${esc(sameDayText(d))}</p>`).join('')}
     <div data-race-list></div>`;
-  const list = panel.querySelector('[data-race-list]'), pick = panel.querySelector('[data-race-club]');
+  // No club picker: every race of all my clubs, each with its club in the line.
+  const list = panel.querySelector('[data-race-list]');
   const draw = () => {
-    const shown = filterRaces(races, pick?.value ? Number(pick.value) : null);
+    const shown = races;
     list.innerHTML = shown.length ? shown.map(r => `<details class="member-race${r.is_on ? '' : ' is-off'}" data-race="${Number(r.race_id)}"><summary>${esc(raceLine(r))}</summary>${r.is_on ? '' : '<p class="small">This club is switched Off: you cannot clock here.</p>'}${birdsHtml(r)}</details>`).join('')
       : '<p class="small">No races in your clubs right now.</p>';
   };
-  if (pick) pick.onchange = draw;
   draw();
 }

@@ -2369,7 +2369,6 @@ body:is([data-view="clocking"],[data-view="member-clocking"]) .topbar::after{bac
 .my-clubs-claim-box{display:grid;gap:6px;grid-column:1/-1}
 .my-clubs-claim-box:empty{display:none}
 .join-claimed{margin:4px 0 0;font-weight:700;color:var(--blue-deep,#1e40af)}
-.member-race-club{max-width:220px}
 .member-same-day{margin:0 0 8px;padding:8px 12px;border-radius:var(--radius-sm);background:var(--warn-bg);color:var(--warn);font-weight:700}
 .member-race{border-top:1px solid var(--line);padding:8px 0}
 .member-race>summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;align-items:center}
