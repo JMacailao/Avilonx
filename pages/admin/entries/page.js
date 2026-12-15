@@ -1,6 +1,6 @@
 import { supabase, escapeHTML, message, dbError, formatDate, ringLabel, pageUrl } from '../../../assets/js/shared.js';
 import { recentRaces, onlyIds, olderRacesNote, bindOlderRaces } from '../../../assets/js/recent-races.js';
-import { scanCameraHtml, bindScanBox } from '../../../assets/js/sticker-scan-box.js';
+import { scanCameraHtml, bindScanBox, listenForBarcodeScanner } from '../../../assets/js/sticker-scan-box.js';
 import { birdPhotoUrls } from '../birds/photos.js';
 import { readerUid, formatNfcUid, startPhoneNfc, NFC_HELP, readerHelperLink, listenForReaderKeys, listenForDeviceScans, usbReaderStatus } from '../../../assets/js/nfc.js';
 import { distanceMeters } from './entry-helpers.js';
@@ -48,7 +48,7 @@ export async function entriesPage(view,setPageCleanup=()=>{}) {
      <div class="entries-tag-status rfid-only" data-tag-status hidden></div><small class="small usb-reader-status rfid-only" data-usb-status hidden></small>
      <div class="entries-row rfid-only"><label class="field"><span>NFC tag</span><div class="input-with-button"><input name="nfc_tag" maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Tap the tag on the reader"><button type="button" data-tap-nfc aria-label="Read NFC tag with this phone" title="Read NFC tag with this phone"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 9.5a4 4 0 0 1 0 5M11.5 7a8 8 0 0 1 0 10M15 4.5a12 12 0 0 1 0 15"/><circle cx="4.5" cy="12" r="1"/></svg></button></div></label><div class="field"><span>RFID tag expiry</span><div class="entries-expiry" data-race-expiry>—</div></div></div>
      <div class="entries-scan" data-entries-scan>${scanCameraHtml()}</div>
-     <label class="field"><span>Sticker reference number${stickerRule==='optional'?' <span class="small rfid-only">(optional for RFID entries)</span>':''}</span><input name="barcode" maxlength="120" inputmode="numeric" autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="Scan the barcode or type the number"></label>
+     <label class="field"><span>Sticker reference number${stickerRule==='optional'?' <span class="small rfid-only">(optional for RFID entries)</span>':''}</span><input name="barcode" maxlength="120" inputmode="numeric" autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="Scan the barcode or type the number" title="USB barcode scanner: just scan, the number comes here"><small class="small entries-usb-scan" data-usb-scan-hint>USB barcode scanner: just scan the sticker's barcode, the number comes here. <span class="rfid-only">RFID entries: click this field first.</span></small></label>
      <details class="entries-reader-setup rfid-only"><summary>Reader setup</summary><small class="small" data-reader-choice-hint>Choose the reader, then tap the tag.</small><small class="small entry-field-hint">Windows with an ACR122U? ${readerHelperLink()}</small></details>
     </section>
    </div>
@@ -238,9 +238,28 @@ export async function entriesPage(view,setPageCleanup=()=>{}) {
   try{const saved=localStorage.getItem(READER_KEY);const radio=saved&&entryForm.querySelector(`[name=nfc_read_with][value="${saved}"]`);if(radio)radio.checked=true;}catch{/* storage unavailable */}
   entryForm.querySelectorAll('[name=nfc_read_with]').forEach(radio=>radio.addEventListener('change',applyReaderChoice));applyReaderChoice();
   const usbStatus=view.querySelector('[data-usb-status]');
-  const stopReaderKeys=listenForReaderKeys((uid,info)=>{if(readerChoice()!=='wired'||!tabIsRegister())return false;tapFromReader(uid,'the USB reader',info.candidates);},{takeFromTextFields:true,helper:()=>readerChoice()==='wired'&&tabIsRegister(),onBurst:burst=>{if(readerChoice()==='wired'){usbStatus.hidden=false;usbReaderStatus(usbStatus)(burst);}}});
+  // USB (wired) barcode scanner for the sticker: its fast burst + Enter goes into the sticker field
+  // wherever the focus is on the entry form (or nowhere), and its Enter does not save the entry yet.
+  // RFID entries: only with the sticker field clicked (a USB RFID reader also types digits).
+  // A 10- or 15-digit number with the wired RFID reader chosen is an RFID tag, not a sticker.
+  const stickerField=entryForm.elements.barcode;
+  const stickerClaim=(code,el)=>{
+   if(!tabIsRegister()||!code)return false;
+   if(el===stickerField)return true;
+   if(el===entryForm.elements.nfc_tag||entryForm.dataset.mode==='rfid')return false;
+   const onForm=!el||el===document.body||entryForm.contains(el);
+   if(!onForm)return false;
+   if(readerChoice()==='wired'&&/^(\d{10}|\d{15})$/.test(code))return false;
+   return true;
+  };
+  const stopBarcodeScanner=listenForBarcodeScanner({claim:stickerClaim,onCode:code=>{
+   stickerField.value=code;stickerField.dispatchEvent(new Event('input',{bubbles:true}));
+   const save=entryForm.querySelector('button.primary');(save||stickerField).focus();
+   message(`Sticker ${code} scanned. Check the entry, then press Enter or Save.`,'info');
+  }});
+  const stopReaderKeys=listenForReaderKeys((uid,info)=>{if(readerChoice()!=='wired'||!tabIsRegister())return false;tapFromReader(uid,'the USB reader',info.candidates);},{skip:(raw,el)=>stickerClaim(raw.trim(),el),takeFromTextFields:true,helper:()=>readerChoice()==='wired'&&tabIsRegister(),onBurst:burst=>{if(readerChoice()==='wired'){usbStatus.hidden=false;usbReaderStatus(usbStatus)(burst);}}});
   const stopDeviceScans=listenForDeviceScans((uid,reader)=>{if(readerChoice()!=='wireless'||!tabIsRegister())return;tapFromReader(uid,reader);});
-  setPageCleanup(()=>{disposed=true;stopEntryNfc();clearTimeout(nfcTimer);stopStickerScanner();stopReaderKeys();stopDeviceScans();});
+  setPageCleanup(()=>{disposed=true;stopEntryNfc();clearTimeout(nfcTimer);stopStickerScanner();stopBarcodeScanner();stopReaderKeys();stopDeviceScans();});
   if(tapButton)tapButton.onclick=async()=>{tapButton.disabled=true;message('Hold the pigeon\'s NFC tag against the back of the phone…','info');let stop=()=>{};try{stop=await startPhoneNfc(uid=>{stop();tapButton.disabled=false;handleTag(uid,'the phone');},error=>message(error.message,'error'));stopEntryNfc=stop;if(disposed){stop();return;}nfcTimer=setTimeout(()=>{if(tapButton.disabled){stop();tapButton.disabled=false;}},30000);}catch(error){tapButton.disabled=false;message(error.message,'error');}};
   mountEntrySheetImport(view,races,members,entries,readerByMember,birds,remarkOptions,stickerRule);
   view.querySelector('#entry-race').addEventListener('change',()=>showLastRace());

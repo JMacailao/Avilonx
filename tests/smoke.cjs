@@ -49,7 +49,7 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
     const rows = await page.locator('[data-login-results] .table-scroll tbody tr').count();
     // Clock history: a link on each race card, opening that race only (no separate button).
     if (await page.locator('[data-open-clock-history]').count()) failures.push('login: the old Clock history button is still there');
-    const historyLink = page.locator('[data-login-results] .race-history-link').first();
+    const historyLink = page.locator('[data-login-results] .race-history-link:visible').first();
     if (await historyLink.count()) {
       const raceName = await historyLink.getAttribute('data-race-history');
       await historyLink.click();
@@ -195,12 +195,10 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         if (!/ · Open$/.test(summary.trim())) failures.push(`${name}: race line wrong (${summary})`);
         const body = await sundayCard.evaluate(d => d.textContent.replace(/\s+/g, ' ')).catch(() => '');
         if (!/Also in: Other Club · Lipa Derby/.test(body) || !/Clocked/.test(body) || !/00000901/.test(body)) failures.push(`${name}: my birds in the race (${body})`);
-        const filter = page.locator('[data-race-club]');
-        if (await filter.count()) {
-          await filter.selectOption({ label: 'Other Club' });
-          const shown = await page.locator('[data-race]:visible').allInnerTexts().catch(() => []);
-          if (!shown.length || shown.some(t => !/Other Club/.test(t))) failures.push(`${name}: club filter (${shown.length})`);
-        } else failures.push(`${name}: club filter missing`);
+        // No club picker: the races of all my clubs show, each with its club.
+        if (await page.locator('[data-race-club]').count()) failures.push(`${name}: the My races club picker still shows`);
+        const lines = await page.locator('[data-race] summary').allInnerTexts().catch(() => []);
+        if (!lines.some(t => /Mayma Club/.test(t)) || !lines.some(t => /Other Club/.test(t))) failures.push(`${name}: My races should list the races of all my clubs (${lines.length})`);
       }
       // Results: my results, one section per club (never two clubs in one table).
       // Clocking history: Check sticker sends with the club's decision (tests/api.cjs).
@@ -295,6 +293,21 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         if (!(await page.locator('a.nav-link[href*="shared-entries"]').count())) failures.push(`${name}: not in the menu`);
       }
       if (name === 'admin/entries') {
+        // USB barcode scanner (a fast burst + Enter, like a keyboard): the sticker field gets it
+        // from anywhere on the form, the ring field keeps its text, and the Enter saves nothing yet.
+        {
+          const tab = page.locator('[data-entry-tab="sticker"]');
+          if (await tab.count()) await tab.click().catch(() => {});
+          await page.fill('[name=pigeon_ring]', 'PH-SCAN-1').catch(() => {});
+          await page.focus('[name=pigeon_ring]').catch(() => {});
+          let saved = 0; const count = r => { if (r.method() === 'POST' && /race_entries/.test(r.postData() || '') && /"insert"/.test(r.postData() || '')) saved++; };
+          page.on('request', count);
+          await page.keyboard.type('00000977', { delay: 4 }); await page.keyboard.press('Enter'); await page.waitForTimeout(500);
+          page.off('request', count);
+          const got = await page.evaluate(() => { const f = document.querySelector('[name=barcode]')?.form; return f ? { sticker: f.barcode.value, ring: f.pigeon_ring.value } : null; });
+          if (!got || got.sticker !== '00000977' || got.ring !== 'PH-SCAN-1' || saved) failures.push(`${name}: USB barcode scanner (${JSON.stringify(got)}, ${saved} saved)`);
+          await page.fill('[name=pigeon_ring]', '').catch(() => {}); await page.fill('[name=barcode]', '').catch(() => {});
+        }
         // The sends of Share Race A, in the Also join column; the Also join box for Ana.
         const shareRace = await page.$eval('#entry-race', sel => [...sel.options].find(o => /Share Race A/.test(o.textContent))?.value).catch(() => null);
         if (shareRace) {

@@ -155,3 +155,45 @@ export function showScanResult(root, { status, title, detail = '', receipt = nul
   box.hidden = false;
   if (receipt) box.querySelector('[data-scan-receipt]').onclick = receipt;
 }
+
+// USB (wired) barcode scanners type like a keyboard: the code very fast, then
+// Enter (or Tab, or nothing). This tells that burst apart from someone typing
+// (a person is far slower), wherever the focus is, and hands the code over.
+// claim(code, element): true to take it (the characters are then taken out of
+// the field they landed in, and the Enter does not submit the form).
+// onCode(code, element) gets it. Returns stop().
+export const SCANNER_GAP_MS = 45;
+export function isScannerBurst(times, maxGapMs = SCANNER_GAP_MS) {
+  if (times.length < 4) return false;
+  const gaps = times.slice(1).map((t, i) => t - times[i]);
+  return gaps.every(gap => gap <= maxGapMs * 2) && gaps.reduce((a, b) => a + b, 0) / gaps.length <= maxGapMs;
+}
+export function listenForBarcodeScanner({ claim, onCode, maxGapMs = SCANNER_GAP_MS }) {
+  let buffer = '', times = [], start = null, idle = null;
+  const reset = () => { buffer = ''; times = []; start = null; clearTimeout(idle); };
+  const take = event => {
+    const code = buffer.trim(), from = start, fast = isScannerBurst(times, maxGapMs);
+    reset();
+    if (!code || !fast || !claim(code, from?.el)) return false;
+    // The scanner's characters landed in a field: put the field back as it was.
+    if (from?.el && 'value' in from.el && from.el.value !== from.value) from.el.value = from.value;
+    if (event) { event.preventDefault(); event.stopImmediatePropagation(); }
+    onCode(code, from?.el || null);
+    return true;
+  };
+  const onKey = event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const now = performance.now();
+    if (times.length && now - times[times.length - 1] > maxGapMs * 3) reset();
+    if (event.key === 'Enter' || event.key === 'Tab') { if (buffer) take(event); return; }
+    if (event.key.length !== 1 || !/[0-9A-Za-z-]/.test(event.key)) { reset(); return; }
+    if (!buffer) { const el = document.activeElement; start = { el, value: el && 'value' in el ? el.value : null }; }
+    buffer += event.key; times.push(now);
+    // A scanner set to send no Enter: the burst simply stops.
+    clearTimeout(idle);
+    idle = setTimeout(() => { if (buffer.length >= 6) take(null); else reset(); }, Math.max(150, maxGapMs * 4));
+  };
+  // Window, capture: ahead of the RFID reader listener (document) and the form.
+  window.addEventListener('keydown', onKey, true);
+  return () => { reset(); window.removeEventListener('keydown', onKey, true); };
+}

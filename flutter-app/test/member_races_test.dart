@@ -54,7 +54,7 @@ void main() {
     });
   });
 
-  testWidgets('races list: same-day notice, club filter, my birds', (t) async {
+  testWidgets('races list: same-day notice, all clubs, my birds', (t) async {
     await t.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: MemberRacesList(data: _fixture)))));
     expect(find.text('Dec 7: 2 races (JMB Club, Lipa Flyers). One scan clocks both.'), findsOneWidget);
     expect(find.byType(ExpansionTile), findsNWidgets(2));
@@ -62,14 +62,11 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Not clocked'), findsOneWidget);
     expect(find.text('Also in: Lipa Flyers · Lipa Derby'), findsOneWidget);
-    await t.tap(find.byKey(const Key('race-club-filter')));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Lipa Flyers').last);
-    await t.pumpAndSettle();
-    expect(find.byType(ExpansionTile), findsOneWidget);
+    // No club picker: the races of all my clubs show (the club is in each line).
+    expect(find.byKey(const Key('race-club-filter')), findsNothing);
   });
 
-  testWidgets('one club: no club filter', (t) async {
+  testWidgets('one club: no club picker either', (t) async {
     final one = {..._fixture, 'clubs': [(_fixture['clubs'] as List).first], 'same_day': []};
     await t.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: MemberRacesList(data: one)))));
     expect(find.byKey(const Key('race-club-filter')), findsNothing);
