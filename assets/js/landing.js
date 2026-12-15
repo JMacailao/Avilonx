@@ -32,8 +32,8 @@ export const TL = {
   'Android app': 'Android app', 'Contact': 'Kontak', 'Club races, timed by the server.': 'Karera ng club, oras mula sa server.',
   // hero
   'Race clocking for pigeon racing clubs': 'Race clocking para sa mga pigeon racing club',
-  "Every arrival takes the server's time, whether a loft reader, a phone's NFC or a sticker code clocks it. Results rank by m/min as birds land.":
-    'Oras ng server ang kinukuha ng bawat dating, sa loft reader man, NFC ng telepono o sticker code. Nakaranggo ang resulta ayon sa m/min habang lumalapag ang ibon.',
+  "Every arrival takes the server's time, from a loft reader, a phone's NFC or a sticker code. Results rank by m/min in the Android app or any browser.":
+    'Oras ng server ang kinukuha ng bawat dating, mula sa loft reader, NFC ng telepono o sticker code. Nakaranggo ang resulta ayon sa m/min sa Android app o kahit anong browser.',
   'See race results': 'Tingnan ang resulta',
   'Clocks at the loft with no signal and sends once back online.': 'Nakakapag-clock sa loft kahit walang signal at ipinapadala pagbalik ng internet.',
   // race day
@@ -43,35 +43,35 @@ export const TL = {
   "See today's results": 'Tingnan ang resulta ngayon',
   // clocking
   'Clock arrivals four ways.': 'Apat na paraan ng pag-clock.', "Each one takes the server's time.": 'Oras ng server ang kinukuha ng bawat isa.',
-  'Reads the loft RFID reader': 'Binabasa ang RFID reader sa loft',
+  'RFID clocking at the loft': 'RFID na clocking sa loft',
   'A Wi-Fi or USB reader at the loft clocks the bird as it lands. Nobody types a thing.': 'Kinaka-clock ng Wi-Fi o USB reader sa loft ang ibon pagkalapag. Walang kailangang i-type.',
-  'Taps the ring with a phone': 'I-tap ang singsing sa telepono',
+  'NFC clocking on Android phones': 'NFC na clocking sa Android phone',
   "The Android app reads the ring's tag by NFC and shows the flight time and speed on the spot.": 'Binabasa ng Android app ang tag ng singsing gamit ang NFC at agad ipinapakita ang tagal ng lipad at bilis.',
-  'Checks the sticker code': 'Sinusuri ang sticker code',
+  'Race sticker codes': 'Code ng race sticker',
   "Clubs without readers clock with the race sticker's scratch code on any phone. A code that does not match is kept for the club to review.":
     'Ang club na walang reader ay nagki-clock gamit ang scratch code ng sticker sa kahit anong telepono. Ang code na hindi tugma ay itinatabi para suriin ng club.',
-  'Saves the scan with no signal': 'Sine-save ang scan kahit walang signal',
+  'Offline clocking at the loft': 'Offline na clocking sa loft',
   'No signal at the loft? The app keeps the scan with its time and sends it once the phone is back online.': 'Walang signal sa loft? Itinatabi ng app ang scan kasama ang oras nito at ipinapadala pagbalik ng internet.',
   // questions
   'What club officers ask before their first race on AvilonX.': 'Ang itinatanong ng mga opisyal ng club bago ang unang karera sa AvilonX.',
   'Ask us about your club': 'Magtanong tungkol sa club mo',
-  "Can a member set their phone's clock ahead?": 'Puwede bang iabante ng miyembro ang oras ng telepono?',
+  "Can a member set their phone's clock ahead of a race?": 'Puwede bang iabante ng miyembro ang oras ng telepono bago ang karera?',
   "It changes nothing. An online clocking takes the server's time when it arrives.": 'Walang epekto. Oras ng server ang kinukuha ng online na clocking pagdating nito.',
-  'What if the loft has no signal?': 'Paano kung walang signal sa loft?',
+  'What if the loft has no signal on race day?': 'Paano kung walang signal sa loft sa araw ng karera?',
   "The app keeps the scan with the time it was made, within the club's limits, and marks it Offline when it is sent.": 'Itinatabi ng app ang scan kasama ang oras nito, ayon sa limitasyon ng club, at minamarkahang Offline pagkapadala.',
-  'Do we need RFID readers?': 'Kailangan ba namin ng RFID reader?',
+  'Does our club need RFID readers?': 'Kailangan ba ng club namin ng RFID reader?',
   'No. Clubs without readers clock with race sticker codes on any phone.': 'Hindi. Ang club na walang reader ay nagki-clock gamit ang sticker code sa kahit anong telepono.',
-  'Can anyone see the results?': 'Makikita ba ng lahat ang resulta?',
+  'Can anyone see the race results?': 'Makikita ba ng lahat ang resulta ng karera?',
   'Yes. Released results are public by race, with no sign-in.': 'Oo. Pampubliko ang inilabas na resulta ayon sa karera, kahit hindi naka-sign in.',
   'Can a bird race for two clubs?': 'Puwede bang lumaban ang ibon sa dalawang club?',
   'Yes. Tick Also join when entering it, and the other club accepts the entry.': 'Oo. I-tick ang Also join sa pag-enter, at tatanggapin ito ng kabilang club.',
-  'Which phones can clock?': 'Aling telepono ang puwedeng mag-clock?',
+  'Which phones can clock a pigeon?': 'Aling telepono ang puwedeng mag-clock ng kalapati?',
   'The Android app clocks by NFC. Any other phone uses the site in its browser.': 'Nagki-clock ang Android app gamit ang NFC. Ang ibang telepono ay gumagamit ng site sa browser.',
   // steps
   "The club's race work in 3 steps": 'Ang trabaho ng club sa karera sa 3 hakbang',
   'Schedule the race': 'I-iskedyul ang karera', 'Set the release point and time. Distances to every loft come from GPS.': 'Itakda ang release point at oras. Mula sa GPS ang layo sa bawat loft.',
-  'Enter the birds': 'Ipasok ang mga ibon', 'Enter each bonded bird by its RFID tag or sticker, or scan stickers with a USB scanner.': 'Ipasok ang bawat na-bond na ibon gamit ang RFID tag o sticker, o i-scan ang sticker gamit ang USB scanner.',
-  'Publish the results': 'Ilabas ang resulta', 'Rank by speed, export to Excel or PDF, and release them to the public page.': 'I-ranggo ayon sa bilis, i-export sa Excel o PDF, at ilabas sa pampublikong pahina.',
+  'Enter the race birds': 'Ipasok ang mga ibong kasali', 'Enter each bonded bird by its RFID tag or sticker, or scan stickers with a USB scanner.': 'Ipasok ang bawat na-bond na ibon gamit ang RFID tag o sticker, o i-scan ang sticker gamit ang USB scanner.',
+  'Publish the race results': 'Ilabas ang resulta ng karera', 'Rank by speed, export to Excel or PDF, and release them to the public page.': 'I-ranggo ayon sa bilis, i-export sa Excel o PDF, at ilabas sa pampublikong pahina.',
   // app
   'Clock from the loft with the Android app': 'Mag-clock mula sa loft gamit ang Android app',
   'Members clock by NFC or sticker code, even with no signal, and see their history and results. Other phones open the site in the browser.':
@@ -83,7 +83,7 @@ export const TL = {
   // request
   'Tell us about your club. We contact you to set up the club account, your members and the race points.': 'Sabihin sa amin ang tungkol sa club mo. Kokontakin ka namin para i-set up ang account ng club, mga miyembro at race point.',
   'Your own club account and logo': 'Sariling account at logo ng club', 'Help setting up members and lofts': 'Tulong sa pag-set up ng miyembro at loft',
-  'Sticker codes work without readers': 'Gumagana ang sticker code kahit walang reader',
+  'Club logo on results and stickers': 'Logo ng club sa resulta at sticker', ', each loft on GPS': ', bawat loft ay nasa GPS', 'with distances': 'may layo', 'Sticker codes, no readers needed': 'Sticker code, walang reader na kailangan',
   'Your name': 'Pangalan mo', 'Club name': 'Pangalan ng club', 'Mobile number': 'Numero ng mobile', 'Email (optional)': 'Email (opsyonal)',
   'Members and race points (optional)': 'Mga miyembro at race point (opsyonal)',
   'Write your name.': 'Isulat ang pangalan mo.', "Write your club's name.": 'Isulat ang pangalan ng club.',
