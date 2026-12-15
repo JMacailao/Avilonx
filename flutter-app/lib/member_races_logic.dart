@@ -32,5 +32,12 @@ String alsoInText(Map<String, dynamic> entry) {
 List<Map<String, dynamic>> filterRaces(List<Map<String, dynamic>> races, int? clubId) =>
     clubId == null ? races : races.where((r) => (r['club_id'] as num?)?.toInt() == clubId).toList();
 
+/// Main club first: the button under My races.
+String clubToggleText(bool showAll, String mainClubName) => showAll ? 'Show only $mainClubName' : 'Show all my clubs';
+
+/// True when the races are of more clubs than the main club.
+bool hasOtherClubs(List<Map<String, dynamic>> races, int? mainClubId) =>
+    mainClubId != null && races.any((r) => (r['club_id'] as num?)?.toInt() != mainClubId);
+
 /// "This is me": "Ben Reyes (ID 7) · Loft: Reyes Loft"
 String claimLine(Map<String, dynamic> m) => '${m['full_name'] ?? ''} (ID ${m['member_no'] ?? '—'}) · Loft: ${m['loft_name'] ?? '—'}';

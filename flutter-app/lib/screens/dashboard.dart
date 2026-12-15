@@ -1,9 +1,11 @@
 // My races: welcome, Clock a pigeon, counters, show-up reminders and open races.
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../format.dart';
+import '../member_races_logic.dart';
 import '../theme.dart';
 import '../update.dart';
 import '../widgets/common.dart';
@@ -31,10 +33,16 @@ class _DashboardData {
 class _DashboardScreenState extends State<DashboardScreen> {
   late Future<_DashboardData> _data = _load();
   AppRelease? _update;
+  /// Main club first: false shows only the club of the login; kept on this phone.
+  bool _showAll = false;
+  String get _showAllKey => 'avilonx.allClubs.${widget.profile.memberId}';
 
   @override
   void initState() {
     super.initState();
+    SharedPreferences.getInstance().then((p) {
+      if (mounted && (p.getBool(_showAllKey) ?? false)) setState(() => _showAll = true);
+    });
     newerRelease().then((r) {
       if (mounted && r != null) setState(() => _update = r);
     });
@@ -56,6 +64,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       all = null; // older server: the open races list below
     }
     return _DashboardData(results[0] as Map<String, dynamic>?, results[1] as List<Map<String, dynamic>>, entries, clocks, all);
+  }
+
+  void _toggleClubs() {
+    setState(() => _showAll = !_showAll);
+    SharedPreferences.getInstance().then((p) => p.setBool(_showAllKey, _showAll));
   }
 
   Future<void> _refresh() async {
@@ -89,7 +102,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _body(_DashboardData d) {
     final name = (d.member?['full_name'] as String? ?? widget.profile.username).split(' ').first;
-    final mine = d.races.where((r) => d.entries.any((e) => e['race_id'] == r['id'])).toList();
+    // Main club first: counters, reminders and races of the club of the login,
+    // until "Show all my clubs".
+    final mainClubId = widget.profile.clubId;
+    final mainClubName = widget.club ?? 'my club';
+    final several = hasOtherClubs(d.races, mainClubId) || hasOtherClubs(List<Map<String, dynamic>>.from(d.all?['races'] as List? ?? const []), mainClubId);
+    final showAll = _showAll || !several;
+    final races = showAll ? d.races : filterRaces(d.races, mainClubId);
+    final mine = races.where((r) => d.entries.any((e) => e['race_id'] == r['id'])).toList();
     final clockedEntryIds = d.clocks.map((c) => c['race_entry_id']).toSet();
     // Show up: clocked, still provisional, in an open race that needs it.
     final waiting = <String>[];
@@ -144,7 +164,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ],
         const SizedBox(height: 16),
         d.all != null
-            ? SectionCard(title: 'My races in all clubs', icon: Icons.emoji_events_outlined, child: MemberRacesList(data: d.all!))
+            ? SectionCard(
+                title: showAll ? 'My races in all clubs' : 'My races · $mainClubName',
+                icon: Icons.emoji_events_outlined,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (several)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(key: const Key('club-toggle'), onPressed: _toggleClubs, child: Text(clubToggleText(showAll, mainClubName))),
+                    ),
+                  MemberRacesList(data: d.all!, mainClubId: mainClubId, showAll: showAll),
+                ]),
+              )
             : SectionCard(
           title: 'Open races',
           icon: Icons.emoji_events_outlined,

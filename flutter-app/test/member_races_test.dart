@@ -52,6 +52,23 @@ void main() {
       expect(filterRaces(races, 2).map((r) => r['race_id']), [6]);
       expect(filterRaces(races, null).length, 2);
     });
+    test('main club first', () {
+      final races = List<Map<String, dynamic>>.from(_fixture['races'] as List);
+      expect(hasOtherClubs(races, 2), isTrue);
+      expect(hasOtherClubs(filterRaces(races, 2), 2), isFalse);
+      expect(hasOtherClubs(races, null), isFalse);
+      expect(clubToggleText(false, 'JMB Club'), 'Show all my clubs');
+      expect(clubToggleText(true, 'JMB Club'), 'Show only JMB Club');
+    });
+  });
+
+  testWidgets('races list: main club only until all clubs are shown', (t) async {
+    final ids = (List<Map<String, dynamic>>.from(_fixture['races'] as List)).map((r) => r['race_id']).toList();
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: MemberRacesList(data: _fixture, mainClubId: 2, showAll: false)))));
+    expect(find.byKey(const Key('race-6')), findsOneWidget);
+    for (final id in ids.where((id) => id != 6)) {
+      expect(find.byKey(Key('race-$id')), findsNothing);
+    }
   });
 
   testWidgets('races list: same-day notice, all clubs, my birds', (t) async {

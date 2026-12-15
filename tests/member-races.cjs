@@ -21,6 +21,9 @@ const same = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(w
   same(m.alsoInText({ also_in: [] }), '', 'also in, none');
   same(m.filterRaces(races, 1).map(r => r.race_id), [6, 7], 'filter one club');
   same(m.filterRaces(races, null).length, 3, 'all clubs');
+  same(m.filterRaces(races, '1').map(r => r.race_id), [6, 7], 'filter one club, id as text');
+  same(m.clubToggleText(false, 'JMB Club'), 'Show all my clubs', 'toggle: main club shown');
+  same(m.clubToggleText(true, 'JMB Club'), 'Show only JMB Club', 'toggle: all clubs shown');
   if (failures.length) { console.log('FAILURES:\n' + failures.map(f => ' - ' + f).join('\n')); process.exit(1); }
   console.log('Member races words: OK');
 })().catch(e => { console.log('FAILURES:\n - ' + e.message); process.exit(1); });

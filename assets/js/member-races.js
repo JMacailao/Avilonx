@@ -19,7 +19,7 @@ export const sameDayText = day => `${dayText(day.race_date)}: ${day.race_count} 
 // "Also in: Lipa Flyers · Lipa Derby" (several joined with "; "), or "".
 export const alsoInText = entry => entry?.also_in?.length ? `Also in: ${entry.also_in.map(a => `${a.club_name} · ${a.race_name}`).join('; ')}` : '';
 
-export const filterRaces = (races, clubId) => clubId == null ? races : races.filter(r => r.club_id === clubId);
+export const filterRaces = (races, clubId) => clubId == null ? races : races.filter(r => Number(r.club_id) === Number(clubId));
 
 const clockTime = value => { const d = new Date(String(value).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(value) ? '' : 'Z')); return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }); };
 
@@ -31,17 +31,19 @@ function birdsHtml(race) {
     ${alsoInText(e) ? `<span class="small member-race-also">${esc(alsoInText(e))}</span>` : ''}</li>`).join('')}</ul>`;
 }
 
-export function mountMemberRaces(panel, data) {
+// Main club first: the list opens on the member's own club (the club of the
+// login); "Show all my clubs" adds the races of their other clubs.
+export const clubToggleText = (showAll, mainClubName) => showAll ? `Show only ${mainClubName}` : 'Show all my clubs';
+
+export function mountMemberRaces(panel, data, { mainClubId = null, mainClubName = '', showAll = true, onToggle = null } = {}) {
   const races = data?.races || [], days = data?.same_day || [];
-  panel.innerHTML = `<div class="panel-heading"><h2>My races in all clubs</h2></div>
+  const several = mainClubId != null && races.some(r => Number(r.club_id) !== Number(mainClubId));
+  const mainOnly = several && !showAll;
+  const shown = mainOnly ? filterRaces(races, Number(mainClubId)) : races;
+  panel.innerHTML = `<div class="panel-heading"><h2>${mainOnly ? `My races · ${esc(mainClubName)}` : 'My races in all clubs'}</h2>${several && onToggle ? `<button class="text-button member-club-toggle" type="button" data-club-toggle aria-pressed="${showAll}">${esc(clubToggleText(showAll, mainClubName))}</button>` : ''}</div>
     ${days.map(d => `<p class="member-same-day" data-same-day role="note">${esc(sameDayText(d))}</p>`).join('')}
     <div data-race-list></div>`;
-  // No club picker: every race of all my clubs, each with its club in the line.
-  const list = panel.querySelector('[data-race-list]');
-  const draw = () => {
-    const shown = races;
-    list.innerHTML = shown.length ? shown.map(r => `<details class="member-race${r.is_on ? '' : ' is-off'}" data-race="${Number(r.race_id)}"><summary>${esc(raceLine(r))}</summary>${r.is_on ? '' : '<p class="small">This club is switched Off: you cannot clock here.</p>'}${birdsHtml(r)}</details>`).join('')
-      : '<p class="small">No races in your clubs right now.</p>';
-  };
-  draw();
+  panel.querySelector('[data-club-toggle]')?.addEventListener('click', () => onToggle(!showAll));
+  panel.querySelector('[data-race-list]').innerHTML = shown.length ? shown.map(r => `<details class="member-race${r.is_on ? '' : ' is-off'}" data-race="${Number(r.race_id)}"><summary>${esc(raceLine(r))}</summary>${r.is_on ? '' : '<p class="small">This club is switched Off: you cannot clock here.</p>'}${birdsHtml(r)}</details>`).join('')
+    : `<p class="small">No races in ${mainOnly ? esc(mainClubName) : 'your clubs'} right now.</p>`;
 }

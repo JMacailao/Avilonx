@@ -10,15 +10,19 @@ export async function render(view,identity) {
  const memberId=identity.profile.member_id;if(!memberId)throw new Error('This account is missing its member record. Ask the club administrator.');
  let [{data:member,error:a},{data:races,error:b},{data:entries,error:c},{data:clocks,error:d}]=await Promise.all([supabase.from('members').select('*').eq('id',memberId).single(),supabase.from('races').select('*').in('status',['open','closed']).order('release_at_utc'),supabase.from('race_entries').select('*').in('member_id',await myMemberIds(identity)),Promise.resolve({data:[]})]);if(a||b||c)throw a||b||c;
  // Clockings of my own entries only (the server no longer checks every clocking of every club).
- ({data:clocks,error:d}=await onlyIds(supabase.from('clock_events').select('id,race_entry_id,received_at_utc,verification'),'race_entry_id',entries.map(e=>e.id)));if(d)throw d;await labelRacesWithClub(races);
+ ({data:clocks,error:d}=await onlyIds(supabase.from('clock_events').select('id,race_entry_id,received_at_utc,verification'),'race_entry_id',entries.map(e=>e.id)));if(d)throw d;// Main club first: the page opens on the club of the login; "Show all my clubs" adds the others.
+ const mainClubId=identity.profile.club_id==null?null:Number(identity.profile.club_id),mainClubName=identity.club?.name||'my club',showAll=readShowAll(memberId),several=mainClubId!=null&&races.some(r=>Number(r.club_id)!==mainClubId);
+ if(several&&!showAll)races=races.filter(r=>Number(r.club_id)===mainClubId);
+ await labelRacesWithClub(races);
  const ownClocks=clocks.filter(c=>entries.some(e=>e.id===c.race_entry_id));const allRaces=races;races=races.filter(r=>r.status==='open');const ownRaces=races.filter(r=>entries.some(e=>e.race_id===r.id));
  // Show-up reminders: one card listing the birds; then the others (3 shown, "Show more" for the rest).
  const reminderList=memberReminders(ownRaces,entries,ownClocks),showItems=reminderList.filter(item=>item.kind==='showup');
  const reminders=[...(showItems.length?[{kind:'showup',text:showItems.map(item=>item.text).join(' '),html:`<strong>Show up:</strong> bring ${showItems.length===1?'this bird':'these birds'} to the club before ${showItems.length===1?'its':'their'} race is closed, or ${showItems.length===1?'it is':'they are'} disqualified.<ul class="reminder-birds">${showItems.map(item=>`<li>${escapeHTML(item.line)}</li>`).join('')}</ul>`}]:[]),...reminderList.filter(item=>item.kind!=='showup')];
  view.innerHTML=`<div class="welcome-row"><div><h2>Welcome, ${escapeHTML(member.full_name.split(' ')[0])}</h2><p>${escapeHTML(member.loft_name)} · Member ${escapeHTML(member.member_no)}</p></div><a class="button primary" href="${url('pages/member/clocking/index.html')}">Clock a pigeon →</a></div><div class="stats-grid three"><article class="stat-card"><div class="stat-label">Open race entries</div><strong>${entries.filter(e=>ownRaces.some(r=>r.id===e.race_id)).length}</strong><span class="stat-foot">Your pigeons</span></article><article class="stat-card"><div class="stat-label">Clocking receipts</div><strong>${ownClocks.length}</strong><span class="stat-foot">All recorded receipts</span></article><article class="stat-card"><div class="stat-label">Open schedules</div><strong>${ownRaces.length}</strong><span class="stat-foot">Available to you</span></article></div>${reminders.length?`<section class="panel member-reminders"><div class="panel-heading"><h3>Reminders</h3></div><ul>${reminders.map((item,i)=>`<li class="is-${item.kind}"${i>=3?' hidden data-reminder-more':''}><span aria-hidden="true">${item.kind==='showup'?'!':'◷'}</span><span>${item.html}</span></li>`).join('')}</ul>${reminders.length>3?`<button class="text-button reminder-more" type="button" data-show-reminders>Show ${reminders.length-3} more</button>`:''}</section>`:''}<section class="panel" data-open-races><div class="panel-heading"><div><h2>Open races</h2></div></div>${tableRows(ownRaces.map(r=>({...r,pigeons:entries.filter(e=>e.race_id===r.id).length})),[{key:'name',label:'Race'},{key:'release_location',label:'Release point'},{key:'release_at_utc',label:'Release · PH',render:r=>escapeHTML(formatDate(r.release_at_utc))},{key:'pigeons',label:'Your pigeons'}],'No open races are available for your registered pigeons.',false)}${raceCards(ownRaces,entries)}</section><section class="panel forecast-panel" data-forecast hidden></section>`;
 
- // My races in all clubs (member_races_all); the open races table stays on older servers.
- supabase.rpc('member_races_all').then(({data,error})=>{if(!error&&data?.races)mountMemberRaces(view.querySelector('[data-open-races]'),data);}).catch(error=>console.warn('Races of all clubs unavailable:',error));
+ // My races (member_races_all): the main club, or all clubs after "Show all my clubs"; the open races table stays on older servers.
+ const onToggle=value=>{saveShowAll(memberId,value);return render(view,identity);};
+ supabase.rpc('member_races_all').then(({data,error})=>{if(!error&&data?.races)mountMemberRaces(view.querySelector('[data-open-races]'),data,{mainClubId,mainClubName,showAll:showAll||!several,onToggle});}).catch(error=>console.warn('Races of all clubs unavailable:',error));
 
  view.querySelector('[data-show-reminders]')?.addEventListener('click',event=>{view.querySelectorAll('[data-reminder-more]').forEach(li=>{li.hidden=false;});event.currentTarget.remove();});
  mountForecast(view.querySelector('[data-forecast]'),races,entries,member);
@@ -90,3 +94,7 @@ async function mountReaderStatus(view){
   const after=view.querySelector('.stats-grid');
   if(after)after.after(panel);else view.prepend(panel);
 }
+
+// The member's choice "Show all my clubs" is kept on this device.
+function readShowAll(memberId){try{return localStorage.getItem(`avilonx.allClubs.${memberId}`)==='1';}catch{return false;}}
+function saveShowAll(memberId,value){try{localStorage.setItem(`avilonx.allClubs.${memberId}`,value?'1':'0');}catch{/* storage unavailable */}}
