@@ -1,8 +1,8 @@
 import './error-report.js';
-// Landing page (index.html): the winding "How it works" line, today's races,
-// the demo video, the club request form and the English / Tagalog switch.
+// Home page (index.html): the English / Tagalog switch, today's races in the hero and the demo video.
+// The club request form is sent by assets/system.js (form.form with data-endpoint: Formspree).
+// Loaded before system.js and motion.js, so the page is translated before the hero's entrance runs.
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
-import { FORMSPREE_FORM } from './contact-config.js';
 
 const rpc = async (name, args = {}) => {
   const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
@@ -14,88 +14,87 @@ const rpc = async (name, args = {}) => {
   if (!response.ok) throw new Error(data?.message || `Request failed (${response.status})`);
   return data;
 };
-// Club request by email (Formspree): it emails the request to the club's inbox.
-const sendByEmail = async (value, website) => {
-  const email = value('email');
-  const response = await fetch(`https://formspree.io/f/${encodeURIComponent(FORMSPREE_FORM)}`, {
-    method: 'POST',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      _subject: `AvilonX club request: ${value('club_name')}`, ...(email ? { _replyto: email, email } : {}),
-      name: value('contact_name'), club: value('club_name'), mobile: value('phone'), message: value('message') || '—', _gotcha: website,
-    }),
-  });
-  const data = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(data?.errors?.map(error => error.message).join(' ') || 'Could not send the request. Check your connection and try again.');
-};
-const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // ---- English / Tagalog (same choice as inside the app) --------------------------------
 const KEY = 'avilonx.lang';
 const getLang = () => { try { return localStorage.getItem(KEY) === 'tl' ? 'tl' : 'en'; } catch { return 'en'; } };
-const TL = {
-  'How it works': 'Paano gumagana', 'Features': 'Mga feature', 'Android app': 'Android app', 'Contact': 'Kontak', 'Sign in': 'Mag-sign in',
-  'Pigeon racing club system': 'Sistema para sa pigeon racing club',
-  'Every race,': 'Bawat karera,', 'accounted for.': 'may tamang talaan.',
-  'Schedule races, register birds, clock arrivals by RFID, NFC or sticker, and publish results. One system for the club team and every member, timed by the server.':
-    'Mag-iskedyul ng karera, magrehistro ng ibon, mag-clock ng dating gamit ang RFID, NFC o sticker, at maglabas ng resulta. Iisang sistema para sa club at bawat miyembro, oras mula sa server.',
-  'Sign in to the clocking app': 'Mag-sign in sa clocking app', 'See public race results': 'Tingnan ang resulta ng karera',
-  'Server time': 'Oras ng server', 'No phone clock tricks': 'Walang daya sa oras ng telepono', '3 ways': '3 paraan', 'RFID, NFC, sticker': 'RFID, NFC, sticker', 'Live': 'Live', 'Race day board': 'Board sa araw ng karera',
-  'Racing today': 'May karera ngayon', 'All public results →': 'Lahat ng resulta →',
-  'From schedule to results, step by step': 'Mula iskedyul hanggang resulta, hakbang-hakbang', 'Follow one race through AvilonX.': 'Sundan ang isang karera sa AvilonX.',
-  'Schedule the race': 'I-iskedyul ang karera',
-  'Pick the release point, release time, open and end dates. Distances to every loft are worked out from GPS coordinates.': 'Piliin ang release point, oras ng release, at petsa ng bukas at sara. Kinukuwenta ang layo sa bawat loft mula sa GPS.',
-  'Register the birds': 'Irehistro ang mga ibon',
-  'Enter each pigeon with its RFID tag or race sticker. Only bonded birds can be entered, so every entry belongs to the right member.': 'Ilagay ang bawat kalapati kasama ang RFID tag o sticker. Mga na-bond na ibon lang ang puwede, kaya tama ang may-ari ng bawat entry.',
-  'Release and forecast': 'Release at forecast',
-  'Once the birds are released, members see a speed forecast: when a bird flying 1,200 m/min should be home.': 'Pagka-release, makikita ng miyembro ang forecast: kailan dapat dumating ang ibong lumilipad nang 1,200 m/min.',
-  'Clock the arrival': 'I-clock ang dating',
-  "The loft RFID reader, an Android phone with NFC, or the sticker scratch code. Each clocking gets the server's time, not the phone's.": 'RFID reader sa loft, Android phone na may NFC, o scratch code ng sticker. Oras ng server ang itinatala, hindi ng telepono.',
-  'Follow race day live': 'Subaybayan nang live ang karera',
-  'Arrivals, speeds and loft reader status update as they happen. Put it on the big screen at the club.': 'Agad lumalabas ang mga dating, bilis at status ng reader. Ipakita sa malaking screen sa club.',
-  'Verify show up': 'I-verify ang show up',
-  'Members bring clocked birds to the club. Tap the tag to verify; birds not shown before the race closes are disqualified.': 'Dinadala ng miyembro ang na-clock na ibon sa club. I-tap ang tag para i-verify; diskwalipikado ang hindi naipakita bago magsara ang karera.',
-  'Publish the results': 'Ilabas ang resulta',
-  'Ranked by speed, exported to Excel or PDF, and open to the public by club and race date.': 'Nakaayos ayon sa bilis, puwedeng i-export sa Excel o PDF, at bukas sa publiko ayon sa club at petsa.',
-  'See it in action': 'Panoorin', 'Clock a pigeon in 10 seconds': 'Mag-clock ng kalapati sa 10 segundo',
-  'Choose the race, type or scan the sticker code, submit. The server records the time and the receipt shows the flight time and speed at once.': 'Piliin ang karera, i-type o i-scan ang code ng sticker, i-submit. Itinatala ng server ang oras at agad lumalabas sa resibo ang tagal ng lipad at bilis.',
-  'Same steps on any phone': 'Parehong hakbang sa kahit anong telepono', 'Loft readers and NFC clock with no typing at all': 'Sa loft reader at NFC, walang kailangang i-type',
-  'Results are provisional until the club verifies them': 'Pansamantala ang resulta hanggang ma-verify ng club', 'Pause': 'I-pause', 'Play': 'I-play',
-  'Everything a racing club needs': 'Lahat ng kailangan ng racing club',
-  'Server-timed clocking': 'Clocking na may oras ng server', 'Every clocking is stamped by the server, so results are fair.': 'Bawat clocking ay may oras mula sa server, kaya patas ang resulta.',
-  'RFID and NFC': 'RFID at NFC', "Wi-Fi and USB loft readers, or an Android phone's NFC.": 'Wi-Fi at USB na reader sa loft, o NFC ng Android phone.',
-  'Stickers and Eclock': 'Sticker at Eclock', 'Scratch codes for clubs without readers.': 'Scratch code para sa club na walang reader.',
-  'Live race day': 'Live na araw ng karera', 'Arrivals and speeds the moment birds are clocked.': 'Dating at bilis sa sandaling ma-clock ang ibon.',
-  'Show up checks': 'Show up', 'Verify clocked birds at the club before the race closes.': 'I-verify sa club ang na-clock na ibon bago magsara ang karera.',
-  'Excel and PDF': 'Excel at PDF', 'Export entries, race day and results in one click.': 'I-export ang entry, karera at resulta sa isang click.',
-  'Members and team': 'Miyembro at team', 'Accounts for admins, staff and members, with change history.': 'Account para sa admin, staff at miyembro, may kasaysayan ng pagbabago.',
-  'Many clubs': 'Maraming club', 'Each club has its own data, members and logo.': 'Bawat club ay may sariling datos, miyembro at logo.',
-  'Enter each pigeon with its RFID tag or race sticker. Only bonded birds can be entered, so every entry belongs to the right member. Joining another club\'s race too? Tick Also join and that club only has to accept it.':
-    'Ilagay ang bawat kalapati kasama ang RFID tag o sticker. Mga na-bond na ibon lang ang puwede, kaya tama ang may-ari ng bawat entry. Sasali rin sa karera ng ibang club? I-tick ang Also join at tatanggapin na lang ito ng club na iyon.',
-  "The loft RFID reader, an Android phone with NFC, or the sticker scratch code. Each clocking gets the server's time, not the phone's. No signal at the loft? The scan is saved and sent once the phone is back online.":
-    'RFID reader sa loft, Android phone na may NFC, o scratch code ng sticker. Oras ng server ang itinatala, hindi ng telepono. Walang signal sa loft? Nase-save ang scan at ipinapadala pagbalik ng internet.',
-  'No signal? The scan is saved and sent later': 'Walang signal? Nase-save ang scan at ipinapadala mamaya',
-  'Clock with no signal': 'Mag-clock kahit walang signal', 'Scans are saved on the phone and sent when it is back online.': 'Nase-save ang scan sa telepono at ipinapadala pagbalik ng internet.',
-  'Shared entries': 'Shared entries', "Enter a bird once and send it to the member's other clubs to accept.": 'Isang beses lang ilagay ang ibon at ipadala sa ibang club ng miyembro para tanggapin.',
-  'Check sticker': 'Check sticker', 'A sticker code that does not match is still saved; the club accepts or rejects it.': 'Nase-save pa rin ang sticker code na hindi tugma; ang club ang tatanggap o tatanggi.',
-  'Overall results': 'Overall na resulta', 'Points over several laps, such as Superset and Knockout, in one ranking.': 'Puntos sa ilang lap, gaya ng Superset at Knockout, sa iisang ranking.',
-  'Install AvilonX on Android to clock with NFC, even with no signal, see your history and check results. On other phones, open the site and add it to your home screen.':
-    'I-install ang AvilonX sa Android para mag-clock gamit ang NFC, kahit walang signal, makita ang kasaysayan at resulta. Sa ibang telepono, buksan ang site at idagdag sa home screen.',
-  'Clock from the loft with your phone': 'Mag-clock mula sa loft gamit ang telepono',
-  'Install AvilonX on Android to clock with NFC, see your history and check results. On other phones, open the site and add it to your home screen.': 'I-install ang AvilonX sa Android para mag-clock gamit ang NFC, makita ang kasaysayan at resulta. Sa ibang telepono, buksan ang site at idagdag sa home screen.',
-  'Download for Android': 'I-download para sa Android',
-  'Tap': 'I-tap ang', 'on your phone.': 'sa telepono mo.', 'Open': 'Buksan ang',
-  '. If asked, allow installing apps from your browser.': '. Kung tanungin, payagan ang pag-install ng app mula sa browser.',
-  'Open AvilonX and sign in with your username and password.': 'Buksan ang AvilonX at mag-sign in gamit ang username at password mo.', 'Open in the browser': 'Buksan sa browser',
-  'For clubs': 'Para sa mga club', 'Get AvilonX for your club': 'Kunin ang AvilonX para sa club mo',
-  'Tell us about your club. We will contact you to set up your club account, members and race points.': 'Sabihin sa amin ang tungkol sa club mo. Kokontakin ka namin para i-set up ang account, mga miyembro at race point.',
-  'Your own club account and logo': 'Sariling account at logo ng club', 'Help setting up members and lofts': 'Tulong sa pag-set up ng miyembro at loft', 'Works with stickers even without readers': 'Gumagana sa sticker kahit walang reader',
-  'Your name': 'Pangalan mo', 'Club name': 'Pangalan ng club', 'Mobile number': 'Numero ng mobile', 'Email (optional)': 'Email (opsyonal)', 'Message (optional)': 'Mensahe (opsyonal)',
-  'How many members, where you race…': 'Ilang miyembro, saan kayo nagkakarera…', 'Send request': 'Ipadala',
-  '© AvilonX Clocking': '© AvilonX Clocking', 'Server timestamp · Provisional results until reviewed': 'Oras mula sa server · Pansamantala ang resulta hangga\'t hindi nasusuri',
-  'clocked': 'na-clock', 'entries': 'entry', 'best m/min': 'pinakamabilis m/min', 'Released': 'Na-release', 'Practice': 'Practice',
-  'Request sent. We will contact you soon.': 'Naipadala. Kokontakin ka namin sa lalong madaling panahon.', 'Sending…': 'Ipinapadala…',
-  'Enter your name and your club\'s name.': 'Ilagay ang pangalan mo at ng club.', 'Enter a mobile number or an email so we can reach you.': 'Maglagay ng numero o email para makontak ka namin.',
+export const TL = {
+  // nav and footer
+  'Product': 'Produkto', 'Clocking': 'Clocking', 'App': 'App', 'Questions': 'Mga tanong', 'Sign in': 'Mag-sign in',
+  'Request a club account': 'Humingi ng account ng club', 'Skip to content': 'Lumaktaw sa nilalaman',
+  'Race day': 'Araw ng karera', 'Live board': 'Live na board', 'Arrivals ranked as they land': 'Nakaranggo ang dating habang lumalapag',
+  'Race entries': 'Race entries', 'Birds entered by ring or sticker': 'Ibong ipinasok ayon sa singsing o sticker',
+  'Results': 'Resulta', 'Excel, PDF and a public page': 'Excel, PDF at pampublikong pahina',
+  'Loft readers': 'Reader sa loft', 'Wi-Fi and USB RFID readers': 'Wi-Fi at USB na RFID reader',
+  'Phone NFC': 'NFC ng telepono', "The Android app reads the ring": 'Binabasa ng Android app ang singsing',
+  'Sticker codes': 'Sticker code', 'Scratch codes on any phone': 'Scratch code sa kahit anong telepono',
+  'USB sticker scanner': 'USB na sticker scanner', 'Scan stickers into Race entries': 'I-scan ang sticker papunta sa Race entries',
+  'Android app': 'Android app', 'Contact': 'Kontak', 'Club races, timed by the server.': 'Karera ng club, oras mula sa server.',
+  // hero
+  'Race clocking for pigeon racing clubs': 'Race clocking para sa mga pigeon racing club',
+  "Every arrival takes the server's time, whether a loft reader, a phone's NFC or a sticker code clocks it. Results rank by m/min as birds land.":
+    'Oras ng server ang kinukuha ng bawat dating, sa loft reader man, NFC ng telepono o sticker code. Nakaranggo ang resulta ayon sa m/min habang lumalapag ang ibon.',
+  'See race results': 'Tingnan ang resulta',
+  'Clocks at the loft with no signal and sends once back online.': 'Nakakapag-clock sa loft kahit walang signal at ipinapadala pagbalik ng internet.',
+  // race day
+  "Race day, live on the club's big screen": 'Araw ng karera, live sa malaking screen ng club',
+  'Arrivals rank by speed the moment a bird is clocked. Open one to see its distance from the release point, its flight time and whether it was shown at the club.':
+    'Nakaranggo ayon sa bilis ang dating sa sandaling ma-clock ang ibon. Buksan ang isa para makita ang layo mula sa release point, tagal ng lipad at kung naipakita na sa club.',
+  "See today's results": 'Tingnan ang resulta ngayon',
+  // clocking
+  'Clock arrivals four ways.': 'Apat na paraan ng pag-clock.', "Each one takes the server's time.": 'Oras ng server ang kinukuha ng bawat isa.',
+  'Reads the loft RFID reader': 'Binabasa ang RFID reader sa loft',
+  'A Wi-Fi or USB reader at the loft clocks the bird as it lands. Nobody types a thing.': 'Kinaka-clock ng Wi-Fi o USB reader sa loft ang ibon pagkalapag. Walang kailangang i-type.',
+  'Taps the ring with a phone': 'I-tap ang singsing sa telepono',
+  "The Android app reads the ring's tag by NFC and shows the flight time and speed on the spot.": 'Binabasa ng Android app ang tag ng singsing gamit ang NFC at agad ipinapakita ang tagal ng lipad at bilis.',
+  'Checks the sticker code': 'Sinusuri ang sticker code',
+  "Clubs without readers clock with the race sticker's scratch code on any phone. A code that does not match is kept for the club to review.":
+    'Ang club na walang reader ay nagki-clock gamit ang scratch code ng sticker sa kahit anong telepono. Ang code na hindi tugma ay itinatabi para suriin ng club.',
+  'Saves the scan with no signal': 'Sine-save ang scan kahit walang signal',
+  'No signal at the loft? The app keeps the scan with its time and sends it once the phone is back online.': 'Walang signal sa loft? Itinatabi ng app ang scan kasama ang oras nito at ipinapadala pagbalik ng internet.',
+  // questions
+  'What club officers ask before their first race on AvilonX.': 'Ang itinatanong ng mga opisyal ng club bago ang unang karera sa AvilonX.',
+  'Ask us about your club': 'Magtanong tungkol sa club mo',
+  "Can a member set their phone's clock ahead?": 'Puwede bang iabante ng miyembro ang oras ng telepono?',
+  "It changes nothing. An online clocking takes the server's time when it arrives.": 'Walang epekto. Oras ng server ang kinukuha ng online na clocking pagdating nito.',
+  'What if the loft has no signal?': 'Paano kung walang signal sa loft?',
+  "The app keeps the scan with the time it was made, within the club's limits, and marks it Offline when it is sent.": 'Itinatabi ng app ang scan kasama ang oras nito, ayon sa limitasyon ng club, at minamarkahang Offline pagkapadala.',
+  'Do we need RFID readers?': 'Kailangan ba namin ng RFID reader?',
+  'No. Clubs without readers clock with race sticker codes on any phone.': 'Hindi. Ang club na walang reader ay nagki-clock gamit ang sticker code sa kahit anong telepono.',
+  'Can anyone see the results?': 'Makikita ba ng lahat ang resulta?',
+  'Yes. Released results are public by race, with no sign-in.': 'Oo. Pampubliko ang inilabas na resulta ayon sa karera, kahit hindi naka-sign in.',
+  'Can a bird race for two clubs?': 'Puwede bang lumaban ang ibon sa dalawang club?',
+  'Yes. Tick Also join when entering it, and the other club accepts the entry.': 'Oo. I-tick ang Also join sa pag-enter, at tatanggapin ito ng kabilang club.',
+  'Which phones can clock?': 'Aling telepono ang puwedeng mag-clock?',
+  'The Android app clocks by NFC. Any other phone uses the site in its browser.': 'Nagki-clock ang Android app gamit ang NFC. Ang ibang telepono ay gumagamit ng site sa browser.',
+  // steps
+  "The club's race work in 3 steps": 'Ang trabaho ng club sa karera sa 3 hakbang',
+  'Schedule the race': 'I-iskedyul ang karera', 'Set the release point and time. Distances to every loft come from GPS.': 'Itakda ang release point at oras. Mula sa GPS ang layo sa bawat loft.',
+  'Enter the birds': 'Ipasok ang mga ibon', 'Enter each bonded bird by its RFID tag or sticker, or scan stickers with a USB scanner.': 'Ipasok ang bawat na-bond na ibon gamit ang RFID tag o sticker, o i-scan ang sticker gamit ang USB scanner.',
+  'Publish the results': 'Ilabas ang resulta', 'Rank by speed, export to Excel or PDF, and release them to the public page.': 'I-ranggo ayon sa bilis, i-export sa Excel o PDF, at ilabas sa pampublikong pahina.',
+  // app
+  'Clock from the loft with the Android app': 'Mag-clock mula sa loft gamit ang Android app',
+  'Members clock by NFC or sticker code, even with no signal, and see their history and results. Other phones open the site in the browser.':
+    'Nagki-clock ang miyembro gamit ang NFC o sticker code, kahit walang signal, at nakikita ang kasaysayan at resulta. Sa ibang telepono, buksan ang site sa browser.',
+  'Tap Download the Android app on your phone.': 'I-tap ang I-download ang Android app sa telepono mo.',
+  'Open AvilonX.apk and allow installs from your browser if asked.': 'Buksan ang AvilonX.apk at payagan ang pag-install mula sa browser kung tanungin.',
+  'Sign in with the username and password from your club.': 'Mag-sign in gamit ang username at password mula sa club mo.',
+  'Download the Android app': 'I-download ang Android app',
+  // request
+  'Tell us about your club. We contact you to set up the club account, your members and the race points.': 'Sabihin sa amin ang tungkol sa club mo. Kokontakin ka namin para i-set up ang account ng club, mga miyembro at race point.',
+  'Your own club account and logo': 'Sariling account at logo ng club', 'Help setting up members and lofts': 'Tulong sa pag-set up ng miyembro at loft',
+  'Sticker codes work without readers': 'Gumagana ang sticker code kahit walang reader',
+  'Your name': 'Pangalan mo', 'Club name': 'Pangalan ng club', 'Mobile number': 'Numero ng mobile', 'Email (optional)': 'Email (opsyonal)',
+  'Members and race points (optional)': 'Mga miyembro at race point (opsyonal)',
+  'Write your name.': 'Isulat ang pangalan mo.', "Write your club's name.": 'Isulat ang pangalan ng club.',
+  'Write a mobile number we can call or text.': 'Isulat ang numerong puwede naming tawagan o i-text.', 'Write an email address with an @.': 'Isulat ang email na may @.',
+  'Sending': 'Ipinapadala', 'Your club account request is in. We will contact you soon.': 'Natanggap na ang hiling mo. Kokontakin ka namin sa lalong madaling panahon.',
+  'Not sent: the connection failed. Your words are still here; try again.': 'Hindi naipadala: pumalya ang koneksyon. Nandito pa ang isinulat mo; subukan ulit.',
+  // close
+  "Put your club's next race on AvilonX": 'Ilagay sa AvilonX ang susunod na karera ng club mo',
+  'We contact you to set up the club, its members and its lofts.': 'Kokontakin ka namin para i-set up ang club, mga miyembro at loft.',
+  // today
+  'Racing today': 'May karera ngayon', 'birds clocked': 'ibong na-clock',
 };
 const tl = text => (getLang() === 'tl' && Object.hasOwn(TL, text) ? TL[text] : text);
 function translate(root) {
@@ -105,92 +104,46 @@ function translate(root) {
     const text = node.nodeValue.trim();
     if (text && Object.hasOwn(TL, text) && !node.parentElement.closest('[data-no-translate],script,style')) node.nodeValue = node.nodeValue.replace(text, TL[text]);
   }
-  root.querySelectorAll('[placeholder]').forEach(el => { const v = el.getAttribute('placeholder'); if (Object.hasOwn(TL, v)) el.setAttribute('placeholder', TL[v]); });
+  root.querySelectorAll('[data-sending],[data-sent],[data-failed]').forEach(el => {
+    for (const key of ['sending', 'sent', 'failed']) if (el.dataset[key] && Object.hasOwn(TL, el.dataset[key])) el.dataset[key] = TL[el.dataset[key]];
+  });
 }
 document.documentElement.lang = getLang() === 'tl' ? 'tl' : 'en';
 translate(document.body);
-document.querySelectorAll('.lp-lang [data-lang]').forEach(button => {
-  button.setAttribute('aria-pressed', String(button.dataset.lang === getLang()));
+document.querySelectorAll('[data-lang-toggle]').forEach(button => {
+  const other = getLang() === 'tl' ? 'en' : 'tl';
+  button.textContent = other === 'tl' ? 'Tagalog' : 'English';
+  button.setAttribute('aria-label', other === 'tl' ? 'Basahin sa Tagalog' : 'Read in English');
+  button.lang = other === 'tl' ? 'tl' : 'en';
   button.addEventListener('click', () => {
-    if (button.dataset.lang === getLang()) return;
-    try { localStorage.setItem(KEY, button.dataset.lang); } catch { /* storage unavailable */ }
+    try { localStorage.setItem(KEY, other); } catch { /* storage unavailable */ }
     location.reload();
   });
 });
 
-// ---- How it works: the winding line through the step dots ---------------------------
-const snake = document.querySelector('[data-snake]');
-if (snake) {
-  const svg = snake.querySelector('svg');
-  const paths = svg.querySelectorAll('path');
-  const draw = () => {
-    const box = snake.getBoundingClientRect();
-    const dots = [...snake.querySelectorAll('.lp-dot')].map(dot => {
-      const r = dot.getBoundingClientRect();
-      return [r.left + r.width / 2 - box.left, r.top + r.height / 2 - box.top];
-    });
-    if (dots.length < 2) return;
-    // Each segment swings out to one side, alternating, so the line winds like a snake.
-    const swing = Math.min(70, box.width * 0.06);
-    let d = `M${dots[0][0]} ${dots[0][1]}`;
-    for (let i = 1; i < dots.length; i++) {
-      const [x0, y0] = dots[i - 1], [x1, y1] = dots[i];
-      const side = i % 2 ? 1 : -1, bend = (y1 - y0) * 0.45;
-      d += ` C${x0 + side * swing} ${y0 + bend} ${x1 + side * swing} ${y1 - bend} ${x1} ${y1}`;
-    }
-    svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
-    paths.forEach(path => path.setAttribute('d', d));
-  };
-  new ResizeObserver(draw).observe(snake);
-  draw();
-}
-
-// ---- Racing today ---------------------------------------------------------------------
-const today = document.querySelector('[data-today]');
-if (today) {
+// ---- Racing today: one line under the hero's buttons -----------------------------------
+const todayLine = document.querySelector('[data-today-line]');
+if (todayLine) {
   rpc('public_races_today').then(races => {
     if (!Array.isArray(races) || !races.length) return;
-    const time = value => new Date(`${String(value).replace(' ', 'T')}Z`).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' });
-    today.querySelector('[data-today-list]').innerHTML = races.map(r => `<li>
-      <strong>${esc(r.race_name)}${r.is_practice ? ` <span class="tag">${esc(tl('Practice'))}</span>` : ''}</strong>
-      <span class="small">${esc(r.club_name)} · ${esc(r.release_location)} · ${esc(tl('Released'))} ${esc(time(r.release_at_utc))}</span>
-      <div class="lp-today-stats"><span><b>${Number(r.clocked)}/${Number(r.entries)}</b>${esc(tl('clocked'))}</span><span><b>${r.best_speed == null ? '—' : Number(r.best_speed).toLocaleString('en-PH', { maximumFractionDigits: 3 })}</b>${esc(tl('best m/min'))}</span></div>
-    </li>`).join('');
-    today.hidden = false;
+    const clocked = races.reduce((sum, r) => sum + Number(r.clocked || 0), 0);
+    const entries = races.reduce((sum, r) => sum + Number(r.entries || 0), 0);
+    const names = races.slice(0, 2).map(r => r.race_name).join(', ') + (races.length > 2 ? ` +${races.length - 2}` : '');
+    todayLine.textContent = `${tl('Racing today')}: ${names} · ${clocked.toLocaleString('en-PH')}/${entries.toLocaleString('en-PH')} ${tl('birds clocked')}`;
   }).catch(error => console.warn('Racing today unavailable:', error));
 }
 
 // ---- Demo video: plays while on screen (not with reduced motion); can be paused -------
 const video = document.querySelector('[data-demo]'), toggle = document.querySelector('[data-demo-toggle]');
 if (video && toggle) {
+  const PLAY = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4 2.5v9l7.5-4.5z"/></svg>';
+  const PAUSE = '<svg viewBox="0 0 14 14" aria-hidden="true"><rect x="3" y="2" width="3" height="10" rx="1"/><rect x="8" y="2" width="3" height="10" rx="1"/></svg>';
   let userPaused = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const sync = () => { const label = video.paused ? 'Play' : 'Pause'; toggle.textContent = tl(label); toggle.setAttribute('aria-label', `${tl(label)} demo`); };
+  const sync = () => { toggle.innerHTML = video.paused ? PLAY : PAUSE; toggle.setAttribute('aria-label', video.paused ? 'Play the demo' : 'Pause the demo'); };
   video.addEventListener('play', sync); video.addEventListener('pause', sync); sync();
   toggle.addEventListener('click', () => { userPaused = !video.paused; if (video.paused) video.play().catch(() => {}); else video.pause(); });
   new IntersectionObserver(([entry]) => {
     if (entry.isIntersecting && !userPaused) video.play().catch(() => {});
     else if (!entry.isIntersecting) video.pause();
   }, { threshold: 0.4 }).observe(video);
-}
-
-// ---- Get AvilonX for your club --------------------------------------------------------
-const form = document.querySelector('[data-contact-form]');
-if (form) {
-  const status = form.querySelector('[data-contact-status]');
-  const say = (text, kind) => { status.textContent = tl(text); status.className = `lp-form-status${kind ? ` is-${kind}` : ''}`; };
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
-    const f = form.elements, value = name => f[name].value.trim();
-    if (value('contact_name').length < 2 || value('club_name').length < 2) { say("Enter your name and your club's name.", 'error'); (value('contact_name').length < 2 ? f.contact_name : f.club_name).focus(); return; }
-    if (value('phone').replace(/\D/g, '').length < 7 && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value('email'))) { say('Enter a mobile number or an email so we can reach you.', 'error'); f.phone.focus(); return; }
-    const button = form.querySelector('[type="submit"]');
-    button.disabled = true; say('Sending…');
-    try {
-      if (FORMSPREE_FORM) await sendByEmail(value, f.website.value);
-      else await rpc('submit_club_request', { p_contact_name: value('contact_name'), p_club_name: value('club_name'), p_phone: value('phone'), p_email: value('email'), p_message: value('message'), p_website: f.website.value });
-      form.reset(); say('Request sent. We will contact you soon.', 'ok');
-    } catch (error) {
-      say(error.message, 'error');
-    } finally { button.disabled = false; }
-  });
 }

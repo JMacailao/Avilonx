@@ -1,0 +1,154 @@
+/* Home page (index.html): only what sits inside a visual and the design kit lacks.
+   The system (assets/system.css, layout/layout.css, motion/motion.css) sets the grid, type, buttons,
+   nav, sections and footer; this file draws the AvilonX windows and the card panels. */
+
+/* the nav logo: the client's own mark beside the name */
+.nav__logo { gap: var(--s-2); }
+.home-logo { width: 48px; height: 32px; object-fit: contain; flex: none; }
+.home-lang { background: none; border: 0; cursor: pointer; font: inherit; min-height: 44px; }
+
+/* ---------- the panels (two boxes deep: the card's words on the ground, the panel under them) */
+.panel { position: relative; overflow: hidden; height: var(--p-h, 336px); border-radius: var(--r-lg);
+         background: var(--g-alt, var(--surface)); }
+.menu-card .panel { height: auto; aspect-ratio: 16 / 9; }
+.home-panel {
+  --p-h: 300px;
+  background:
+    radial-gradient(80% 70% at 20% 0%, color-mix(in oklab, var(--ground-surface) 80%, white), transparent 70%),
+    var(--ground-bg);
+  display: grid; place-items: center; padding: var(--s-6);
+}
+#how .panel { --p-h: 300px; }
+#clocking .home-panel { --p-h: 380px; }
+.home-shot { object-position: 0 0; }
+
+/* ---------- the AvilonX window (hero, race day) */
+.aw { background: #fff; color: #16181a; border: 1px solid rgb(11 12 14 / .1); border-radius: 14px;
+      box-shadow: 0 1px 2px rgb(11 12 14 / .06), 0 24px 48px -24px rgb(11 12 14 / .35); overflow: hidden;
+      font: 400 13px/1.35 var(--font-text); }
+.aw__bar { display: flex; align-items: center; gap: var(--s-3); height: 36px; padding: 0 var(--s-4);
+           border-bottom: 1px solid rgb(11 12 14 / .08); color: #5d6470; font-size: 13px; white-space: nowrap; }
+.aw__dots { display: inline-flex; gap: 6px; }
+.aw__dots i { width: 10px; height: 10px; border-radius: 50%; background: #d4d7dd; }
+.aw__body { display: grid; grid-template-columns: 128px minmax(0, 1fr); }
+.aw__side { display: grid; align-content: start; gap: 2px; padding: var(--s-3) var(--s-2); border-right: 1px solid rgb(11 12 14 / .08);
+            background: #f6f7f9; color: #4a505a; }
+.aw__side span { display: flex; align-items: center; gap: var(--s-2); padding: 6px var(--s-2); border-radius: 8px; white-space: nowrap; }
+.aw__side i { width: 8px; height: 8px; border-radius: 2px; background: #c3c8d0; flex: none; }
+.aw__side .is-on { background: #fff; color: #16181a; font-weight: 500; box-shadow: 0 0 0 1px rgb(11 12 14 / .08); }
+.aw__side .is-on i { background: var(--p-accent); }
+.aw__main { padding: var(--s-4) var(--s-5) var(--s-4) var(--s-5); min-width: 0; }
+.hero__art .aw__main { padding-right: var(--ly-cut-room, 48px); }
+.aw__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.aw__head h4, .aw-open__head h4 { font: 500 16px/1.3 var(--font-text); margin: 0; letter-spacing: -0.01em; }
+.aw__tabs { display: flex; gap: var(--s-2); margin: var(--s-3) 0 var(--s-2); }
+.aw__tabs span { padding: 4px 10px; border-radius: 999px; color: #5d6470; border: 1px solid rgb(11 12 14 / .08); white-space: nowrap; }
+.aw__tabs .is-on { background: #16181a; border-color: #16181a; color: #fff; }
+.aw__rows { display: grid; }
+.aw-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) 76px 64px; align-items: center; gap: var(--s-3);
+          padding: 8px 0; border-top: 1px solid rgb(11 12 14 / .06); }
+.aw-row b { font-weight: 500; display: block; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.aw-row small { display: block; color: #5d6470; font-size: 13px; white-space: nowrap; }
+.aw-rank { color: #5d6470; font-variant-numeric: tabular-nums; }
+.aw .num, .aw-open .num, .aw-mini .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
+.aw-chip { justify-self: start; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px;
+           background: #eceef2; color: #3d4350; font: 500 13px/1 var(--font-text); white-space: nowrap; }
+.aw-chip--ok { background: #e3f3e8; color: #17603a; }
+.aw-chip--warn { background: #fdf0dc; color: #7a4a00; }
+.aw-chip--live { background: #e6e8fd; color: #1a25b8; }
+.aw-chip--live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-right: 6px; }
+
+/* the small card over the hero window: the clocking as it happens */
+.hero__art > .ly-piece--note { left: var(--s-6); bottom: var(--s-6); width: 300px; z-index: 2; }
+.aw-card, .aw-mini { background: #fff; color: #16181a; border-radius: 14px; padding: var(--s-4);
+                     box-shadow: 0 0 0 1px rgb(11 12 14 / .06), 0 14px 32px -18px rgb(11 12 14 / .35); font: 400 13px/1.35 var(--font-text); }
+.aw-card__row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-2); }
+.aw-card__row h5 { font: 500 14px/1.3 var(--font-text); margin: 0; }
+.aw-line { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid rgb(11 12 14 / .06); color: #3d4247; }
+.aw-line b { font-weight: 500; color: #16181a; }
+.aw-line i { width: 18px; height: 18px; border-radius: 50%; flex: none; display: grid; place-items: center;
+             background: #e3f3e8; color: #17603a; font-style: normal; font-size: 13px; font-weight: 600; }
+.aw-line i.wait { background: #fdf0dc; color: #7a4a00; }
+.aw-line > span { flex: 1 1 auto; min-width: 0; }
+.aw-line em { font-style: normal; color: #5d6470; font-family: var(--font-mono); white-space: nowrap; }
+@media (max-width: 1023px) { .hero__art > .ly-piece--note { left: var(--s-4); bottom: var(--s-4); width: 270px; } }
+@media (max-width: 639px) { .hero__art .aw-row { grid-template-columns: 20px minmax(0, 1fr) 76px; } .hero__art .aw-row > .aw-chip { display: none; } }
+
+/* ---------- race day: the app window across the wrap (sections-library app-frame) */
+.home-intro { margin: 0; }
+#raceday .grid > h2 { margin: 0; }
+.app { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); margin-top: var(--s-7);
+       background: #fff; border: 1px solid rgb(11 12 14 / .1); border-radius: 16px; overflow: hidden;
+       box-shadow: 0 1px 2px rgb(11 12 14 / .06), 0 24px 48px -28px rgb(11 12 14 / .3); position: relative; }
+.app > .app__pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.app > .app__pane + .app__pane { border-left: 1px solid rgb(11 12 14 / .08); }
+.app > .app__pane::after { content: ""; position: absolute; inset: auto 0 0 0; height: 64px; background: linear-gradient(transparent, #fff); pointer-events: none; }
+.aw--flat { border: 0; border-radius: 0; box-shadow: none; }
+.app .aw__body { grid-template-columns: 120px minmax(0, 1fr); }
+.app .aw-row { grid-template-columns: 24px minmax(0, 1fr) 76px; }
+.app .aw-row.is-open { background: #f0f1fe; box-shadow: inset 3px 0 0 var(--p-accent); margin: 0 calc(-1 * var(--s-3)); padding-inline: var(--s-3); }
+.aw-open { padding: var(--s-6) var(--s-7); color: #16181a; font: 400 14px/1.45 var(--font-text); }
+.aw-open__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-4); }
+.aw-open__head small, .aw-facts dt, .aw-open__speed small, .aw-live small, .aw-live__row small, .aw-field small { display: block; color: #5d6470; font-size: 13px; }
+.aw-open__head h4 { font-family: var(--font-mono); font-size: 20px; }
+.aw-open__speed { display: flex; align-items: baseline; gap: var(--s-2); margin: var(--s-5) 0; }
+.aw-open__speed .num { font-size: 44px; line-height: 1; letter-spacing: -0.02em; text-align: left; }
+.aw-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-4); margin: 0 0 var(--s-5);
+            padding: var(--s-4) 0; border-block: 1px solid rgb(11 12 14 / .08); }
+.aw-facts dd { margin: 0; font-family: var(--font-mono); font-size: 15px; }
+.aw-log .aw-line { font-size: 14px; padding: 10px 0; }
+@media (min-width: 1024px) and (max-width: 1279px) { .app { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); } .app .aw__side { display: none; } .app .aw__body { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1023px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .app > .app__pane--list { max-height: 252px; }
+  .app > .app__pane--list::after { display: none; }
+  .app .aw__side { display: none; }
+  .app .aw__body { grid-template-columns: minmax(0, 1fr); }
+  .app > .app__pane + .app__pane { border-left: 0; border-top: 1px solid rgb(11 12 14 / .08); }
+  .aw-open { padding: var(--s-5); }
+}
+@media (max-width: 639px) {
+  .app { grid-template-rows: minmax(0, 1fr); }
+  .app > .app__pane--list { display: none; }
+  .app > .app__pane + .app__pane { border-top: 0; }
+  .aw-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .aw-open__speed .num { font-size: 36px; }
+}
+
+/* ---------- clocking: the four card panels */
+.aw-mini { width: min(100%, 380px); }
+.aw-live { margin: var(--s-3) 0; }
+.aw-live .num { display: block; font-size: 40px; line-height: 1.1; text-align: left; letter-spacing: -0.02em; }
+.aw-live__row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4); padding-top: var(--s-3); border-top: 1px solid rgb(11 12 14 / .06); }
+.aw-live__row b { font-weight: 500; font-family: var(--font-mono); font-size: 14px; }
+.aw-field__box { display: block; margin: 6px 0 var(--s-3); padding: 10px 12px; border: 1px solid rgb(11 12 14 / .18); border-radius: 10px;
+                 font: 500 18px/1.2 var(--font-mono); letter-spacing: .08em; }
+.aw-btn { margin-top: var(--s-3); display: grid; place-items: center; height: 40px; border-radius: 10px; background: var(--p-accent); color: #fff; font-weight: 500; }
+@media (max-width: 639px) { #clocking .home-panel { --p-h: 240px; padding: var(--s-4); } .aw-live .num { font-size: 32px; } }
+
+/* ---------- the Android app: two phones on the lit ground */
+.home-install { margin-bottom: 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: var(--s-3); }
+.home-install li { counter-increment: step; display: grid; grid-template-columns: 28px 1fr; gap: var(--s-3); align-items: start; }
+.home-install li::before { content: counter(step); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+                           border: 1px solid var(--line-strong); font: 500 13px/1 var(--font-text); font-variant-numeric: tabular-nums; }
+.home-phones { --ratio: 0px; height: 100%; min-height: 0; gap: var(--s-6); padding: var(--s-7); align-items: center; }
+.home-phone { position: relative; width: min(42%, 260px); aspect-ratio: 390 / 760; border-radius: 32px; overflow: hidden;
+              background: #0b0c0e; border: 8px solid #0b0c0e; box-shadow: 0 30px 60px -30px rgb(11 12 14 / .5); flex: none; }
+.home-phone video, .home-phone img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: 24px; }
+.home-phone--back { width: min(36%, 220px); }
+.home-phone .loop-pause { position: absolute; right: 12px; bottom: 12px; }
+@media (max-width: 1023px) { .home-phones { height: auto; min-height: 420px; } }
+@media (max-width: 639px) { .home-phones { min-height: 0; padding: var(--s-5); gap: var(--s-4); } .home-phone { border-radius: 24px; border-width: 6px; } .home-phone video, .home-phone img { border-radius: 18px; } }
+
+/* ---------- the club request form */
+.home-form { background: var(--g-alt, var(--surface)); border-radius: var(--r-lg); padding: var(--s-7); align-content: start; }
+.home-form .field :is(input, textarea) { background: var(--p-bg); }
+.home-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+@media (max-width: 639px) { .home-form { padding: var(--s-5); } }
+
+/* splits: the text column and the visual top-aligned, side by side from 1024 */
+@media (max-width: 1023px) {
+  #faq .grid > *, #app .grid > *, #request .grid > *, #raceday .grid > :is(h2, p) { grid-column: 1 / -1; }
+  #faq .faq, #app .home-phones, #request .home-form { margin-top: var(--s-6); }
+  #raceday .home-intro { margin-top: var(--s-4); }
+}
