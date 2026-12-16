@@ -197,8 +197,16 @@ const ACCOUNTS = { superadmin: ['super', 'superpass1', 'team'], admin: ['admin',
         if (!/Also in: Other Club · Lipa Derby/.test(body) || !/Clocked/.test(body) || !/00000901/.test(body)) failures.push(`${name}: my birds in the race (${body})`);
         // No club picker: the races of all my clubs show, each with its club.
         if (await page.locator('[data-race-club]').count()) failures.push(`${name}: the My races club picker still shows`);
+        // Main club first: only Mayma Club (the club of the login) until "Show all my clubs".
+        const mainLines = await page.locator('[data-race] summary').allInnerTexts().catch(() => []);
+        if (!mainLines.length || mainLines.some(t => /Other Club/.test(t))) failures.push(`${name}: My races should open on the main club only (${mainLines.length})`);
+        // (dispatchEvent: a clocked-result popup may be open over the page)
+        await page.locator('[data-club-toggle]').dispatchEvent('click', null, { timeout: 5000 }).catch(() => failures.push(`${name}: no "Show all my clubs" button`));
+        await page.waitForFunction(() => /Show only/.test(document.querySelector('[data-club-toggle]')?.textContent || ''), null, { timeout: 8000 }).catch(() => {});
         const lines = await page.locator('[data-race] summary').allInnerTexts().catch(() => []);
-        if (!lines.some(t => /Mayma Club/.test(t)) || !lines.some(t => /Other Club/.test(t))) failures.push(`${name}: My races should list the races of all my clubs (${lines.length})`);
+        if (!lines.some(t => /Mayma Club/.test(t)) || !lines.some(t => /Other Club/.test(t))) failures.push(`${name}: "Show all my clubs" should list the races of all my clubs (${lines.length})`);
+        await page.locator('[data-club-toggle]').dispatchEvent('click', null, { timeout: 5000 }).catch(() => {});
+        await page.waitForTimeout(1500);
       }
       // Results: my results, one section per club (never two clubs in one table).
       // Clocking history: Check sticker sends with the club's decision (tests/api.cjs).

@@ -26,14 +26,21 @@ String? _anyCode(String? text) {
 /// The orange frame inside the box (also the scan window when frameOnly).
 const scanFrameInsets = EdgeInsets.fromLTRB(46, 30, 46, 40);
 
+/// The frame in a box with an overlay: 128 from the top, 118 from the bottom, 20% from each side (as the website).
+Rect overlayFrame(Size box) => Rect.fromLTRB(box.width * .2, 128, box.width * .8, box.height - 118);
+
 class StickerScanBox extends StatefulWidget {
-  const StickerScanBox({super.key, required this.onCode, this.height = 210, this.accept = _anyCode, this.frameOnly = false, this.skippedHint = 'Only the code is read. Aim the frame at it.'});
+  const StickerScanBox({super.key, required this.onCode, this.height = 210, this.accept = _anyCode, this.frameOnly = false, this.skippedHint = 'Only the code is read. Aim the frame at it.', this.overlay});
   final ValueChanged<String> onCode;
   final double height;
   /// The code to take from what the camera read, or null to skip it and keep scanning.
   final String? Function(String? text) accept;
   final bool frameOnly;
   final String skippedHint;
+  /// Shown over the box (the live race on member Clocking, like the website's
+  /// has-overlay): the box grows to 400 and the frame sits between the overlay's
+  /// top and bottom lines.
+  final Widget? overlay;
 
   @override
   State<StickerScanBox> createState() => StickerScanBoxState();
@@ -88,6 +95,7 @@ class StickerScanBoxState extends State<StickerScanBox> {
   Widget build(BuildContext context) {
     final camera = _camera;
     final scanning = state == ScanBoxState.scanning && camera != null;
+    final over = widget.overlay != null;
     final hint = switch (state) {
       ScanBoxState.idle => 'Tap to scan the sticker',
       ScanBoxState.scanning => _skipped ? widget.skippedHint : "Point the camera at the sticker's clocking code",
@@ -98,30 +106,43 @@ class StickerScanBoxState extends State<StickerScanBox> {
       label: hint,
       child: GestureDetector(
         onTap: scanning ? null : start,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(18),
-          child: Container(
-            key: const Key('scan-box'),
-            height: widget.height,
-            decoration: const BoxDecoration(gradient: RadialGradient(colors: [Color(0xFF3A4552), Color(0xFF11161C)], radius: 1.1)),
-            child: Stack(fit: StackFit.expand, children: [
+        child: Container(
+          decoration: over
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AvColors.ink, width: 3),
+                  boxShadow: const [BoxShadow(color: AvColors.ink, offset: Offset(5, 5))],
+                )
+              : null,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(over ? 15 : 18),
+            child: Container(
+              key: const Key('scan-box'),
+              height: over ? 400 : widget.height,
+              decoration: BoxDecoration(
+                  gradient: over
+                      ? const RadialGradient(center: Alignment(.4, -1), radius: 1.4, colors: [Color(0xFF1D3A7A), AvColors.navy])
+                      : const RadialGradient(colors: [Color(0xFF3A4552), Color(0xFF11161C)], radius: 1.1)),
+              child: LayoutBuilder(builder: (context, box) {
+                final frame = over ? overlayFrame(box.biggest) : scanFrameInsets.deflateRect(Offset.zero & box.biggest);
+                return Stack(fit: StackFit.expand, children: [
               if (scanning)
-                LayoutBuilder(
-                  builder: (context, box) => MobileScanner(
-                    controller: camera,
-                    onDetect: _found,
-                    scanWindow: widget.frameOnly ? scanFrameInsets.deflateRect(Offset.zero & box.biggest) : null,
-                  ),
+                MobileScanner(
+                  controller: camera,
+                  onDetect: _found,
+                  scanWindow: widget.frameOnly ? frame : null,
                 ),
-              const Padding(padding: scanFrameInsets, child: CustomPaint(painter: _CornersPainter())),
+              if (over) Positioned.fill(child: IgnorePointer(child: widget.overlay!)),
+              Positioned.fromRect(rect: frame, child: const CustomPaint(painter: _CornersPainter())),
               if (!scanning)
-                Center(
-                  child: Icon(state == ScanBoxState.read ? Icons.check_circle_outline : Icons.qr_code_scanner,
-                      color: Colors.white.withValues(alpha: .85), size: 56),
+                Positioned.fromRect(
+                  rect: frame,
+                  child: Center(child: Icon(state == ScanBoxState.read ? Icons.check_circle_outline : Icons.qr_code_scanner,
+                      color: Colors.white.withValues(alpha: .85), size: over ? 48 : 56)),
                 ),
               if (scanning)
                 Positioned(
-                  top: 10,
+                  top: over ? frame.top - 6 : 10,
                   right: 10,
                   child: Material(
                     color: Colors.black54,
@@ -145,7 +166,7 @@ class StickerScanBoxState extends State<StickerScanBox> {
                 ),
               if (scanning)
                 Positioned(
-                  top: 10,
+                  top: over ? frame.top - 6 : 10,
                   left: 10,
                   child: IconButton(
                     tooltip: 'Stop the camera',
@@ -157,10 +178,12 @@ class StickerScanBoxState extends State<StickerScanBox> {
               Positioned(
                 left: 8,
                 right: 8,
-                bottom: 10,
-                child: Text(hint, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+                bottom: over ? 88 : 10,
+                child: Text(hint, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600, shadows: [Shadow(color: Color(0xCC000000), blurRadius: 3)])),
               ),
-            ]),
+            ]);
+              }),
+            ),
           ),
         ),
       ),

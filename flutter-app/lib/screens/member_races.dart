@@ -8,8 +8,11 @@ import '../theme.dart';
 import '../widgets/common.dart';
 
 class MemberRacesList extends StatefulWidget {
-  const MemberRacesList({super.key, required this.data});
+  const MemberRacesList({super.key, required this.data, this.mainClubId, this.showAll = true});
   final Map<String, dynamic> data;
+  /// Main club first: only this club's races unless [showAll].
+  final int? mainClubId;
+  final bool showAll;
 
   @override
   State<MemberRacesList> createState() => _MemberRacesListState();
@@ -19,8 +22,9 @@ class _MemberRacesListState extends State<MemberRacesList> {
   @override
   Widget build(BuildContext context) {
     final days = List<Map<String, dynamic>>.from(widget.data['same_day'] as List? ?? const []);
-    // No club picker: every race of all my clubs (the club is in each line).
-    final races = List<Map<String, dynamic>>.from(widget.data['races'] as List? ?? const []);
+    // Main club first; "Show all my clubs" (on My races) adds the others. The club is in each line.
+    final every = List<Map<String, dynamic>>.from(widget.data['races'] as List? ?? const []);
+    final races = widget.showAll ? every : filterRaces(every, widget.mainClubId);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (final (i, d) in days.indexed) Padding(padding: const EdgeInsets.only(bottom: 8), child: Note(sameDayText(d), kind: NoteKind.warn, key: Key('same-day-$i'))),
       if (races.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('No races in your clubs right now.', style: TextStyle(color: AvColors.muted))),

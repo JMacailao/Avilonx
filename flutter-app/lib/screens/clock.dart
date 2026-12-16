@@ -235,7 +235,7 @@ class _ClockScreenState extends State<ClockScreen> {
               ? 'Checking your open races…'
               : races.isEmpty
                   ? 'No race of yours is open right now.'
-                  : 'Open now: ${races.map((r) => r['name']).join(', ')}. Pick the race, or leave Any open race: the race is found from the sticker.';
+                  : 'Starts on your club\'s latest race. With “Any open race”, the race is found from the sticker.';
           return Text(text, style: const TextStyle(color: AvColors.muted));
         },
       );
@@ -244,10 +244,9 @@ class _ClockScreenState extends State<ClockScreen> {
         title: 'Clock with sticker scratch code',
         icon: Icons.qr_code_2,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _raceDropdown(const Key('sticker-race')),
-          const SizedBox(height: 14),
-          _raceLive(),
-          StickerScanBox(onCode: _codeRead, accept: sixDigitCode, frameOnly: true, skippedHint: 'Only the 6-digit scratch code is read. Aim the frame at it.'),
+          // Same as the website: the live race inside the camera box, then the
+          // scratch code and SEND, then the race picker.
+          _scanWithRace(),
           const SizedBox(height: 16),
           const Text('Scratch code', style: TextStyle(fontWeight: FontWeight.w700)),
           CodeSendRow(
@@ -266,6 +265,8 @@ class _ClockScreenState extends State<ClockScreen> {
                   }),
           ),
           if (_last != null) ...[const SizedBox(height: 14), _stickerResult(_last!), ..._checkOffer(_last!)],
+          const SizedBox(height: 14),
+          _raceDropdown(const Key('sticker-race')),
           const SizedBox(height: 12),
           _openRaces(),
         ]),
@@ -301,6 +302,30 @@ class _ClockScreenState extends State<ClockScreen> {
       more: scanMoreLines(d),
     );
   }
+
+  /// The camera box with the live race over it (no race: the plain box).
+  Widget _scanWithRace() => FutureBuilder<List<Map<String, dynamic>>>(
+        future: _races,
+        builder: (context, snap) {
+          final races = snap.data ?? const <Map<String, dynamic>>[];
+          final race = races.where((r) => r['id'] == _raceId).firstOrNull ?? latestRace(races);
+          final mine = race == null ? null : _entries.where((e) => e['race_id'] == race['id'] && ((e['distance_m'] as num?) ?? 0) > 0).firstOrNull;
+          return StickerScanBox(
+            onCode: _codeRead,
+            accept: sixDigitCode,
+            frameOnly: true,
+            skippedHint: 'Only the 6-digit scratch code is read. Aim the frame at it.',
+            overlay: race == null
+                ? null
+                : RaceLive(race: {
+                    ...race,
+                    // "Cat Race · Mayma Club", as the website.
+                    if (widget.club != null && (race['club_id'] as num?)?.toInt() == widget.profile.clubId) 'name': '${race['name']} · ${widget.club}',
+                    'distance_m': mine?['distance_m'] ?? race['distance_m'],
+                  }, camera: true),
+          );
+        },
+      );
 
   /// The live race display: the race picked, or with "Any open race" my latest one; my entry's distance.
   Widget _raceLive() => FutureBuilder<List<Map<String, dynamic>>>(
