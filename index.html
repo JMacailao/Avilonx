@@ -1,421 +1,214 @@
 <!doctype html>
-<html lang="en" data-type="software" data-radius="soft" data-ground="sage" data-buttons="tonal" data-motion>
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>AvilonX: race clocking for pigeon racing clubs</title>
-<meta name="description" content="Schedule races, enter birds, clock arrivals by loft reader, phone NFC or sticker code on the server's time, and publish results ranked in m/min.">
-<meta name="site-kind" content="software">
-<meta name="page-type" content="software">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#00345f">
+<title>AvilonX · Race clocking</title>
+<meta name="description" content="AvilonX runs your pigeon racing club: race schedules, bird registration, server-timed clocking by RFID, NFC or sticker, live race day, show up checks and results.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="AvilonX">
-<meta property="og:title" content="AvilonX: race clocking for pigeon racing clubs">
-<meta property="og:description" content="Clock arrivals by loft reader, phone NFC or sticker code on the server's time, follow race day live and publish results.">
+<meta property="og:title" content="AvilonX · Every race, accounted for.">
+<meta property="og:description" content="Pigeon racing club system: race schedules, server-timed clocking by RFID, NFC or sticker, live race day and results.">
 <meta property="og:url" content="https://www.avilonx.site/">
-<meta property="og:image" content="https://www.avilonx.site/assets/images/share.jpg">
-<meta property="og:image:width" content="1440">
-<meta property="og:image:height" content="900">
-<meta property="og:image:alt" content="AvilonX race day window with live arrivals ranked by speed">
+<meta property="og:image" content="https://www.avilonx.site/assets/images/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="AvilonX race day board and member app">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="canonical" href="https://www.avilonx.site/">
 <link rel="icon" type="image/png" href="assets/images/clocking-logo.png">
-<meta name="theme-color" content="#eef0f3">
+<link rel="stylesheet" href="assets/css/app.css"><link rel="stylesheet" href="assets/css/neo.css">
+<link rel="stylesheet" href="assets/css/landing.css">
 <link rel="manifest" href="manifest.webmanifest">
 <script>/* The app shows only www.avilonx.site in the address bar: Refresh, Back and Forward return to the page of that history entry. */try{var p=(history.state&&history.state.path)||sessionStorage.getItem('avilonx.route');if(p&&/^pages\/[a-z0-9\/-]+\/index\.html$/.test(p))location.replace(p);}catch(e){}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/system.css">
-<link rel="stylesheet" href="assets/motion/motion.css">
-<link rel="stylesheet" href="assets/layout/layout.css">
-<style>
-:root {
-  --p-bg: #eef0f3; --p-surface: #e2e5ea; --p-ink: #0b0c0e; --p-muted: #5d6470;
-  --p-accent: #1f2de6; --p-accent-ink: #ffffff; --p-action: #1f2de6; --p-action-ink: #ffffff;
-  --p-inv-bg: #0b0c0e; --p-inv-surface: #17181a; --p-inv-ink: #eef0f3; --p-inv-muted: #8e8f92;
-  --p-inv-accent: #eef0f3; --p-inv-accent-ink: #0b0c0e; --p-inv-action: #eef0f3; --p-inv-action-ink: #0b0c0e;
-  --font-display: "Manrope", system-ui, sans-serif;
-  --font-text: "Manrope", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  --display-weight: 500;
-  --display-tracking: -0.035em;
-  --display-tracking-xl: -0.045em;
-  --ly-scale: 0.97;
-}
-</style>
-<link rel="stylesheet" href="assets/css/home.css">
-<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
-<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
-<link rel="modulepreload" href="assets/moments/moments.js">
-<link rel="modulepreload" href="assets/moments/lib.js">
-<link rel="modulepreload" href="assets/moments/cursor-spotlight/moment.js">
-<link rel="modulepreload" href="assets/moments/line-carries-colour/moment.js">
 <script defer src="assets/js/pwa.js"></script>
+<script type="module" src="assets/js/landing.js"></script>
 </head>
-<body>
-<!-- type: software
-     deal: hero collage, nav nav-mega, close close-type, footer footer-statement, rhythm surface-pairs,
-           buttons tonal, mark: the client's logo, ground sage, palette cool-grey-cobalt, type manrope
-     moments: cursor-spotlight (the hero frame), line-carries-colour (#app, the surface band) -->
-<header class="nav">
-  <div class="wrap nav__bar">
-    <a class="skip-link" href="#top">Skip to content</a>
-    <a class="nav__logo" href="#top"><img class="home-logo" src="assets/images/clocking-logo.png" alt="" width="48" height="32">AvilonX</a>
-    <nav class="nav__links" aria-label="Main">
-      <div class="nav__item">
-        <a class="nav__link" href="#raceday">Product <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-        <div class="nav__menu">
-          <div class="wrap grid">
-            <div class="menu-col span-3">
-              <p class="t-label">Race day</p>
-              <a href="#raceday">Live board<span>Arrivals ranked as they land</span></a>
-              <a href="#how">Race entries<span>Birds entered by ring or sticker</span></a>
-              <a href="#how">Results<span>Excel, PDF and a public page</span></a>
-            </div>
-            <div class="menu-col span-3">
-              <p class="t-label">Clocking</p>
-              <a href="#clocking">Loft readers<span>Wi-Fi and USB RFID readers</span></a>
-              <a href="#clocking">Phone NFC<span>The Android app reads the ring</span></a>
-              <a href="#clocking">Sticker codes<span>Scratch codes on any phone</span></a>
-            </div>
-            <a class="menu-card span-3 start-10" href="#how">
-              <div class="panel"><img class="frame__img" src="assets/images/landing/entries-840.webp" alt="Race entries page with sticker and RFID entries" loading="lazy"></div>
-              <span class="t-card">USB sticker scanner</span>
-              <span class="t-small muted">Scan stickers into Race entries</span>
-            </a>
-          </div>
-        </div>
-      </div>
-      <div class="nav__item"><a class="nav__link" href="#clocking">Clocking</a></div>
-      <div class="nav__item"><a class="nav__link" href="#app">App</a></div>
-      <div class="nav__item"><a class="nav__link" href="#faq">Questions</a></div>
-    </nav>
-    <div class="nav__actions">
-      <button class="nav__link home-lang" type="button" data-lang-toggle data-no-translate aria-label="Basahin sa Tagalog">Tagalog</button>
-      <a class="nav__link" href="pages/login/index.html">Sign in</a>
-      <a class="btn btn--primary" href="#request">Request a club account</a>
-    </div>
-    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
-      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-    </button>
-  </div>
+<body class="lp">
+<header class="lp-header">
+ <div class="lp-container lp-header-row">
+  <a class="brand" href="index.html"><span class="brand-bird"><img class="brand-logo" src="assets/images/clocking-logo.png" alt="AvilonX pigeon clock logo" width="72" height="48"><img class="brand-wing" src="assets/images/clocking-logo.png" alt="" aria-hidden="true"></span><span>AvilonX<span class="brand-sub">RACE CLOCKING</span></span></a>
+  <nav class="lp-nav" aria-label="Page sections"><a href="#how">How it works</a><a href="#features">Features</a><a href="#app">Android app</a><a href="#contact">Contact</a></nav>
+  <div class="lp-lang" role="group" aria-label="Language" data-no-translate><button type="button" data-lang="en" aria-pressed="true">EN</button><button type="button" data-lang="tl" aria-pressed="false">TL</button></div>
+  <a class="button primary lp-signin" href="pages/login/index.html">Sign in</a>
+ </div>
 </header>
 
-<main id="top">
-  <section class="hero hero--collage" data-enter aria-labelledby="hero-h">
-    <div class="wrap"><div class="hero-text grid hero__grid">
-      <div class="hero__text span-5">
-        <h1 id="hero-h">Race clocking for pigeon racing clubs</h1>
-        <p class="hero__lead">Every arrival takes the server's time, from a loft reader, a phone's NFC or a sticker code. Results rank by m/min in the Android app or any browser.</p>
-        <div class="btn-row"><a class="btn btn--primary" href="#request">Request a club account<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="pages/login/index.html">See race results</a></div>
-        <p class="hero__proof" data-today-line>Clocks at the loft with no signal and sends once back online.</p>
-      </div>
-      <div class="hero__art span-6 start-7" role="img" aria-label="AvilonX race day window: arrivals ranked by speed, and a sticker clocking for ring PHA 2026 11524 placed third" data-moment="cursor-spotlight" data-moment-opts='{"rest": [0.7, 0.3], "radius": 420}'>
-        <div class="ly-piece ly-piece--main aw ui" aria-hidden="true">
-          <div class="aw__bar"><span class="aw__dots"><i></i><i></i><i></i></span><span>AvilonX · Batangas Racing Club</span></div>
-          <div class="aw__body">
-            <div class="aw__side">
-              <span><i></i>Races</span><span><i></i>Entries</span><span class="is-on"><i></i>Race day</span><span><i></i>Show up</span><span><i></i>Results</span>
-            </div>
-            <div class="aw__main">
-              <div class="aw__head"><b class="aw-title">Lipa release</b><span class="aw-chip aw-chip--live">Live</span></div>
-              <div class="aw__tabs"><span class="is-on">Arrivals 38</span><span>Readers 6</span><span>Show up 12</span></div>
-              <div class="aw__rows">
-                <div class="aw-row"><span class="aw-rank">1</span><div><b>R. Santos</b><small>PHA 2026 41207</small></div><span class="num">1,389.407</span><span class="aw-chip aw-chip--ok">Shown</span></div>
-                <div class="aw-row"><span class="aw-rank">2</span><div><b>M. Dela Cruz</b><small>PHA 2026 30118</small></div><span class="num">1,383.353</span><span class="aw-chip aw-chip--ok">Shown</span></div>
-                <div class="aw-row"><span class="aw-rank">3</span><div><b>J. Reyes</b><small>PHA 2026 11524</small></div><span class="num">1,362.920</span><span class="aw-chip">Clocked</span></div>
-                <div class="aw-row"><span class="aw-rank">4</span><div><b>A. Villanueva</b><small>PHA 2026 27731</small></div><span class="num">1,346.056</span><span class="aw-chip">Clocked</span></div>
-                <div class="aw-row"><span class="aw-rank">5</span><div><b>L. Bautista</b><small>PHA 2026 50902</small></div><span class="num">1,338.053</span><span class="aw-chip aw-chip--warn">Offline</span></div>
-                <div class="aw-row"><span class="aw-rank">6</span><div><b>C. Ramos</b><small>PHA 2026 18840</small></div><span class="num">1,320.993</span><span class="aw-chip">Clocked</span></div>
-                <div class="aw-row"><span class="aw-rank">7</span><div><b>E. Garcia</b><small>PHA 2026 33017</small></div><span class="num">1,317.939</span><span class="aw-chip">Clocked</span></div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="ly-piece ly-piece--note aw-card" aria-hidden="true" data-ly-steps="700">
-          <div class="aw-card__row"><b class="aw-title aw-title--sm">Ring PHA 2026 11524</b><span class="aw-chip aw-chip--ok" data-step data-step-at="4">3rd</span></div>
-          <div class="aw-line" data-step><i>✓</i><span>Sticker code <b>K7Q 4M2</b> matches</span></div>
-          <div class="aw-line" data-step><i>✓</i><span>Server time <b>08:45:50</b></span></div>
-          <div class="aw-line" data-step><i>✓</i><span>Flight 2:15:50, <b>1,362.920 m/min</b></span></div>
-        </div>
-      </div>
-    </div></div>
-  </section>
-
-  <section class="section" id="raceday" aria-labelledby="raceday-h">
-    <div class="wrap">
-      <div class="grid">
-        <h2 class="span-5" id="raceday-h">Race day, live on the club's big screen</h2>
-        <p class="span-6 start-7 home-intro">Arrivals rank by speed the moment a bird is clocked. Open one to see its distance from the release point, its flight time and whether it was shown at the club. <a class="link" href="pages/login/index.html">See today's results</a></p>
-      </div>
-      <div class="ui app fill" data-ui-pause-host>
-        <div class="app__pane app__pane--list">
-          <div class="aw aw--flat" role="img" aria-label="Race day arrivals list, ranked by speed">
-            <div class="aw__bar"><span class="aw__dots"><i></i><i></i><i></i></span><span>Race day · Lipa release · 06:30</span></div>
-            <div class="aw__body">
-              <div class="aw__side">
-                <span><i></i>Races</span><span><i></i>Entries</span><span class="is-on"><i></i>Race day</span><span><i></i>Show up</span><span><i></i>Results</span><span><i></i>Members</span>
-              </div>
-              <div class="aw__main">
-                <div class="aw__tabs"><span class="is-on">Arrivals 38</span><span>Readers 6</span></div>
-                <div class="aw__rows">
-                  <div class="aw-row is-open"><span class="aw-rank">1</span><div><b>R. Santos</b><small>PHA 2026 41207 · 08:41:17</small></div><span class="num">1,389.407</span></div>
-                  <div class="aw-row"><span class="aw-rank">2</span><div><b>M. Dela Cruz</b><small>PHA 2026 30118 · 08:40:02</small></div><span class="num">1,383.353</span></div>
-                  <div class="aw-row"><span class="aw-rank">3</span><div><b>J. Reyes</b><small>PHA 2026 11524 · 08:45:50</small></div><span class="num">1,362.920</span></div>
-                  <div class="aw-row"><span class="aw-rank">4</span><div><b>A. Villanueva</b><small>PHA 2026 27731 · 08:44:31</small></div><span class="num">1,346.056</span></div>
-                  <div class="aw-row"><span class="aw-rank">5</span><div><b>L. Bautista</b><small>PHA 2026 50902 · 08:47:09</small></div><span class="num">1,338.053</span></div>
-                  <div class="aw-row"><span class="aw-rank">6</span><div><b>C. Ramos</b><small>PHA 2026 18840 · 08:44:58</small></div><span class="num">1,320.993</span></div>
-                  <div class="aw-row"><span class="aw-rank">7</span><div><b>E. Garcia</b><small>PHA 2026 33017 · 08:50:12</small></div><span class="num">1,317.939</span></div>
-                  <div class="aw-row"><span class="aw-rank">8</span><div><b>P. Mendoza</b><small>PHA 2026 42286 · 08:48:03</small></div><span class="num">1,307.070</span></div>
-                  <div class="aw-row"><span class="aw-rank">9</span><div><b>D. Navarro</b><small>PHA 2026 19963 · 08:51:44</small></div><span class="num">1,291.143</span></div>
-                  <div class="aw-row"><span class="aw-rank">10</span><div><b>G. Aquino</b><small>PHA 2026 26475 · 08:50:27</small></div><span class="num">1,275.329</span></div>
-                  <div class="aw-row"><span class="aw-rank">11</span><div><b>T. Castillo</b><small>PHA 2026 31158 · 08:56:39</small></div><span class="num">1,270.385</span></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="app__pane app__pane--open">
-          <div class="aw-open" data-ly-steps="900" role="img" aria-label="Ring PHA 2026 41207: first at 1,389.407 metres a minute, clocked by the loft reader and verified at show up">
-            <div class="aw-open__head">
-              <div><small>1st · R. Santos loft</small><b class="aw-title">PHA 2026 41207</b></div>
-              <span class="aw-chip aw-chip--ok" data-step data-step-at="3">Verified</span>
-            </div>
-            <div class="aw-open__speed"><span class="num">1,389.407</span><small>m/min</small></div>
-            <dl class="aw-facts">
-              <div><dt>Distance</dt><dd>182.406 km</dd></div>
-              <div><dt>Released</dt><dd>06:30:00</dd></div>
-              <div><dt>Arrived</dt><dd>08:41:17</dd></div>
-              <div><dt>Flight</dt><dd>2:11:17</dd></div>
-            </dl>
-            <div class="aw-log">
-              <div class="aw-line" data-step><i>✓</i><span>Clocked by the <b>loft RFID reader</b> at 08:41:17</span></div>
-              <div class="aw-line" data-step><i>✓</i><span>Server time kept, phone clock ignored</span></div>
-              <div class="aw-line" data-step><i>✓</i><span>Shown at the club, tag tapped at <b>09:12</b></span></div>
-              <div class="aw-line"><i>✓</i><span>Ranked 1st of 38 arrivals</span></div>
-              <div class="aw-line"><i>✓</i><span>Released to the public results page</span></div>
-              <div class="aw-line"><i>✓</i><span>Entered with RFID tag <b>E200 3412 0451</b></span></div>
-              <div class="aw-line"><i>✓</i><span>Distance worked out from the loft’s GPS point</span></div>
-              <div class="aw-line"><i>✓</i><span>Exported to Excel and PDF with the race sheet</span></div>
-            </div>
-          </div>
-        </div>
-      </div>
+<main>
+ <section class="lp-hero">
+  <div class="lp-container lp-hero-grid">
+   <div class="lp-hero-copy">
+    <span class="lp-pill"><i class="live-dot"></i> Pigeon racing club system</span>
+    <h1>Every race,<br><em>accounted for.</em></h1>
+    <p>Schedule races, register birds, clock arrivals by RFID, NFC or sticker, and publish results. One system for the club team and every member, timed by the server.</p>
+    <div class="lp-cta">
+     <a class="button primary lp-big" href="pages/login/index.html">Sign in to the clocking app <span aria-hidden="true">→</span></a>
+     <a class="button secondary lp-big" href="pages/login/index.html">See public race results</a>
     </div>
-  </section>
+    <ul class="lp-proof">
+     <li><strong>Server time</strong><span>No phone clock tricks</span></li>
+     <li><strong>3 ways</strong><span>RFID, NFC, sticker</span></li>
+     <li><strong>Live</strong><span>Race day board</span></li>
+    </ul>
+   </div>
+   <div class="lp-hero-media">
+    <figure class="lp-browser">
+     <div class="lp-browser-bar" aria-hidden="true"><i></i><i></i><i></i><span>avilonx.site</span></div>
+     <img src="assets/images/landing/raceday.webp" alt="Race day board: live arrivals with ring, member, arrival time, flight and speed, plus loft readers and show up counts" width="1600" height="1000" fetchpriority="high">
+    </figure>
+    <figure class="lp-phone lp-hero-phone">
+     <img src="assets/images/landing/member-dashboard.webp" alt="Member app: welcome screen with Clock a pigeon button, reminders and speed forecast" width="585" height="1266">
+    </figure>
+   </div>
+  </div>
+ </section>
 
-  <section class="section g2" id="clocking" aria-labelledby="clocking-h">
-    <div class="wrap">
-      <div class="group">
-        <div class="section-head">
-          <h2 id="clocking-h">Clock arrivals four ways. <span class="muted">Each one takes the server's time.</span></h2>
-        </div>
-        <div class="grid">
-          <article class="card card--row card--open span-6">
-            <h3>RFID clocking at the loft</h3>
-            <p>A Wi-Fi or USB reader at the loft clocks the bird as it lands. Nobody types a thing.</p>
-            <div class="panel home-panel">
-              <div class="aw-mini">
-                <div class="aw-card__row"><b class="aw-title aw-title--sm">Loft readers</b><span class="aw-chip aw-chip--ok">6 online</span></div>
-                <div class="aw-line"><i>✓</i><span>Santos loft · <b>Wi-Fi</b></span><em>Online</em></div>
-                <div class="aw-line"><i>✓</i><span>Club desk · <b>USB</b></span><em>Online</em></div>
-                <div class="aw-line"><i>✓</i><span>Tag <b>E200 3412 0451</b> read</span><em>08:41:17</em></div>
-                <div class="aw-line"><i>✓</i><span>PHA 2026 41207 clocked</span><em>1st</em></div>
-              </div>
-            </div>
-          </article>
-          <article class="card card--row card--open span-6">
-            <h3>NFC clocking on Android phones</h3>
-            <p>The Android app reads the ring's tag by NFC and shows the flight time and speed on the spot.</p>
-            <div class="panel home-panel">
-              <div class="aw-mini aw-mini--live">
-                <div class="aw-card__row"><b class="aw-title aw-title--sm">Lipa release</b><span class="aw-chip aw-chip--live">Live</span></div>
-                <div class="aw-live"><small>Flight time</small><span class="num">2:15:50</span></div>
-                <div class="aw-live__row"><div><small>Distance</small><b>185.130 km</b></div><div><small>Speed</small><b>1,362.920 m/min</b></div></div>
-              </div>
-            </div>
-          </article>
-        </div>
-      </div>
-      <div class="grid">
-        <article class="card card--row card--open span-6">
-          <h3>Race sticker codes</h3>
-          <p>Clubs without readers clock with the race sticker's scratch code on any phone. A code that does not match is kept for the club to review.</p>
-          <div class="panel home-panel">
-            <div class="aw-mini">
-              <div class="aw-field"><small>Sticker code</small><span class="aw-field__box">K7Q 4M2</span></div>
-              <div class="aw-line"><i>✓</i><span>Matches the race sticker for <b>PHA 2026 11524</b></span></div>
-              <div class="aw-btn">Clock this pigeon</div>
-            </div>
-          </div>
-        </article>
-        <article class="card card--row card--open span-6">
-          <h3>Offline clocking at the loft</h3>
-          <p>No signal at the loft? The app keeps the scan with its time and sends it once the phone is back online.</p>
-          <div class="panel home-panel">
-            <div class="aw-mini">
-              <div class="aw-card__row"><b class="aw-title aw-title--sm">Waiting to send</b><span class="aw-chip aw-chip--warn">2 scans</span></div>
-              <div class="aw-line"><i class="wait">•</i><span>PHA 2026 50902</span><em>08:47:09</em></div>
-              <div class="aw-line"><i class="wait">•</i><span>PHA 2026 50917</span><em>08:49:30</em></div>
-              <div class="aw-line"><i>✓</i><span>PHA 2026 50881 sent, tagged <b>Offline</b></span><em>08:52</em></div>
-            </div>
-          </div>
-        </article>
-      </div>
-    </div>
-  </section>
+ <section class="lp-today" data-today hidden aria-labelledby="today-title">
+  <div class="lp-container">
+   <div class="lp-today-head"><h2 id="today-title"><i class="live-dot"></i> Racing today</h2><a class="quiet-link" href="pages/login/index.html">All public results →</a></div>
+   <ul class="lp-today-list" data-today-list></ul>
+  </div>
+ </section>
 
-  <section class="section" id="faq" aria-labelledby="faq-h">
-    <div class="wrap">
-      <div class="grid">
-        <div class="span-5 stack-4">
-          <h2 id="faq-h">Questions</h2>
-          <p class="muted">What club officers ask before their first race on AvilonX.</p>
-          <p><a class="link" href="#request">Ask us about your club</a></p>
-        </div>
-        <div class="faq span-6 start-7">
-          <div class="faq__item"><h3>Can a member set their phone's clock ahead of a race?</h3><p>It changes nothing. An online clocking takes the server's time when it arrives.</p></div>
-          <div class="faq__item"><h3>What if the loft has no signal on race day?</h3><p>The app keeps the scan with the time it was made, within the club's limits, and marks it Offline when it is sent.</p></div>
-          <div class="faq__item"><h3>Does our club need RFID readers?</h3><p>No. Clubs without readers clock with race sticker codes on any phone.</p></div>
-          <div class="faq__item"><h3>Can anyone see the race results?</h3><p>Yes. Released results are public by race, with no sign-in.</p></div>
-          <div class="faq__item"><h3>Can a bird race for two clubs?</h3><p>Yes. Tick Also join when entering it, and the other club accepts the entry.</p></div>
-          <div class="faq__item"><h3>Which phones can clock a pigeon?</h3><p>The Android app clocks by NFC. Any other phone uses the site in its browser.</p></div>
-        </div>
-      </div>
-    </div>
-  </section>
+ <section class="lp-section" id="how">
+  <div class="lp-container">
+   <div class="lp-head">
+    <span class="lp-kicker">How it works</span>
+    <h2>From schedule to results, step by step</h2>
+    <p>Follow one race through AvilonX.</p>
+   </div>
+   <div class="lp-snake" data-snake>
+    <svg class="lp-snake-line" aria-hidden="true" focusable="false"><path class="lp-snake-track"/><path class="lp-snake-run" pathLength="1"/></svg>
+    <ol class="lp-steps">
+    <li class="lp-step">
+     <span class="lp-dot">1</span>
+     <div class="lp-step-copy"><h3>Schedule the race</h3><p>Pick the release point, release time, open and end dates. Distances to every loft are worked out from GPS coordinates.</p></div>
+     <figure class="lp-step-media lp-browser"><img src="assets/images/landing/races.webp" alt="Race schedules list with race details panel" width="1600" height="1000" loading="lazy"></figure>
+    </li>
+    <li class="lp-step">
+     <span class="lp-dot">2</span>
+     <div class="lp-step-copy"><h3>Register the birds</h3><p>Enter each pigeon with its RFID tag or race sticker. Only bonded birds can be entered, so every entry belongs to the right member. Joining another club's race too? Tick Also join and that club only has to accept it.</p></div>
+     <figure class="lp-step-media lp-browser"><img src="assets/images/landing/entries.webp" alt="Race entries page with RFID entries, sticker entries and race sheet scan" width="1600" height="1000" loading="lazy"></figure>
+    </li>
+    <li class="lp-step">
+     <span class="lp-dot">3</span>
+     <div class="lp-step-copy"><h3>Release and forecast</h3><p>Once the birds are released, members see a speed forecast: when a bird flying 1,200 m/min should be home.</p></div>
+     <figure class="lp-step-media lp-phone"><img src="assets/images/landing/member-dashboard.webp" alt="Member dashboard with speed forecast table" width="585" height="1266" loading="lazy"></figure>
+    </li>
+    <li class="lp-step">
+     <span class="lp-dot">4</span>
+     <div class="lp-step-copy"><h3>Clock the arrival</h3><p>The loft RFID reader, an Android phone with NFC, or the sticker scratch code. Each clocking gets the server's time, not the phone's. No signal at the loft? The scan is saved and sent once the phone is back online.</p></div>
+     <figure class="lp-step-media lp-phone"><img src="assets/images/landing/member-clocking.webp" alt="Member clocking screen with Sticker and Eclock tabs" width="585" height="1266" loading="lazy"></figure>
+    </li>
+    <li class="lp-step">
+     <span class="lp-dot">5</span>
+     <div class="lp-step-copy"><h3>Follow race day live</h3><p>Arrivals, speeds and loft reader status update as they happen. Put it on the big screen at the club.</p></div>
+     <figure class="lp-step-media lp-browser"><img src="assets/images/landing/raceday.webp" alt="Race day board with live arrivals" width="1600" height="1000" loading="lazy"></figure>
+    </li>
+    <li class="lp-step">
+     <span class="lp-dot">6</span>
+     <div class="lp-step-copy"><h3>Verify show up</h3><p>Members bring clocked birds to the club. Tap the tag to verify; birds not shown before the race closes are disqualified.</p></div>
+     <figure class="lp-step-media lp-browser"><img src="assets/images/landing/showup.webp" alt="Show up page listing clocked pigeons and their verification status" width="1600" height="1000" loading="lazy"></figure>
+    </li>
+    <li class="lp-step">
+     <span class="lp-dot">7</span>
+     <div class="lp-step-copy"><h3>Publish the results</h3><p>Ranked by speed, exported to Excel or PDF, and open to the public by club and race date.</p></div>
+     <figure class="lp-step-media lp-browser"><img src="assets/images/landing/results.webp" alt="Race results ranked by speed with review status" width="1600" height="1000" loading="lazy"></figure>
+    </li>
+    </ol>
+   </div>
+  </div>
+ </section>
 
-  <section class="section" id="how" aria-labelledby="how-h">
-    <div class="wrap">
-      <div class="section-head">
-        <h2 id="how-h">The club's race work in 3 steps</h2>
-      </div>
-      <div class="grid">
-        <article class="card card--row card--open span-4">
-          <span class="step-num">1</span>
-          <h3>Schedule the race</h3>
-          <p>Set the release point and time. Distances to every loft come from GPS.</p>
-          <div class="panel"><img class="frame__img home-shot" src="assets/images/landing/races-840.webp" alt="Race schedules list with the race details panel" width="840" height="525" loading="lazy"></div>
-        </article>
-        <article class="card card--row card--open span-4">
-          <span class="step-num">2</span>
-          <h3>Enter the race birds</h3>
-          <p>Enter each bonded bird by its RFID tag or sticker, or scan stickers with a USB scanner.</p>
-          <div class="panel"><img class="frame__img home-shot" src="assets/images/landing/entries-840.webp" alt="Race entries page with RFID and sticker entries" width="840" height="525" loading="lazy"></div>
-        </article>
-        <article class="card card--row card--open span-4">
-          <span class="step-num">3</span>
-          <h3>Publish the race results</h3>
-          <p>Rank by speed, export to Excel or PDF, and release them to the public page.</p>
-          <div class="panel"><img class="frame__img home-shot" src="assets/images/landing/results-840.webp" alt="Race results ranked by speed with review status" width="840" height="525" loading="lazy"></div>
-        </article>
-      </div>
-    </div>
-  </section>
+ <section class="lp-section lp-demo-section" id="demo">
+  <div class="lp-container lp-demo">
+   <div class="lp-demo-copy">
+    <span class="lp-kicker">See it in action</span>
+    <h2>Clock a pigeon in 10 seconds</h2>
+    <p>Choose the race, type or scan the sticker code, submit. The server records the time and the receipt shows the flight time and speed at once.</p>
+    <ul class="lp-checks"><li>Same steps on any phone</li><li>Loft readers and NFC clock with no typing at all</li><li>No signal? The scan is saved and sent later</li><li>Results are provisional until the club verifies them</li></ul>
+   </div>
+   <figure class="lp-phone lp-demo-phone">
+    <video data-demo muted loop playsinline preload="none" poster="assets/images/landing/demo-poster.jpg" width="390" height="760" aria-label="Demo: a member clocks pigeon PH-2 with its sticker code and gets the receipt">
+     <source src="assets/images/landing/demo.webm" type="video/webm">
+     <source src="assets/images/landing/demo.mp4" type="video/mp4">
+    </video>
+    <button class="lp-demo-toggle" type="button" data-demo-toggle aria-label="Pause the demo">Pause</button>
+   </figure>
+  </div>
+ </section>
 
-  <section class="section ground-surface" id="app" aria-labelledby="app-h" data-moment="line-carries-colour" data-moment-opts='{"from": "base"}'>
-    <div class="wrap">
-      <div class="grid">
-        <div class="span-5 stack-5">
-          <h2 id="app-h">Clock from the loft with the Android app</h2>
-          <p>Members clock by NFC or sticker code, even with no signal, and see their history and results. Other phones open the site in the browser.</p>
-          <ol class="home-install">
-            <li>Tap Download the Android app on your phone.</li>
-            <li>Open AvilonX.apk and allow installs from your browser if asked.</li>
-            <li>Sign in with the username and password from your club.</li>
-          </ol>
-          <div class="btn-row"><a class="btn btn--secondary" href="https://github.com/JMacailao/Avilonx/releases/latest/download/AvilonX.apk" rel="noopener">Download the Android app</a></div>
-        </div>
-        <div class="frame frame--lit span-6 start-7 home-phones">
-          <div class="home-phone">
-            <video data-demo muted loop playsinline preload="none" poster="assets/images/landing/demo-poster.jpg" width="390" height="760" aria-label="A member clocks a pigeon with its sticker code and gets the receipt">
-              <source src="assets/images/landing/demo.webm" type="video/webm">
-              <source src="assets/images/landing/demo.mp4" type="video/mp4">
-            </video>
-            <button class="loop-pause" type="button" data-demo-toggle aria-label="Play the demo"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4 2.5v9l7.5-4.5z"/></svg></button>
-          </div>
-          <div class="home-phone home-phone--back"><img src="assets/images/landing/member-results.webp" alt="Member results screen in the Android app" width="585" height="1266" loading="lazy"></div>
-        </div>
-      </div>
-    </div>
-  </section>
+ <section class="lp-section lp-soft" id="features">
+  <div class="lp-container">
+   <div class="lp-head">
+    <span class="lp-kicker">Features</span>
+    <h2>Everything a racing club needs</h2>
+   </div>
+   <ul class="lp-features">
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><h3>Server-timed clocking</h3><p>Every clocking is stamped by the server, so results are fair.</p></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 0 1 14 0M8 12a4 4 0 0 1 8 0"/><circle cx="12" cy="12" r="1.5"/><path d="M12 14v6"/></svg><h3>RFID and NFC</h3><p>Wi-Fi and USB loft readers, or an Android phone's NFC.</p></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 10h8M8 14h5"/></svg><h3>Stickers and Eclock</h3><p>Scratch codes for clubs without readers.</p></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 9 12l4 3 7-9"/><path d="M15 6h5v5"/></svg><h3>Live race day</h3><p>Arrivals and speeds the moment birds are clocked.</p></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg><h3>Show up checks</h3><p>Verify clocked birds at the club before the race closes.</p></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><h3>Excel and PDF</h3><p>Export entries, race day and results in one click.</p></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14a5 5 0 0 1 5 6"/></svg><h3>Members and team</h3><p>Accounts for admins, staff and members, with change history.</p></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V9l8-5 8 5v12"/><path d="M9 21v-6h6v6"/></svg><h3>Many clubs</h3><p>Each club has its own data, members and logo.</p></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><path d="m3 3 18 18"/></svg><h3>Clock with no signal</h3><p>Scans are saved on the phone and sent when it is back online.</p></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="8" rx="1.5"/><rect x="13" y="12" width="8" height="8" rx="1.5"/><path d="M11 8h4a2 2 0 0 1 2 2v2"/><path d="m15 10 2 2 2-2"/></svg><h3>Shared entries</h3><p>Enter a bird once and send it to the member's other clubs to accept.</p></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5M8.5 11l2 2 3.5-3.5"/></svg><h3>Check sticker</h3><p>A sticker code that does not match is still saved; the club accepts or rejects it.</p></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg><h3>Overall results</h3><p>Points over several laps, such as Superset and Knockout, in one ranking.</p></li>
+   </ul>
+  </div>
+ </section>
 
-  <section class="section" id="request" aria-labelledby="request-h">
-    <div class="wrap">
-      <div class="grid">
-        <div class="span-5 stack-5">
-          <h2 id="request-h">Request a club account</h2>
-          <p>Tell us about your club. We contact you to set up the club account, your members and the race points.</p>
-          <div class="panel home-panel home-panel--club" role="img" aria-label="A new club account in AvilonX: its logo, members with their lofts and its race points set up">
-            <div class="aw-mini" aria-hidden="true">
-              <div class="aw-card__row"><b class="aw-title aw-title--sm">Batangas Racing Club</b><span class="aw-chip aw-chip--ok">Ready</span></div>
-              <div class="aw-line"><i>✓</i><span>Club logo on results and stickers</span></div>
-              <div class="aw-line"><i>✓</i><span><b>48 members</b>, each loft on GPS</span></div>
-              <div class="aw-line"><i>✓</i><span><b>6 race points</b> with distances</span></div>
-              <div class="aw-line"><i>✓</i><span>Sticker codes, no readers needed</span></div>
-            </div>
-          </div>
-        </div>
-        <form class="form home-form span-6 start-7" action="https://formspree.io/f/xyewagpb" method="post" data-endpoint="https://formspree.io/f/xyewagpb" data-sending="Sending" data-sent="Your club account request is in. We will contact you soon." data-failed="Not sent: the connection failed. Your words are still here; try again." novalidate>
-          <input type="hidden" name="_subject" value="AvilonX club request">
-            <div class="field"><label for="f-name">Your name</label>
-              <input id="f-name" name="name" type="text" autocomplete="name" required minlength="2" maxlength="120" aria-describedby="f-name-err">
-              <p class="field__error" id="f-name-err" hidden>Write your name.</p></div>
-            <div class="field"><label for="f-club">Club name</label>
-              <input id="f-club" name="club" type="text" autocomplete="organization" required minlength="2" maxlength="180" aria-describedby="f-club-err">
-              <p class="field__error" id="f-club-err" hidden>Write your club's name.</p></div>
-            <div class="field"><label for="f-phone">Mobile number</label>
-              <input id="f-phone" name="mobile" type="tel" inputmode="tel" autocomplete="tel" required minlength="7" maxlength="40" aria-describedby="f-phone-err">
-              <p class="field__error" id="f-phone-err" hidden>Write a mobile number we can call or text.</p></div>
-            <div class="field"><label for="f-email">Email (optional)</label>
-              <input id="f-email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" aria-describedby="f-email-err">
-              <p class="field__error" id="f-email-err" hidden>Write an email address with an @.</p></div>
-          <div class="field field--full"><label for="f-message">Members and race points (optional)</label>
-            <textarea id="f-message" name="message" rows="3" maxlength="1000"></textarea></div>
-          <input class="home-hp" type="text" name="_gotcha" tabindex="-1" autocomplete="off" aria-hidden="true">
-          <div class="btn-row"><button class="btn btn--primary" type="submit">Request a club account</button></div>
-          <p class="form__status" role="status" data-form-status></p>
-        </form>
-      </div>
+ <section class="lp-section" id="app">
+  <div class="lp-container">
+   <div class="lp-app">
+    <div class="lp-app-copy">
+     <span class="lp-kicker">Android app</span>
+     <h2>Clock from the loft with your phone</h2>
+     <p>Install AvilonX on Android to clock with NFC, even with no signal, see your history and check results. On other phones, open the site and add it to your home screen.</p>
+     <div class="lp-cta">
+      <a class="button lp-big lp-light" href="https://github.com/JMacailao/Avilonx/releases/latest/download/AvilonX.apk" rel="noopener">Download for Android</a>
+      <a class="button lp-big lp-ghost" href="pages/login/index.html">Open in the browser</a>
+     </div>
+     <ol class="lp-install" aria-label="How to install">
+      <li>Tap <strong>Download for Android</strong> on your phone.</li>
+      <li>Open <strong>AvilonX.apk</strong>. If asked, allow installing apps from your browser.</li>
+      <li>Open AvilonX and sign in with your username and password.</li>
+     </ol>
     </div>
-  </section>
+    <figure class="lp-phone lp-app-phone"><img src="assets/images/landing/member-results.webp" alt="Member app results screen" width="585" height="1266" loading="lazy"></figure>
+   </div>
+  </div>
+ </section>
+
+ <section class="lp-section" id="contact">
+  <div class="lp-container lp-contact">
+   <div class="lp-contact-copy">
+    <span class="lp-kicker">For clubs</span>
+    <h2>Get AvilonX for your club</h2>
+    <p>Tell us about your club. We will contact you to set up your club account, members and race points.</p>
+    <ul class="lp-checks"><li>Your own club account and logo</li><li>Help setting up members and lofts</li><li>Works with stickers even without readers</li></ul>
+   </div>
+   <form class="lp-contact-form" data-contact-form novalidate>
+    <label class="field"><span>Your name</span><input name="contact_name" autocomplete="name" required minlength="2" maxlength="120"></label>
+    <label class="field"><span>Club name</span><input name="club_name" autocomplete="organization" required minlength="2" maxlength="180"></label>
+    <div class="lp-contact-row">
+     <label class="field"><span>Mobile number</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="40" placeholder="0917 123 4567"></label>
+     <label class="field"><span>Email (optional)</span><input name="email" type="email" autocomplete="email" maxlength="254"></label>
+    </div>
+    <label class="field"><span>Message (optional)</span><textarea name="message" rows="3" maxlength="1000" placeholder="How many members, where you race…"></textarea></label>
+    <label class="lp-hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+    <button class="button primary lp-big" type="submit">Send request</button>
+    <p class="lp-form-status" data-contact-status role="status"></p>
+   </form>
+  </div>
+ </section>
 </main>
 
-<footer class="footer closing footer--statement" id="contact" aria-labelledby="close-h">
-  <div class="wrap">
-    <div class="closing__cta close--type">
-      <div class="section-head">
-        <h2 id="close-h">Put your club's next race on AvilonX</h2>
-        <p>We contact you to set up the club, its members and its lofts.</p>
-      </div>
-      <a class="btn btn--primary btn--xl btn--wide" href="#request">Request a club account<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
-    </div>
-    <div class="closing__links">
-      <div class="grid">
-        <div class="span-4 stack-4">
-          <a class="nav__logo" href="#top"><img class="home-logo" src="assets/images/clocking-logo.png" alt="" width="48" height="32">AvilonX</a>
-          <p class="footer__lede">Club races, timed by the server.</p>
-        </div>
-        <div class="span-2 footer__col"><h3>Product</h3><ul><li><a href="#raceday">Live board</a></li><li><a href="#how">Race entries</a></li><li><a href="pages/login/index.html">Results</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>Clocking</h3><ul><li><a href="#clocking">Loft readers</a></li><li><a href="#clocking">Phone NFC</a></li><li><a href="#clocking">Sticker codes</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>App</h3><ul><li><a href="#app">Android app</a></li><li><a href="pages/login/index.html">Sign in</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>Questions</h3><ul><li><a href="#faq">Questions</a></li></ul></div>
-      </div>
-      <div class="footer__legal">
-        <span>&copy; 2026 AvilonX</span>
-        <div class="socials"></div>
-      </div>
-    </div>
-  </div>
+<footer class="lp-footer">
+ <div class="lp-container lp-footer-row"><span>© AvilonX Clocking</span><span>Server timestamp · Provisional results until reviewed</span></div>
 </footer>
-
-<nav class="actionbar" aria-label="Quick actions">
-  <a class="btn btn--primary" href="#request">Request a club account</a>
-</nav>
-
-<script type="module" src="assets/js/landing.js"></script>
-<script type="module" src="assets/system.js"></script>
-<script type="module" src="assets/motion/motion.js"></script>
-<script type="module" src="assets/layout/layout.js"></script>
 </body>
 </html>

@@ -2591,3 +2591,4 @@ details.race-summary>summary::after{position:absolute;right:0;top:2px;margin:0}
 .race-live.is-panel[hidden]{display:none}
 @media (max-width:380px){.race-live-flight b,.race-live-now b{font-size:25px}.race-live-speed b{font-size:27px}.race-live-kmh b{font-size:20px}}
 .member-club-toggle{flex:none}
+.pc-pill{display:inline-block;padding:1px 10px;border-radius:999px;font-size:12px;font-weight:600;line-height:1.5;white-space:nowrap}
