@@ -1984,5 +1984,11 @@
     "seen": 1797614898.5815382,
     "ast_hash": "6f43440c6b61e9853bb3dd1702b032ad",
     "semantic_hash": ""
+  },
+  "database/avilonx.sql": {
+    "mtime": 1797472876.6941564,
+    "seen": 1797615232.6317418,
+    "ast_hash": "05b24e4fa835424191a2a1171a719490",
+    "semantic_hash": ""
   }
 }
