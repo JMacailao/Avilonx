@@ -140,8 +140,8 @@ class _RaceDayScreenState extends State<RaceDayScreen> {
             const SizedBox(width: 8),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(label, style: const TextStyle(color: AvColors.ink, fontSize: 12, fontWeight: FontWeight.w800)),
-                Text(value, style: const TextStyle(fontWeight: FontWeight.w800, fontStyle: FontStyle.italic, fontSize: 17)),
+                Text(label, style: const TextStyle(color: AvColors.ink, fontSize: 12, fontWeight: FontWeight.w700)),
+                Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
               ]),
             ),
           ]),
@@ -159,7 +159,7 @@ class _RaceDayScreenState extends State<RaceDayScreen> {
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${a.entry['pigeon_ring'] ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            Text('${a.entry['pigeon_ring'] ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w700)),
             Text('${a.member?['full_name'] ?? 'Member'} · ${phTime(a.clock['received_at_utc'])}', style: const TextStyle(color: AvColors.muted, fontSize: 13)),
           ]),
         ),

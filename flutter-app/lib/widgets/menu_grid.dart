@@ -87,7 +87,7 @@ class MenuGrid extends StatelessWidget {
           for (final g in groups) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
-              child: Text(g.title.toUpperCase(), style: const TextStyle(color: AvColors.muted, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1)),
+              child: Text(g.title.toUpperCase(), style: const TextStyle(color: AvColors.muted, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1)),
             ),
             Wrap(spacing: gap, runSpacing: gap, children: [
               // Icons alternate blue and orange, like the website's overview cards.
@@ -107,7 +107,7 @@ class _Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: Colors.white,
+        color: AvColors.paper,
         shape: const NeoBorder(),
         child: InkWell(
           key: Key(tile.key),
@@ -122,19 +122,19 @@ class _Tile extends StatelessWidget {
                   Container(
                     width: 42,
                     height: 42,
-                    decoration: neoBox(color: orange ? AvColors.orange : AvColors.blue, radius: 12, shadow: 2),
+                    decoration: BoxDecoration(color: orange ? AvColors.orangeDeep : AvColors.blue, borderRadius: BorderRadius.circular(10)),
                     child: Icon(tile.icon, color: Colors.white),
                   ),
                   const Spacer(),
                   if (badge > 0)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(color: AvColors.bad, borderRadius: BorderRadius.circular(999), border: Border.all(color: AvColors.ink, width: 2)),
-                      child: Text('$badge', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                      decoration: BoxDecoration(color: AvColors.bad, borderRadius: BorderRadius.circular(999)),
+                      child: Text('$badge', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
                     ),
                 ]),
                 const SizedBox(height: 10),
-                Text(tile.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AvColors.ink)),
+                Text(tile.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AvColors.ink)),
                 const SizedBox(height: 2),
                 Text(tile.subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: AvColors.muted)),
               ]),

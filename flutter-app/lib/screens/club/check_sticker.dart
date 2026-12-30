@@ -122,7 +122,7 @@ class _CheckStickerScreenState extends State<CheckStickerScreen> {
   /// The code sent, the digits that differ from the sticker's scratch code in red.
   Widget _codeDiff(String? sent, String? real) {
     final a = sent ?? '';
-    const mono = TextStyle(fontFamily: 'monospace', fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 2, color: AvColors.ink);
+    const mono = TextStyle(fontFamily: 'monospace', fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 2, color: AvColors.ink);
     if (real == null || real.isEmpty) return Text(a.isEmpty ? '—' : a, style: mono);
     return Text.rich(TextSpan(children: [
       for (var i = 0; i < a.length; i++)
@@ -158,18 +158,18 @@ class _CheckStickerScreenState extends State<CheckStickerScreen> {
           Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${r['pigeon_ring'] ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                Text('${r['pigeon_ring'] ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                 Text('${member.isEmpty ? '—' : member}${r['loft_name'] != null ? ' · ${r['loft_name']}' : ''}', style: const TextStyle(color: AvColors.muted)),
               ]),
             ),
-            Text(pillText, style: TextStyle(color: pillColor, fontWeight: FontWeight.w800)),
+            Text(pillText, style: TextStyle(color: pillColor, fontWeight: FontWeight.w700)),
           ]),
           const SizedBox(height: 6),
           Text('${r['race_name']} · sent ${phDateTime(r['sent_at'])}', style: const TextStyle(fontSize: 13)),
           const SizedBox(height: 10),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             cell('Code sent', _codeDiff(r['code'] as String?, r['scratch_code'] as String?)),
-            cell("Bird's sticker", Text('${r['scratch_code'] ?? 'No scratch code'}', style: const TextStyle(fontFamily: 'monospace', fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 2)),
+            cell("Bird's sticker", Text('${r['scratch_code'] ?? 'No scratch code'}', style: const TextStyle(fontFamily: 'monospace', fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 2)),
                 'Barcode ${r['barcode'] ?? '—'}'),
             cell('Speed · Rank', Text(r['speed_m_per_min'] == null ? '—' : '${speed(r['speed_m_per_min'])} m/min', style: const TextStyle(fontWeight: FontWeight.w700)),
                 r['rank'] == null ? '—' : '#${r['rank']}'),
@@ -247,7 +247,7 @@ class _CheckStickerScreenState extends State<CheckStickerScreen> {
                   contentPadding: EdgeInsets.zero,
                   value: _allow,
                   onChanged: _toggleAllow,
-                  title: const Text('Allow Check sticker clocking', style: TextStyle(fontWeight: FontWeight.w800)),
+                  title: const Text('Allow Check sticker clocking', style: TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: const Text('Members can save a code that did not match for one of their birds.'),
                 ),
               const SizedBox(height: 8),

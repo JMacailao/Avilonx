@@ -203,7 +203,7 @@ class _RemarksScreenState extends State<RemarksScreen> {
               child: InkWell(
                 onTap: () => _rename(r),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${r['label']}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, decoration: active ? null : TextDecoration.lineThrough)),
+                  Text('${r['label']}', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, decoration: active ? null : TextDecoration.lineThrough)),
                   Text(active ? 'Shown on race entries · tap to rename' : 'Hidden', style: const TextStyle(fontSize: 12.5, color: AvColors.muted)),
                 ]),
               ),

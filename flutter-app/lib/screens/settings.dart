@@ -157,7 +157,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             for (final c in clubs)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text('${c['club_name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                title: Text('${c['club_name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text('Member ID ${c['member_no'] ?? '—'} · ${c['loft_name'] ?? ''}'),
                 value: c['is_on'] == true,
                 onChanged: c['is_on'] == true && onCount == 1 ? null : (v) => _toggle((c['club_id'] as num).toInt(), v),

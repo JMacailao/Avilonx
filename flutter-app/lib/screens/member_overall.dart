@@ -133,7 +133,7 @@ class _MemberOverallScreenState extends State<MemberOverallScreen> {
               if (!_busy && _error == null && _categories.isEmpty)
                 const Note('No overall categories yet. When your club sets one up (for example SUPERSET over three races), your birds\' rank shows here.'),
               if (r != null && !_busy) ...[
-                Text('${cat['name']} · ${cat['entry_code']}${ko ? ' · knockout' : ''}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AvColors.ink)),
+                Text('${cat['name']} · ${cat['entry_code']}${ko ? ' · knockout' : ''}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AvColors.ink)),
                 Text('${cat['club_name']} · $ranked ranked of ${counts['birds'] ?? 0} bird${counts['birds'] == 1 ? '' : 's'}${ko ? ' · ${counts['ko'] ?? 0} K.O.' : ''}',
                     style: const TextStyle(color: AvColors.muted)),
                 const SizedBox(height: 8),
@@ -158,14 +158,14 @@ class _MemberOverallScreenState extends State<MemberOverallScreen> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text('${b['ring']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                              Text('${b['ring']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                               Text('${b['loft_name']}', style: const TextStyle(color: AvColors.muted)),
                             ]),
                           ),
                           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                            if (usePts) Text('${overallPoints((b['total_points'] as num?) ?? 0)} pts', style: const TextStyle(fontWeight: FontWeight.w800)),
+                            if (usePts) Text('${overallPoints((b['total_points'] as num?) ?? 0)} pts', style: const TextStyle(fontWeight: FontWeight.w700)),
                             Text((b['total_speed'] as num? ?? 0) == 0 ? '—' : '${overallSpeed(b['total_speed'] as num)} m/min',
-                                style: usePts ? const TextStyle(fontSize: 12, color: AvColors.muted) : const TextStyle(fontWeight: FontWeight.w800)),
+                                style: usePts ? const TextStyle(fontSize: 12, color: AvColors.muted) : const TextStyle(fontWeight: FontWeight.w700)),
                           ]),
                         ]),
                         const SizedBox(height: 8),

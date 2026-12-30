@@ -105,7 +105,7 @@ class _BillingScreenState extends State<BillingScreen> {
                             ),
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text('${m['label']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                              Text('${m['label']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                               if (m['account_name'] != null) Text('${m['account_name']}'),
                               if (m['account_number'] != null) SelectableText('${m['account_number']}', style: const TextStyle(fontWeight: FontWeight.w700, color: AvColors.blueDeep)),
                               if (m['note'] != null) Text('${m['note']}', style: const TextStyle(color: AvColors.muted, fontSize: 13)),
@@ -118,7 +118,7 @@ class _BillingScreenState extends State<BillingScreen> {
               ],
             ]),
           ),
-          if (_requests.isNotEmpty) const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 4), child: Text('Credit requests', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+          if (_requests.isNotEmpty) const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 4), child: Text('Credit requests', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
           for (final r in _requests)
             ListTile(
               title: Text('${r['credits']} credits · ${r['pay_method']}', style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -127,7 +127,7 @@ class _BillingScreenState extends State<BillingScreen> {
                   ? TextButton(onPressed: () => _cancel(r), child: const Text('Cancel'))
                   : Pill('${r['status']}', kind: r['status'] == 'approved' ? NoteKind.ok : NoteKind.bad),
             ),
-          if (_ledger.isNotEmpty) const Padding(padding: EdgeInsets.fromLTRB(16, 12, 16, 4), child: Text('Credit history', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+          if (_ledger.isNotEmpty) const Padding(padding: EdgeInsets.fromLTRB(16, 12, 16, 4), child: Text('Credit history', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
           for (final l in _ledger)
             ListTile(
               dense: true,
@@ -139,7 +139,7 @@ class _BillingScreenState extends State<BillingScreen> {
               }),
               subtitle: Text(phDateTime(l['created_at'], seconds: false)),
               trailing: Text('${(l['change'] as num) > 0 ? '+' : ''}${(l['change'] as num).toStringAsFixed(0)}',
-                  style: TextStyle(fontWeight: FontWeight.w800, color: (l['change'] as num) > 0 ? AvColors.ok : AvColors.bad)),
+                  style: TextStyle(fontWeight: FontWeight.w700, color: (l['change'] as num) > 0 ? AvColors.ok : AvColors.bad)),
             ),
           const SizedBox(height: 90),
         ]),
@@ -200,7 +200,7 @@ class _BuyCreditsSheetState extends State<BuyCreditsSheet> {
       padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.viewInsetsOf(context).bottom + 16),
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Buy credits', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const Text('Buy credits', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           const Text('1 credit = ₱1. Pay first, then send the reference number or receipt.', style: TextStyle(color: AvColors.muted)),
           const SizedBox(height: 12),
           TextField(key: const Key('buy-amount'), controller: _credits, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Credits (100 or more)')),

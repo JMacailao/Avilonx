@@ -207,7 +207,7 @@ class _OverallCategoryScreenState extends State<OverallCategoryScreen> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(color: label != null ? AvColors.okBg : AvColors.warnBg, borderRadius: BorderRadius.circular(14)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Entry remark', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AvColors.muted)),
+        const Text('Entry remark', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AvColors.muted)),
         const SizedBox(height: 2),
         Text(
           label != null

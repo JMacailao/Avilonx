@@ -59,14 +59,14 @@ class _ResultsTableState extends State<ResultsTable> {
                 DataRow(
                   color: r['disqualified'] == true ? const WidgetStatePropertyAll(AvColors.badBg) : null,
                   cells: [
-                    DataCell(Text(r['rank'] == null ? '–' : '${r['rank']}', style: const TextStyle(fontWeight: FontWeight.w800))),
+                    DataCell(Text(r['rank'] == null ? '–' : '${r['rank']}', style: const TextStyle(fontWeight: FontWeight.w700))),
                     DataCell(Text('${r['loft_name'] ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w700))),
                     DataCell(Text('${r['pigeon_ring'] ?? '—'}')),
                     DataCell(Text('${r['race_name'] ?? ''}')),
                     DataCell(Text(phTime(r['arrival_at_utc']))),
                     DataCell(Text(km(r['distance_m']))),
                     DataCell(Text(flightTime(r['flight_seconds']))),
-                    DataCell(Text(r['speed_m_per_min'] == null ? '—' : speed(r['speed_m_per_min']), style: const TextStyle(fontWeight: FontWeight.w800))),
+                    DataCell(Text(r['speed_m_per_min'] == null ? '—' : speed(r['speed_m_per_min']), style: const TextStyle(fontWeight: FontWeight.w700))),
                     DataCell(Text(_status(r), style: TextStyle(color: r['disqualified'] == true ? AvColors.bad : null))),
                   ],
                 ),

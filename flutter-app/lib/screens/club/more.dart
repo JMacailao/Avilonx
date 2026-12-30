@@ -118,7 +118,7 @@ class _ClubMoreScreenState extends State<ClubMoreScreen> {
                 child: ListTile(
                   key: const Key('club-requests-banner'),
                   leading: const Icon(Icons.person_add_alt_1, color: AvColors.ink),
-                  title: Text('$_waiting member request${_waiting == 1 ? '' : 's'} waiting', style: const TextStyle(fontWeight: FontWeight.w800, color: AvColors.ink)),
+                  title: Text('$_waiting member request${_waiting == 1 ? '' : 's'} waiting', style: const TextStyle(fontWeight: FontWeight.w700, color: AvColors.ink)),
                   trailing: const Icon(Icons.chevron_right, color: AvColors.ink),
                   onTap: () => _open('club-join-requests'),
                 ),

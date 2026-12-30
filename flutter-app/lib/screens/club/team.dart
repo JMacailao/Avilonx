@@ -131,7 +131,7 @@ class _TeamScreenState extends State<TeamScreen> {
                   backgroundColor: AvColors.blueLight,
                   child: Icon(u['role'] == 'admin' ? Icons.admin_panel_settings_outlined : Icons.badge_outlined, color: AvColors.blue),
                 ),
-                title: Text('${u['username']}', style: TextStyle(fontWeight: FontWeight.w800, color: u['is_active'] == false ? AvColors.muted : null)),
+                title: Text('${u['username']}', style: TextStyle(fontWeight: FontWeight.w700, color: u['is_active'] == false ? AvColors.muted : null)),
                 subtitle: Text('${u['role'] == 'admin' ? 'Administrator' : 'Staff'}${u['is_active'] == false ? ' · Off' : ''}${u['id'] == widget.profile.id ? ' · you' : ''}'),
                 onTap: () => _edit(u),
                 trailing: Switch(

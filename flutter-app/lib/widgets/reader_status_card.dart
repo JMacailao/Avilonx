@@ -46,7 +46,7 @@ class _ReaderStatusCardState extends State<ReaderStatusCard> {
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Your loft reader${many ? 's' : ''}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          Text('Your loft reader${many ? 's' : ''}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
           for (final r in _readers)
             Padding(
               padding: const EdgeInsets.only(top: 8),

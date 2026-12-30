@@ -147,9 +147,9 @@ class _OverallResultsScreenState extends State<OverallResultsScreen> {
                         if (ko) row['status'] == 'ko' ? 'K.O. (lap ${row['ko_lap']})' : 'LIVE',
                       ].join(' · ')),
                       trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        if (usePts) Text(overallPoints((row['total_points'] as num?) == 0 ? null : row['total_points'] as num?), style: const TextStyle(fontWeight: FontWeight.w800)),
+                        if (usePts) Text(overallPoints((row['total_points'] as num?) == 0 ? null : row['total_points'] as num?), style: const TextStyle(fontWeight: FontWeight.w700)),
                         Text(overallSpeed((row['total_speed'] as num?) == 0 ? null : row['total_speed'] as num?),
-                            style: usePts ? const TextStyle(fontSize: 12, color: AvColors.muted) : const TextStyle(fontWeight: FontWeight.w800)),
+                            style: usePts ? const TextStyle(fontSize: 12, color: AvColors.muted) : const TextStyle(fontWeight: FontWeight.w700)),
                       ]),
                     ),
                   ),

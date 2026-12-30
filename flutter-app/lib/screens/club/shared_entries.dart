@@ -136,11 +136,11 @@ class _SharedEntriesScreenState extends State<SharedEntriesScreen> {
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
-              Text('${r['pigeon_ring'] ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              Text('${r['pigeon_ring'] ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
               Text('${r['barcode'] ?? '—'}', style: const TextStyle(fontFamily: 'monospace', fontSize: 13)),
             ]),
           ),
-          Text(pillText, style: TextStyle(color: pillColor, fontWeight: FontWeight.w800, fontSize: 13)),
+          Text(pillText, style: TextStyle(color: pillColor, fontWeight: FontWeight.w700, fontSize: 13)),
         ]),
         Text('${member.isEmpty ? '—' : member}${r['loft_name'] != null ? ' · ${r['loft_name']}' : ''}', style: muted),
         if (needsBird)
@@ -224,7 +224,7 @@ class _SharedEntriesScreenState extends State<SharedEntriesScreen> {
                   contentPadding: EdgeInsets.zero,
                   value: _accept,
                   onChanged: _toggleAccept,
-                  title: const Text('Take entries from other clubs', style: TextStyle(fontWeight: FontWeight.w800)),
+                  title: const Text('Take entries from other clubs', style: TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: const Text('Other clubs can send their entries of your members to your races.'),
                 ),
               const SizedBox(height: 8),

@@ -131,7 +131,7 @@ class _JoinClubScreenState extends State<JoinClubScreen> {
                           for (final r in requests)
                             ListTile(
                               contentPadding: EdgeInsets.zero,
-                              title: Text('${r['club_name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                              title: Text('${r['club_name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                               subtitle: Text('Asked ${phDateTime(r['created_at'], seconds: false)}${r['status'] == 'pending' && r['claim_member_no'] != null ? ' · Asked to link to ID ${r['claim_member_no']}' : ''}'),
                               trailing: r['status'] == 'pending'
                                   ? TextButton(onPressed: () => _cancel((r['id'] as num).toInt()), child: const Text('Cancel'))
