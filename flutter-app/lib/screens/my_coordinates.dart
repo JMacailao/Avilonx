@@ -99,8 +99,8 @@ class _MyCoordinatesScreenState extends State<MyCoordinatesScreen> {
             title: 'Coordinates',
             icon: Icons.my_location,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              SelectableText(lat, key: const Key('coords-lat'), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AvColors.blueDeep)),
-              SelectableText(lng, key: const Key('coords-lng'), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AvColors.blueDeep)),
+              SelectableText(lat, key: const Key('coords-lat'), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: AvColors.blueDeep)),
+              SelectableText(lng, key: const Key('coords-lng'), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: AvColors.blueDeep)),
               if (fix != null) ...[
                 const SizedBox(height: 6),
                 SelectableText('Decimal: ${fix.latitude.toStringAsFixed(7)}, ${fix.longitude.toStringAsFixed(7)}', style: const TextStyle(color: AvColors.muted)),

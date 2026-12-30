@@ -99,7 +99,7 @@ class _ChangeHistoryScreenState extends State<ChangeHistoryScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(what.isEmpty ? historyTitle(r) : '${historyTitle(r)} · $what', style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(what.isEmpty ? historyTitle(r) : '${historyTitle(r)} · $what', style: const TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 2),
                 Text('${r['changed_by_name'] ?? 'Unknown'} · ${phDateTime(r['changed_at'], seconds: false)}', style: const TextStyle(color: AvColors.muted, fontSize: 12.5)),
                 for (final c in changes) Padding(padding: const EdgeInsets.only(top: 3), child: Text(c, style: const TextStyle(fontSize: 13))),

@@ -1,6 +1,7 @@
 // The club screens for administrators and staff: Race day, Clocking, Members,
 // Races and More (race entries, Show up, bird bonding, race points, results, my
 // coordinates; administrators also billing, club settings and entry remarks).
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
 import '../../api.dart';
@@ -39,11 +40,11 @@ class _ClubShellState extends State<ClubShell> {
         selected: _tab,
         onSelect: (i) => setState(() => _tab = i),
         items: const [
-          NeoNavItem(Icons.timer_outlined, 'Race day', selectedIcon: Icons.timer),
-          NeoNavItem(Icons.contactless_outlined, 'Clocking', selectedIcon: Icons.contactless),
-          NeoNavItem(Icons.groups_outlined, 'Members', selectedIcon: Icons.groups),
-          NeoNavItem(Icons.emoji_events_outlined, 'Races', selectedIcon: Icons.emoji_events),
-          NeoNavItem(Icons.menu, 'More'),
+          NeoNavItem(CupertinoIcons.timer, 'Race day', selectedIcon: CupertinoIcons.timer_fill),
+          NeoNavItem(CupertinoIcons.dot_radiowaves_left_right, 'Clocking'),
+          NeoNavItem(CupertinoIcons.person_2, 'Members', selectedIcon: CupertinoIcons.person_2_fill),
+          NeoNavItem(CupertinoIcons.flag, 'Races', selectedIcon: CupertinoIcons.flag_fill),
+          NeoNavItem(CupertinoIcons.ellipsis_circle, 'More', selectedIcon: CupertinoIcons.ellipsis_circle_fill),
         ],
       ),
     );

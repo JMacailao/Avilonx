@@ -124,7 +124,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Padding(
       padding: const EdgeInsets.all(18),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Welcome, $name', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, fontStyle: FontStyle.italic, letterSpacing: -0.5, color: AvColors.ink)),
+        Text('Welcome, $name', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: AvColors.ink)),
         if (d.member != null)
           Padding(
             padding: const EdgeInsets.only(top: 2),
@@ -185,7 +185,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   for (final r in mine)
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: Text(r['name'] ?? '', style: const TextStyle(fontWeight: FontWeight.w800)),
+                      title: Text(r['name'] ?? '', style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text('${r['release_location'] ?? ''} · Release ${phDateTime(r['release_at_utc'], seconds: false)}'),
                       trailing: Text('${d.entries.where((e) => e['race_id'] == r['id']).length} birds', style: const TextStyle(fontWeight: FontWeight.w700)),
                     ),
@@ -200,9 +200,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
           padding: const EdgeInsets.all(12),
           decoration: neoBox(),
           child: Column(children: [
-            Text(label, textAlign: TextAlign.center, style: const TextStyle(color: AvColors.ink, fontSize: 13, fontWeight: FontWeight.w800, height: 1.2)),
+            Text(label, textAlign: TextAlign.center, style: const TextStyle(color: AvColors.ink, fontSize: 13, fontWeight: FontWeight.w700, height: 1.2)),
             const SizedBox(height: 2),
-            Text('$value', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, fontStyle: FontStyle.italic, letterSpacing: -0.8, color: AvColors.ink)),
+            Text('$value', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: -0.8, color: AvColors.ink)),
           ]),
         ),
       );

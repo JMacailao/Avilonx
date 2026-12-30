@@ -183,7 +183,7 @@ class _ClockScreenState extends State<ClockScreen> {
         Padding(
           padding: const EdgeInsets.all(18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Record your pigeon', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AvColors.ink)),
+            const Text('Record your pigeon', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AvColors.ink)),
             const Text('Choose a way to clock your pigeon in the current race.', style: TextStyle(color: AvColors.muted)),
             const SizedBox(height: 14),
             _tabs(),
@@ -201,25 +201,29 @@ class _ClockScreenState extends State<ClockScreen> {
           child: Semantics(
             selected: on,
             button: true,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: tap,
-              child: Container(
-                height: 50,
-                decoration: on ? neoBox(color: AvColors.blue, radius: 12, shadow: 2) : null,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                height: 40,
+                decoration: BoxDecoration(
+                  color: on ? AvColors.paper : Colors.transparent,
+                  borderRadius: BorderRadius.circular(9),
+                  boxShadow: on ? const [BoxShadow(color: Color(0x1F000000), blurRadius: 8, offset: Offset(0, 3))] : null,
+                ),
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(icon, color: on ? Colors.white : AvColors.ink, size: 22),
-                  const SizedBox(width: 8),
-                  Text(label, style: TextStyle(color: on ? Colors.white : AvColors.ink, fontWeight: FontWeight.w800, fontSize: 16)),
+                  Icon(icon, color: on ? AvColors.blue : AvColors.muted, size: 20),
+                  const SizedBox(width: 6),
+                  Text(label, style: TextStyle(color: AvColors.ink, fontWeight: on ? FontWeight.w600 : FontWeight.w400, fontSize: 15, letterSpacing: -0.2)),
                 ]),
               ),
             ),
           ),
         );
     return Container(
-      padding: const EdgeInsets.all(6),
-      margin: const EdgeInsets.only(right: 4, bottom: 4),
-      decoration: neoBox(radius: 16),
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(color: AvColors.fill, borderRadius: BorderRadius.circular(11)),
       child: Row(children: [
         tab('Sticker', Icons.qr_code_2, !_eclock, () => setState(() => _eclock = false)),
         tab('Eclock', Icons.contactless_outlined, _eclock, () => setState(() => _eclock = true)),
@@ -432,7 +436,7 @@ class _ClockScreenState extends State<ClockScreen> {
           ],
           if (_sentLately.isNotEmpty) ...[
             if (_waiting.isNotEmpty) const SizedBox(height: 12),
-            const Text('Sent lately', style: TextStyle(fontWeight: FontWeight.w800)),
+            const Text('Sent lately', style: TextStyle(fontWeight: FontWeight.w700)),
             for (final x in _sentLately)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 3),
@@ -513,7 +517,7 @@ Widget savedOfflineCard(Key key, String what) => Container(
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Saved on this phone – no signal', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AvColors.ink)),
+            const Text('Saved on this phone – no signal', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: AvColors.ink)),
             const SizedBox(height: 2),
             Text('$what: the scan time is kept. It is sent by itself as soon as the phone is online, and marked Offline in the results.',
                 style: const TextStyle(color: AvColors.ink)),
@@ -636,7 +640,7 @@ class ScanSheetState extends State<ScanSheet> {
               backgroundColor: main ? const Color(0xFF0A84FF) : const Color(0xFFD1D1D6),
               foregroundColor: main ? Colors.white : Colors.black,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              textStyle: const TextStyle(fontFamily: fontFamily, fontSize: 18, fontWeight: FontWeight.w800),
+              textStyle: const TextStyle(fontFamily: fontFamily, fontSize: 18, fontWeight: FontWeight.w700),
             ),
             onPressed: onTap,
             child: Text(label),

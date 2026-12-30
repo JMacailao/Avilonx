@@ -110,12 +110,10 @@ class StickerScanBoxState extends State<StickerScanBox> {
           decoration: over
               ? BoxDecoration(
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AvColors.ink, width: 3),
-                  boxShadow: const [BoxShadow(color: AvColors.ink, offset: Offset(5, 5))],
                 )
               : null,
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(over ? 15 : 18),
+            borderRadius: BorderRadius.circular(18),
             child: Container(
               key: const Key('scan-box'),
               height: over ? 400 : widget.height,
@@ -241,7 +239,7 @@ class CodeSendRow extends StatelessWidget {
             textInputAction: TextInputAction.send,
             onSubmitted: (_) => onSend(),
             onChanged: onChanged,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: 2, color: AvColors.blueDeep),
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: 2, color: AvColors.blueDeep),
             decoration: InputDecoration(
               hintText: hint,
               hintStyle: const TextStyle(fontSize: 16, letterSpacing: 0, fontWeight: FontWeight.w500),
@@ -261,7 +259,7 @@ class CodeSendRow extends StatelessWidget {
             backgroundColor: AvColors.orange,
             foregroundColor: Colors.white,
             minimumSize: const Size(96, 52),
-            textStyle: const TextStyle(fontFamily: fontFamily, fontWeight: FontWeight.w800, fontSize: 15, letterSpacing: .6),
+            textStyle: const TextStyle(fontFamily: fontFamily, fontWeight: FontWeight.w700, fontSize: 15, letterSpacing: .6),
           ),
           child: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)) : const Text('SEND'),
         ),
@@ -291,7 +289,7 @@ class ScanResultCard extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 15)),
+            Text(title, style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 15)),
             const SizedBox(height: 2),
             Text(detail, style: TextStyle(color: fg)),
             if (more.isNotEmpty)

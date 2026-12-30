@@ -88,7 +88,7 @@ class _RaceLiveState extends State<RaceLive> {
     if (s == null) return const SizedBox.shrink();
     const white = Colors.white, gold = AvColors.gold;
     final shade = widget.camera ? const [Shadow(color: Color(0xCC000000), blurRadius: 3, offset: Offset(0, 1))] : null;
-    TextStyle big(double size, [Color color = white]) => TextStyle(color: color, fontSize: size, fontWeight: FontWeight.w900, fontFeatures: const [FontFeature.tabularFigures()], height: 1.05, shadows: shade);
+    TextStyle big(double size, [Color color = white]) => TextStyle(color: color, fontSize: size, fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()], height: 1.05, shadows: shade);
     final small = TextStyle(color: white, fontSize: 12, fontWeight: FontWeight.w700, shadows: shade);
     final live = s['live'] == true, closed = s['closed'] == true;
     final top = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -102,7 +102,7 @@ class _RaceLiveState extends State<RaceLive> {
                   const SizedBox(width: 8),
                   Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: closed ? const Color(0xFF9AA4B2) : const Color(0xFFFF3B30))),
                   const SizedBox(width: 4),
-                  Text(closed ? 'CLOSED' : 'LIVE', style: small.copyWith(fontWeight: FontWeight.w900)),
+                  Text(closed ? 'CLOSED' : 'LIVE', style: small.copyWith(fontWeight: FontWeight.w700)),
                 ],
               ]),
             ]),
@@ -127,13 +127,13 @@ class _RaceLiveState extends State<RaceLive> {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text([s['place'], s['released']].where((x) => '$x'.isNotEmpty).join(' · '),
-                    style: TextStyle(color: white, fontSize: 15, fontWeight: FontWeight.w800, shadows: shade), maxLines: 1),
+                    style: TextStyle(color: white, fontSize: 15, fontWeight: FontWeight.w700, shadows: shade), maxLines: 1),
               ),
               Text('${s['race']}', style: small.copyWith(fontSize: 13, fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
             ]),
           ),
           const SizedBox(width: 8),
-          Text('${s['distance']}', style: TextStyle(color: gold, fontSize: 15, fontWeight: FontWeight.w900, shadows: shade)),
+          Text('${s['distance']}', style: TextStyle(color: gold, fontSize: 15, fontWeight: FontWeight.w700, shadows: shade)),
         ]),
     ]);
     final bottom = Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -144,7 +144,7 @@ class _RaceLiveState extends State<RaceLive> {
                 alignment: Alignment.centerLeft,
                 child: Text.rich(TextSpan(children: [
                   TextSpan(text: '${s['speed']}', style: big(28, gold)),
-                  TextSpan(text: ' m/min', style: TextStyle(color: white, fontSize: 13, fontWeight: FontWeight.w800, shadows: shade)),
+                  TextSpan(text: ' m/min', style: TextStyle(color: white, fontSize: 13, fontWeight: FontWeight.w700, shadows: shade)),
                 ]), key: const Key('race-live-speed')),
               ),
               Text('if a bird lands at my loft now', style: small),
@@ -153,7 +153,7 @@ class _RaceLiveState extends State<RaceLive> {
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text.rich(TextSpan(children: [
               TextSpan(text: '${s['kmh']}', style: big(21)),
-              TextSpan(text: ' km/h', style: TextStyle(color: white, fontSize: 13, fontWeight: FontWeight.w800, shadows: shade)),
+              TextSpan(text: ' km/h', style: TextStyle(color: white, fontSize: 13, fontWeight: FontWeight.w700, shadows: shade)),
             ])),
             Text('avilonx.site', style: small.copyWith(color: gold)),
           ]),
@@ -170,9 +170,7 @@ class _RaceLiveState extends State<RaceLive> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         gradient: const RadialGradient(center: Alignment(.4, -1), radius: 1.4, colors: [Color(0xFF1D3A7A), AvColors.navy]),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AvColors.ink, width: 3),
-        boxShadow: const [BoxShadow(color: AvColors.ink, offset: Offset(5, 5))],
+        borderRadius: BorderRadius.circular(AvRadius.card),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [top, const SizedBox(height: 14), bottom]),
     );

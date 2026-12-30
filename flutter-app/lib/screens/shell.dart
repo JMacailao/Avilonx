@@ -1,5 +1,6 @@
 // The member app: five screens with a bottom bar, like the website on phones.
 // More holds My birds, My coordinates, Join a club and the settings.
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
@@ -35,17 +36,17 @@ class _HomeShellState extends State<HomeShell> {
     ];
     return Scaffold(
       body: IndexedStack(index: _tab, children: screens),
-      // Same order as the website: Clocking in the middle, orange and raised.
+      // Same order as the website, with Clocking in the middle.
       bottomNavigationBar: NeoNavBar(
         selected: _tab,
         center: 2,
         onSelect: (i) => setState(() => _tab = i),
         items: const [
-          NeoNavItem(Icons.home_outlined, 'My races', selectedIcon: Icons.home),
-          NeoNavItem(Icons.history, 'History'),
-          NeoNavItem(Icons.radio_button_checked, 'Clocking'),
-          NeoNavItem(Icons.trending_up, 'Results'),
-          NeoNavItem(Icons.menu, 'More'),
+          NeoNavItem(CupertinoIcons.house, 'My races', selectedIcon: CupertinoIcons.house_fill),
+          NeoNavItem(CupertinoIcons.clock, 'History', selectedIcon: CupertinoIcons.clock_fill),
+          NeoNavItem(CupertinoIcons.dot_radiowaves_left_right, 'Clocking'),
+          NeoNavItem(CupertinoIcons.chart_bar, 'Results', selectedIcon: CupertinoIcons.chart_bar_fill),
+          NeoNavItem(CupertinoIcons.ellipsis_circle, 'More', selectedIcon: CupertinoIcons.ellipsis_circle_fill),
         ],
       ),
     );

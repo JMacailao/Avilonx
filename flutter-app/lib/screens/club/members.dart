@@ -82,7 +82,7 @@ class _MembersScreenState extends State<MembersScreen> {
               key: Key('member-${m['id']}'),
               leading: CircleAvatar(
                 backgroundColor: AvColors.blueLight,
-                child: Text('${m['full_name'] ?? '?'}'.trim().isEmpty ? '?' : '${m['full_name']}'.trim()[0].toUpperCase(), style: const TextStyle(color: AvColors.blueDeep, fontWeight: FontWeight.w800)),
+                child: Text('${m['full_name'] ?? '?'}'.trim().isEmpty ? '?' : '${m['full_name']}'.trim()[0].toUpperCase(), style: const TextStyle(color: AvColors.blueDeep, fontWeight: FontWeight.w700)),
               ),
               title: Text('${m['full_name'] ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text('ID ${m['member_no'] ?? '—'} · ${m['loft_name'] ?? ''}${(m['phone'] ?? '') != '' ? ' · ${m['phone']}' : ''}'),

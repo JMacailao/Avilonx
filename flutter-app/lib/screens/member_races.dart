@@ -32,7 +32,7 @@ class _MemberRacesListState extends State<MemberRacesList> {
         ExpansionTile(
           key: Key('race-${r['race_id']}'),
           tilePadding: EdgeInsets.zero,
-          title: Text(raceLine(r), style: TextStyle(fontWeight: FontWeight.w800, color: r['is_on'] == false ? AvColors.muted : null)),
+          title: Text(raceLine(r), style: TextStyle(fontWeight: FontWeight.w700, color: r['is_on'] == false ? AvColors.muted : null)),
           children: [
             if (r['is_on'] == false) const Text('This club is switched Off: you cannot clock here.', style: TextStyle(color: AvColors.muted)),
             if ((r['entries'] as List? ?? const []).isEmpty) const Text('None of your birds are entered in this race.', style: TextStyle(color: AvColors.muted)),

@@ -136,7 +136,7 @@ class _EntriesScreenState extends State<EntriesScreen> {
           padding: const EdgeInsets.all(16),
           child: SingleChildScrollView(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-              Text('Also join · ${e['pigeon_ring']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              Text('Also join · ${e['pigeon_ring']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
               Text('Sticker ${e['barcode']}. The club of each race ticked gets this entry to accept: no second encoding there, and one scan clocks the bird in every race. Untick a waiting one to take it back.',
                   style: const TextStyle(color: AvColors.muted)),
@@ -382,7 +382,7 @@ class _AddEntrySheetState extends State<AddEntrySheet> {
       padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.viewInsetsOf(context).bottom + 16),
       child: SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Text('Enter a bird in ${widget.race['name']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          Text('Enter a bird in ${widget.race['name']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
           if (_bonding) ...[
             TextField(controller: _search, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search ring, bird name or member'), onChanged: (_) => setState(() {})),
@@ -544,7 +544,7 @@ class OverallLapBanner extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(color: full ? AvColors.warnBg : AvColors.blueLight, borderRadius: BorderRadius.circular(14)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(lines.first, style: TextStyle(fontWeight: FontWeight.w800, color: full ? AvColors.warn : AvColors.blueDeep)),
+        Text(lines.first, style: TextStyle(fontWeight: FontWeight.w700, color: full ? AvColors.warn : AvColors.blueDeep)),
         for (final line in lines.skip(1).take(compact ? 1 : lines.length))
           Padding(
             padding: const EdgeInsets.only(top: 3),

@@ -1,6 +1,6 @@
-// The phone bottom bar in the website's style: a white floating bar with a black
-// outline and hard shadow; the open screen is a blue outlined tile. The member's
-// Clocking (center) is an orange tile raised above the bar, as on the website.
+// The phone bottom bar in the style of Apple's tab bar: the bar colour with a
+// hairline on top, icon over an 11 pt label, the open tab in the key colour.
+// (Names kept from the earlier racing style; `center` no longer raises a tab.)
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
@@ -17,67 +17,53 @@ class NeoNavBar extends StatelessWidget {
   final List<NeoNavItem> items;
   final int selected;
   final ValueChanged<int> onSelect;
-  /// The index of the raised orange item, if any.
+  /// Kept for callers; Apple's tab bar gives every tab the same weight.
   final int? center;
 
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(8, center != null ? 0 : 6, 12, bottom > 0 ? bottom : 10),
-      child: Container(
-        decoration: neoBox(radius: 20, width: 3),
-        padding: const EdgeInsets.all(5),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          for (final (i, item) in items.indexed)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: _Tile(item: item, on: i == selected, raised: i == center, onTap: () => onSelect(i)),
-              ),
-            ),
+    return DecoratedBox(
+      decoration: const BoxDecoration(color: AvColors.chrome, border: Border(top: BorderSide(color: AvColors.line, width: 0.5))),
+      child: Padding(
+        padding: EdgeInsets.only(bottom: bottom),
+        child: Row(children: [
+          for (final (i, item) in items.indexed) Expanded(child: _Tab(item: item, on: i == selected, onTap: () => onSelect(i))),
         ]),
       ),
     );
   }
 }
 
-class _Tile extends StatelessWidget {
-  const _Tile({required this.item, required this.on, required this.raised, required this.onTap});
+class _Tab extends StatelessWidget {
+  const _Tab({required this.item, required this.on, required this.onTap});
   final NeoNavItem item;
-  final bool on, raised;
+  final bool on;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final filled = on || raised;
-    final bg = raised ? AvColors.orange : (on ? AvColors.blue : Colors.transparent);
-    final fg = filled ? Colors.white : AvColors.ink;
-    final tile = Semantics(
+    final fg = on ? AvColors.blue : AvColors.muted;
+    return Semantics(
       selected: on,
       button: true,
       label: item.label,
       excludeSemantics: true,
-      child: Material(
-        color: bg,
-        shape: filled
-            ? NeoBorder(borderRadius: const BorderRadius.all(Radius.circular(12)), shadow: raised && on ? 4 : 2)
-            : const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
-        child: InkWell(
-          customBorder: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
-          onTap: onTap,
-          child: SizedBox(
-            height: raised ? 68 : 54,
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(on ? item.selectedIcon ?? item.icon : item.icon, color: fg, size: raised ? 28 : 22),
-              const SizedBox(height: 3),
-              Text(item.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w800)),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+            child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(on ? item.selectedIcon ?? item.icon : item.icon, color: fg, size: 25),
+              const SizedBox(height: 2),
+              Text(item.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: 11, fontWeight: FontWeight.w500)),
             ]),
           ),
         ),
       ),
     );
-    // The raised tile pokes above the bar.
-    return raised ? Transform.translate(offset: const Offset(0, -8), child: tile) : tile;
   }
 }

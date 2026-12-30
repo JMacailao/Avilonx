@@ -51,7 +51,7 @@ class _PointsScreenState extends State<PointsScreen> {
         builder: (context, setSheet) => Padding(
           padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.viewInsetsOf(context).bottom + 16),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(point == null ? 'New race point' : 'Edit race point', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Text(point == null ? 'New race point' : 'Edit race point', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
             TextField(key: const Key('point-location'), controller: location, decoration: const InputDecoration(labelText: 'Location *')),
             const SizedBox(height: 10),

@@ -101,7 +101,7 @@ class _ClubResultsScreenState extends State<ClubResultsScreen> {
             title: Text('${a.member?['full_name'] ?? 'Member'} · ${a.entry['pigeon_ring']}', style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Text('${phTime(a.clock['received_at_utc'])} · ${flightTime(a.flightSeconds)} · ${km(a.entry['distance_m'])}'),
             trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(a.speed == null ? '—' : speed(a.speed), style: const TextStyle(fontWeight: FontWeight.w800, color: AvColors.ink)),
+              Text(a.speed == null ? '—' : speed(a.speed), style: const TextStyle(fontWeight: FontWeight.w700, color: AvColors.ink)),
               Text(a.clock['verification'] == 'rejected' ? 'rejected' : 'm/min', style: const TextStyle(fontSize: 11, color: AvColors.muted)),
             ]),
           ),
