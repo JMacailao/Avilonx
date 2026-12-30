@@ -9,6 +9,7 @@ Supabase). It runs on **XAMPP** on a club computer or on any **PHP hosting**.
 
 - Install on XAMPP: [docs/INSTALL-XAMPP.md](docs/INSTALL-XAMPP.md)
 - Put it online: [docs/HOSTING.md](docs/HOSTING.md)
+- The whole system (all features, roles, app, server): [docs/SYSTEM.md](docs/SYSTEM.md)
 - How it is built: [docs/ARCHITECTURE-PHP.md](docs/ARCHITECTURE-PHP.md)
 
 ## What's in it
